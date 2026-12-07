@@ -4,6 +4,10 @@ All notable changes to the Inky project will be documented in this file.
 
 ## Unreleased
 
+### Security
+
+- Update `css-inline` to 0.26. Versions before 0.22 wrote `class` attribute values into the inlined output without HTML-escaping them, so an escaped `"` in a `class` value could close the attribute and inject markup ([GHSA-jh54-c7gc-mvcc](https://github.com/Stranger6667/css-inline/security/advisories/GHSA-jh54-c7gc-mvcc)).
+
 ### Changed
 
 - `PipelineError` is now `#[non_exhaustive]` — construct it with `PipelineError::new(error, warnings)` (fields remain publicly readable). Its `source()` now returns `None` per the `Error::source` convention, since `Display` already includes the underlying error's message (fixes double-printing in `anyhow`-style error chains); the underlying `InkyError` remains available via the `error` field.
