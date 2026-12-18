@@ -16,11 +16,13 @@ nav_order: 1
 brew install foundation/inky/inky
 ```
 
-### npm
+### npm (Node.js library)
 
 ```bash
-npm install -g inky
+npm install @foundation/inky
 ```
+
+The npm package is the Node.js library. It does not install the `inky` command; use Homebrew, Cargo or a direct download for that. See [Language Bindings](bindings.md#nodejs) for the API.
 
 ### Cargo (from source)
 

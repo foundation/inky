@@ -45,8 +45,8 @@ brew install foundation/inky/inky
 # Cargo
 cargo install inky-cli
 
-# npm (WASM)
-npm install inky
+# npm (Node.js library, no CLI)
+npm install @foundation/inky
 ```
 
 ## Quick Start

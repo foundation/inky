@@ -140,6 +140,7 @@ console.log("package entry point:");
 {
   const pkg = require("./package.json");
   const entry = require(".");
+  assertEqual("package is published under the foundation scope", pkg.name, "@foundation/inky");
   assert("main resolves to the documented API", typeof entry.transformInline === "function");
   for (const file of [pkg.main, pkg.types]) {
     assert(`${file} is in the published files`, pkg.files.includes(file));

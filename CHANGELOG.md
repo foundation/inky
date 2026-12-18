@@ -6,10 +6,13 @@ All notable changes to the Inky project will be documented in this file.
 
 ### Changed
 
+- **The npm package is now `@foundation/inky`.** Install it with `npm install @foundation/inky` and load it with `require("@foundation/inky")`. The unscoped `inky` package stays on Inky v1; the 2.0 betas published there (up to `2.0.0-beta.10`) get no further updates.
 - `PipelineError` is now `#[non_exhaustive]` — construct it with `PipelineError::new(error, warnings)` (fields remain publicly readable). Its `source()` now returns `None` per the `Error::source` convention, since `Display` already includes the underlying error's message (fixes double-printing in `anyhow`-style error chains); the underlying `InkyError` remains available via the `error` field.
 
 ### Fixed
 
+- **The npm package now ships the documented Node.js API.** Earlier 2.0 betas published only the generated WASM module, so `require("inky")` exposed only its snake_case functions (`transform_inline`, `migrate_with_details`, …), and the documented `transformInline`, `migrateWithDetails` and `validate(html, { columns })` did not exist. The package entry point is now the `index.js` wrapper with its TypeScript definitions. The wrapper also gains `transformWithData` (which accepts an object or a JSON string), `transformHybrid` and `toPlainText`, which the docs described but it did not export.
+- The docs no longer say `npm install -g inky` installs the `inky` command. The npm package is the Node.js library only.
 - **Bare style attributes on `<button>` now work.** `<button radius>`, `rounded`, `hollow`, `expand`, and `expanded` were documented and are what `inky migrate` writes when it converts v1 classes, but the engine only read classes — so the attribute was ignored (or leaked onto the `<a>` as `expand=""`) and a migrated button silently lost its styling. Each bare attribute now adds the class of the same name, and `expand`/`expanded` produce the full-width expander markup. A `radius` with a value (`radius="8"`) is still only the bulletproof VML corner radius; a bare `radius` on a bulletproof button uses the default 3px VML radius. ([#334](https://github.com/foundation/inky/issues/334))
 - Removed links to `inky.email`, a domain the project does not own. The getting-started guide advertised an install script at `get.inky.email` that never existed — it now documents downloading the prebuilt binaries from GitHub Releases ([#333](https://github.com/foundation/inky/issues/333)). The README scaffolded by `inky init` and the PHP binding's "no driver available" error now link to https://www.foundationcss.com/inky.
 

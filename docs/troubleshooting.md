@@ -254,9 +254,6 @@ brew tap foundation/inky && brew install inky
 # Cargo
 cargo install inky-cli
 
-# npm
-npm install -g inky
-
 # Direct download — make sure the binary is on your PATH
 export PATH="$PATH:/path/to/inky"
 ```

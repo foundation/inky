@@ -64,7 +64,7 @@ On failure, `build` raises a language-specific typed exception carrying the non-
 
 ## Node.js
 
-**Package:** `inky` on npm
+**Package:** [`@foundation/inky`](https://www.npmjs.com/package/@foundation/inky) on npm
 **Engine:** WASM (compiled from Rust via wasm-bindgen)
 **Requires:** Node.js (any recent version)
 
@@ -73,13 +73,15 @@ No `build` — see [Build Pipeline](#build-pipeline) above for why, and shell ou
 ### Install
 
 ```bash
-npm install inky
+npm install @foundation/inky
 ```
+
+The unscoped `inky` package on npm is Inky v1. The 2.0 betas published there, up to `2.0.0-beta.10`, expose a different, lower-level API; use `@foundation/inky`.
 
 ### API
 
 ```js
-const inky = require("inky");
+const inky = require("@foundation/inky");
 
 // Transform
 const html = inky.transform('<button href="#">Click</button>');
@@ -529,8 +531,7 @@ For production, copy the library to a system path (`/usr/local/lib/`) or bundle 
 The Node.js binding uses the WASM module from `inky-wasm`:
 
 ```bash
-cd crates/inky-wasm
-wasm-pack build --target nodejs
+bin/build-node.sh
 ```
 
-This generates the `.wasm` file and JS/TS wrapper in `pkg/`.
+This builds the module with `wasm-pack` and copies `inky.js`, `inky.d.ts` and `inky_bg.wasm` into `bindings/node/`, next to the hand-written `index.js` wrapper.

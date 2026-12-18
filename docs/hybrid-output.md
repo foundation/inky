@@ -118,7 +118,7 @@ The `--hybrid` CLI flag overrides the config file.
 ### Node.js (WASM)
 
 ```js
-const inky = require("inky");
+const inky = require("@foundation/inky");
 const html = inky.transformHybrid('<container><row><column>Hello</column></row></container>');
 ```
 

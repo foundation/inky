@@ -197,7 +197,7 @@ By default, missing keys render as empty strings (lenient mode). This means `{{ 
 ### Node.js (WASM)
 
 ```js
-const inky = require("inky");
+const inky = require("@foundation/inky");
 
 const html = inky.transformWithData(
   '<button href="{{ url }}">{{ text }}</button>',
