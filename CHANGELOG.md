@@ -7,9 +7,20 @@ All notable changes to the Inky project will be documented in this file.
 ### Security
 
 - Update `css-inline` to 0.26. Versions before 0.22 wrote `class` attribute values into the inlined output without HTML-escaping them, so an escaped `"` in a `class` value could close the attribute and inject markup ([GHSA-jh54-c7gc-mvcc](https://github.com/Stranger6667/css-inline/security/advisories/GHSA-jh54-c7gc-mvcc)).
+- Require `serde_json` 1.0.157, which fixes a stack overflow when parsing deeply nested JSON from untrusted input ([RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html)). Merge data passed to the bindings as a JSON string goes through this parser.
+- Updated every dependency to its current release. The dependency tree no longer contains a package with a known advisory, and the unmaintained `fxhash` and `instant` crates are gone.
 
 ### Changed
 
+- **Data merge now uses MiniJinja 3**, which follows Jinja2 more closely. Templates that rely on the old behavior render differently:
+  - `round` rounds half to even: `{{ 2.5|round }}` is `2.0` (was `3.0`).
+  - `title` no longer capitalizes after an apostrophe: `"don't stop"|title` is `Don't Stop` (was `Don'T Stop`), and `"O'Neil"|title` is `O'neil`.
+  - `//` and `%` floor toward negative infinity: `7 // -2` is `-4` (was `-3`).
+  - Division by zero is an error instead of `inf`.
+  - `true is number` is now true.
+  - A list or map printed directly uses single quotes: `['a', 'b']` (was `["a", "b"]`).
+- Updated `css-inline` to 0.28, `scraper` to 0.29, `notify` to 9, `colored` to 3 and `cbindgen` to 0.29. Rendered output and the generated `inky.h` are unchanged.
+- `inky watch` and `inky serve` rebuild everything when the file watcher reports that it dropped events, instead of missing those changes.
 - **The npm package is now `@foundation/inky`.** Install it with `npm install @foundation/inky` and load it with `require("@foundation/inky")`. The unscoped `inky` package stays on Inky v1; the 2.0 betas published there (up to `2.0.0-beta.10`) get no further updates.
 - `inky-core` no longer pulls in `clap` through the SCSS compiler. The compiler's command-line feature was enabled by default and unused, and it added the dependency to the core library and every language binding. Compiled CSS is unchanged.
 - `PipelineError` is now `#[non_exhaustive]` — construct it with `PipelineError::new(error, warnings)` (fields remain publicly readable). Its `source()` now returns `None` per the `Error::source` convention, since `Display` already includes the underlying error's message (fixes double-printing in `anyhow`-style error chains); the underlying `InkyError` remains available via the `error` field.
