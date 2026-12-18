@@ -38,6 +38,11 @@ const IGNORED_ATTRIBUTES: &[&str] = &[
     "bulletproof",
     "bg-color",
     "radius",
+    // bare button style attributes (each becomes a class)
+    "expand",
+    "expanded",
+    "rounded",
+    "hollow",
 ];
 
 /// Extract passthrough attributes from an element, excluding ignored ones.

@@ -190,3 +190,24 @@ fn test_migration_idempotent() {
         );
     }
 }
+
+/// `inky migrate` rewrites v1 button classes into bare attributes. The engine
+/// must honor those attributes, or migrating a template strips its styling.
+#[test]
+fn test_migrated_button_keeps_its_styling() {
+    let v1 = r##"<button class="radius expand" href="#">Go</button>"##;
+    let migrated = migrate::migrate(v1).html;
+    assert_eq!(migrated, r##"<button radius expand href="#">Go</button>"##);
+
+    let output = Inky::new().transform(&migrated);
+    assert!(
+        output.contains(r#"class="button expand radius""#),
+        "migrated button lost its classes: {}",
+        output
+    );
+    assert!(
+        output.contains(r#"<td class="expander""#),
+        "migrated expand button lost its expander cell: {}",
+        output
+    );
+}

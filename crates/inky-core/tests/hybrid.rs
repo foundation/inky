@@ -219,3 +219,25 @@ fn test_hybrid_nested_layout() {
     assert!(result.contains("A"));
     assert!(result.contains("B"));
 }
+
+#[test]
+fn test_bulletproof_button_bare_radius_uses_default_vml_radius() {
+    // Bare `radius` is the "rounded corners" flag, not a pixel value: the VML
+    // falls back to the default 3px radius (3 / (40 / 2) = 15%).
+    let input = r#"<button href="https://example.com" bulletproof radius>Go</button>"#;
+    let result = Inky::new().transform(input);
+    assert!(result.contains(r#"arcsize="15%""#), "got: {}", result);
+    assert!(
+        result.contains(r#"class="button radius""#),
+        "got: {}",
+        result
+    );
+}
+
+#[test]
+fn test_bulletproof_button_numeric_radius_is_not_a_class() {
+    // `radius="8"` is the VML corner radius in pixels, not the style flag.
+    let input = r#"<button href="https://example.com" bulletproof radius="8">Go</button>"#;
+    let result = Inky::new().transform(input);
+    assert!(result.contains(r#"class="button""#), "got: {}", result);
+}

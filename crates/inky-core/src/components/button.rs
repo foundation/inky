@@ -1,6 +1,10 @@
 use super::El;
 use crate::config::Config;
 
+/// Style flags written as bare attributes (`<button radius>`), each mapping to
+/// the class of the same name. `inky migrate` emits these from v1 classes.
+const BOOLEAN_ATTRS: &[&str] = &["expand", "expanded", "radius", "rounded", "hollow"];
+
 pub fn make_button(el: &El, config: &Config) -> String {
     let attrs = el.attrs();
     let inner_text = el.inner().to_string();
@@ -12,6 +16,7 @@ pub fn make_button(el: &El, config: &Config) -> String {
     };
 
     // Build classes: base "button" + element classes + v2 size/color attributes
+    // + bare style attributes
     let mut classes = vec!["button".to_string()];
     classes.extend(el.classes());
     if let Some(size) = el.attr("size") {
@@ -20,15 +25,32 @@ pub fn make_button(el: &El, config: &Config) -> String {
     if let Some(color) = el.attr("color") {
         classes.push(color);
     }
+    for name in BOOLEAN_ATTRS {
+        // Only the bare form is a style flag: `radius="8"` is the bulletproof
+        // VML corner radius in pixels.
+        let is_flag = el.attr(name).is_some_and(|value| value.is_empty());
+        if is_flag && !classes.iter().any(|c| c == name) {
+            classes.push(name.to_string());
+        }
+    }
+    let is_expanded = classes.iter().any(|c| c == "expand" || c == "expanded");
     let class_str = classes.join(" ");
 
     // Check if this button should use bulletproof VML
     let bulletproof = el.has_attr("bulletproof") || config.bulletproof_buttons;
 
     if bulletproof && !href.is_empty() {
-        make_bulletproof_button(&href, &target, &inner_text, &attrs, &class_str, el)
+        make_bulletproof_button(
+            &href,
+            &target,
+            &inner_text,
+            &attrs,
+            &class_str,
+            is_expanded,
+            el,
+        )
     } else {
-        make_table_button(&href, &target, &inner_text, &attrs, &class_str, el)
+        make_table_button(&href, &target, &inner_text, &attrs, &class_str, is_expanded)
     }
 }
 
@@ -39,10 +61,8 @@ fn make_table_button(
     inner_text: &str,
     attrs: &str,
     class_str: &str,
-    el: &El,
+    is_expanded: bool,
 ) -> String {
-    let is_expanded = el.has_class("expand") || el.has_class("expanded");
-
     let mut inner = inner_text.to_string();
     if !href.is_empty() {
         // Expanded buttons wrap the link in <center>; the old engine's
@@ -81,12 +101,17 @@ fn make_bulletproof_button(
     inner_text: &str,
     attrs: &str,
     class_str: &str,
+    is_expanded: bool,
     el: &El,
 ) -> String {
     // Read optional VML-specific attributes with sensible defaults
     let width = el.attr("width").unwrap_or_else(|| "200".to_string());
     let height = el.attr("height").unwrap_or_else(|| "40".to_string());
-    let radius = el.attr("radius").unwrap_or_else(|| "3".to_string());
+    // A bare `radius` is the style flag, not a pixel value — use the default.
+    let radius = el
+        .attr("radius")
+        .filter(|r| !r.is_empty())
+        .unwrap_or_else(|| "3".to_string());
     let bg_color = el.attr("bg-color").unwrap_or_else(|| "#1a73b5".to_string());
     let text_color = el
         .attr("text-color")
@@ -101,7 +126,7 @@ fn make_bulletproof_button(
         .unwrap_or_else(|| "10%".to_string());
 
     // Build the standard table button for non-MSO clients
-    let table_button = make_table_button(href, target, inner_text, attrs, class_str, el);
+    let table_button = make_table_button(href, target, inner_text, attrs, class_str, is_expanded);
 
     format!(
         r#"<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{href}" style="height:{height}px;v-text-anchor:middle;width:{width}px;" arcsize="{arcsize}" strokecolor="{bg_color}" fillcolor="{bg_color}"><w:anchorlock/><center style="color:{text_color};font-family:sans-serif;font-size:16px;font-weight:bold;">{text}</center></v:roundrect><![endif]--><!--[if !mso]><!-->{table_button}<!--<![endif]-->"#,
