@@ -8,6 +8,11 @@ All notable changes to the Inky project will be documented in this file.
 
 - `PipelineError` is now `#[non_exhaustive]` — construct it with `PipelineError::new(error, warnings)` (fields remain publicly readable). Its `source()` now returns `None` per the `Error::source` convention, since `Display` already includes the underlying error's message (fixes double-printing in `anyhow`-style error chains); the underlying `InkyError` remains available via the `error` field.
 
+### Fixed
+
+- **Bare style attributes on `<button>` now work.** `<button radius>`, `rounded`, `hollow`, `expand`, and `expanded` were documented and are what `inky migrate` writes when it converts v1 classes, but the engine only read classes — so the attribute was ignored (or leaked onto the `<a>` as `expand=""`) and a migrated button silently lost its styling. Each bare attribute now adds the class of the same name, and `expand`/`expanded` produce the full-width expander markup. A `radius` with a value (`radius="8"`) is still only the bulletproof VML corner radius; a bare `radius` on a bulletproof button uses the default 3px VML radius. ([#334](https://github.com/foundation/inky/issues/334))
+- Removed links to `inky.email`, a domain the project does not own. The getting-started guide advertised an install script at `get.inky.email` that never existed — it now documents downloading the prebuilt binaries from GitHub Releases ([#333](https://github.com/foundation/inky/issues/333)). The README scaffolded by `inky init` and the PHP binding's "no driver available" error now link to https://www.foundationcss.com/inky.
+
 ## 2.0.0-beta.10
 
 ### Security
