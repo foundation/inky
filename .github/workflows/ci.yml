@@ -49,7 +49,7 @@ jobs:
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
       - name: Build WASM
-        run: wasm-pack build crates/inky-wasm --target nodejs --out-dir ../../bindings/node
+        run: bin/build-node.sh
 
       - uses: actions/setup-node@v5
         with:

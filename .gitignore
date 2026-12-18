@@ -9,9 +9,9 @@ Cargo.lock
 
 # Node (for WASM/bindings)
 /node_modules
-/bindings/node/inky_wasm*
-/bindings/node/inky_wasm_bg*
-/bindings/node/.gitignore
+/bindings/node/inky.js
+/bindings/node/inky.d.ts
+/bindings/node/inky_bg.wasm
 
 # Python
 /bindings/python/dist

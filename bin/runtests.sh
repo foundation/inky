@@ -53,7 +53,7 @@ fi
 
 if command -v wasm-pack &> /dev/null; then
   echo "=== WASM Build & Node Tests ==="
-  if wasm-pack build crates/inky-wasm --target nodejs --out-dir ../../bindings/node 2>&1; then
+  if bin/build-node.sh 2>&1; then
     if node bindings/node/test.js; then
       echo ""
     else

@@ -25,6 +25,21 @@ export function transform(html: string, options?: TransformOptions): string;
 /** Transform Inky HTML and inline CSS from <style> blocks. */
 export function transformInline(html: string): string;
 
+/**
+ * Merge data into a template, transform it, and inline CSS.
+ * `data` is an object or a JSON string of merge variables.
+ */
+export function transformWithData(
+  html: string,
+  data: Record<string, unknown> | string
+): string;
+
+/** Transform using hybrid output (divs with MSO ghost tables). */
+export function transformHybrid(html: string): string;
+
+/** Convert HTML to plain text for the text part of a multipart email. */
+export function toPlainText(html: string): string;
+
 /** Migrate v1 Inky syntax to v2. */
 export function migrate(html: string): string;
 

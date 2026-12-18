@@ -1,17 +1,36 @@
 {
   "name": "inky",
-  "description": "WASM bindings for Inky",
   "version": "2.0.0-beta.10",
+  "description": "Inky turns simple HTML into email-safe table markup. Rust engine, compiled to WASM.",
   "license": "MIT",
+  "homepage": "https://www.foundationcss.com/inky",
   "repository": {
     "type": "git",
-    "url": "https://github.com/foundation/inky"
+    "url": "git+https://github.com/foundation/inky.git",
+    "directory": "bindings/node"
   },
-  "files": [
-    "inky_bg.wasm",
-    "inky.js",
-    "inky.d.ts"
+  "bugs": "https://github.com/foundation/inky/issues",
+  "keywords": [
+    "inky",
+    "foundation",
+    "email",
+    "html-email",
+    "template",
+    "wasm"
   ],
-  "main": "inky.js",
-  "types": "inky.d.ts"
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "inky.js",
+    "inky.d.ts",
+    "inky_bg.wasm"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node test.js"
+  }
 }

@@ -1,9 +1,19 @@
 /**
  * Tests for the Inky Node.js package.
- * Run: node test.js (after building WASM with `npm run build:node`)
+ * Run: node test.js (after building the WASM module with bin/build-node.sh)
  */
 
-const { transform, transformInline, migrate, migrateWithDetails, validate, version } = require("./index");
+const {
+  transform,
+  transformInline,
+  transformWithData,
+  transformHybrid,
+  toPlainText,
+  migrate,
+  migrateWithDetails,
+  validate,
+  version,
+} = require("./index");
 
 let passed = 0;
 let failed = 0;
@@ -87,6 +97,53 @@ console.log("transformInline:");
   const result = transformInline('<html><head><style>.button { background: red; }</style></head><body><button href="#">Click</button></body></html>');
   assert("inlines CSS", result.includes("background"));
   assert("transforms components", result.includes('role="presentation"'));
+}
+
+// --- transformWithData ---
+
+console.log("transformWithData:");
+
+{
+  const template = '<button href="{{ url }}">{{ text }}</button>';
+  const data = { url: "https://example.com", text: "Click" };
+
+  const fromJson = transformWithData(template, JSON.stringify(data));
+  assert("merges data from a JSON string", fromJson.includes('<a href="https://example.com">Click</a>'));
+
+  const fromObject = transformWithData(template, data);
+  assertEqual("accepts a plain object", fromObject, fromJson);
+}
+
+// --- transformHybrid ---
+
+console.log("transformHybrid:");
+
+{
+  const result = transformHybrid("<container><row><column>Hello</column></row></container>");
+  assert("hybrid output uses divs", result.includes('<div class="container"'));
+  assert("hybrid output has MSO ghost tables", result.includes("<!--[if mso]>"));
+}
+
+// --- toPlainText ---
+
+console.log("toPlainText:");
+
+{
+  const result = toPlainText('<p>Hello <a href="https://example.com">world</a></p>');
+  assertEqual("converts HTML to plain text", result, "Hello world (https://example.com)\n");
+}
+
+// --- package entry point ---
+
+console.log("package entry point:");
+
+{
+  const pkg = require("./package.json");
+  const entry = require(".");
+  assert("main resolves to the documented API", typeof entry.transformInline === "function");
+  for (const file of [pkg.main, pkg.types]) {
+    assert(`${file} is in the published files`, pkg.files.includes(file));
+  }
 }
 
 // --- transform with options ---

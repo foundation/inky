@@ -98,7 +98,7 @@ if confirm "  Publish to npm?"; then
     echo "  Downloading WASM artifact from GitHub release..."
     gh release download "$TAG" --pattern "inky-nodejs.tar.gz" --dir "$TMPDIR"
     echo "  Extracting to bindings/node/..."
-    tar -xzf "$TMPDIR/inky-nodejs.tar.gz" -C bindings/node/
+    tar -xzf "$TMPDIR/inky-nodejs.tar.gz" -C bindings/node/ --strip-components=1
     rm -rf "$TMPDIR"
     cd bindings/node
     echo "  Publishing..."

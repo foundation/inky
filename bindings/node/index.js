@@ -1,8 +1,8 @@
 /**
  * Inky — Transform email templates into email-safe HTML
  *
- * This is a thin wrapper around the Rust WASM module.
- * Build the WASM first: npm run build:node
+ * This is a thin wrapper around the Rust WASM module (./inky.js).
+ * Build that module first: bin/build-node.sh
  */
 
 let wasm;
@@ -11,7 +11,8 @@ try {
   wasm = require("./inky");
 } catch (e) {
   throw new Error(
-    "Inky WASM module not found. Run `npm run build:node` first.\n" + e.message
+    "Inky WASM module not found. Build it with bin/build-node.sh from the repository root.\n" +
+      e.message
   );
 }
 
@@ -37,6 +38,35 @@ function transform(html, options = {}) {
  */
 function transformInline(html) {
   return wasm.transform_inline(html);
+}
+
+/**
+ * Merge data into a template, transform it, and inline CSS.
+ * @param {string} html - Inky template HTML with MiniJinja placeholders
+ * @param {object|string} data - Merge variables, as an object or a JSON string
+ * @returns {string} Transformed HTML with data merged and CSS inlined
+ */
+function transformWithData(html, data) {
+  const json = typeof data === "string" ? data : JSON.stringify(data);
+  return wasm.transform_with_data(html, json);
+}
+
+/**
+ * Transform using hybrid output (divs with MSO ghost tables).
+ * @param {string} html - Inky template HTML
+ * @returns {string} Transformed HTML
+ */
+function transformHybrid(html) {
+  return wasm.transform_hybrid(html);
+}
+
+/**
+ * Convert HTML to plain text for the text part of a multipart email.
+ * @param {string} html - HTML to convert
+ * @returns {string} Plain text
+ */
+function toPlainText(html) {
+  return wasm.to_plain_text(html);
 }
 
 /**
@@ -80,4 +110,14 @@ function version() {
   return wasm.version();
 }
 
-module.exports = { transform, transformInline, migrate, migrateWithDetails, validate, version };
+module.exports = {
+  transform,
+  transformInline,
+  transformWithData,
+  transformHybrid,
+  toPlainText,
+  migrate,
+  migrateWithDetails,
+  validate,
+  version,
+};
