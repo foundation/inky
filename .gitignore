@@ -5,7 +5,6 @@
 # Rust
 /target
 **/*.rs.bk
-Cargo.lock
 
 # Node (for WASM/bindings)
 /node_modules
