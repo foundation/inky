@@ -1,3 +1,4 @@
+use minijinja::value::{Serde, Value};
 use minijinja::{Environment, UndefinedBehavior};
 use serde_json::Value as JsonValue;
 
@@ -26,7 +27,7 @@ pub fn render_template(
         .get_template("__inky__")
         .map_err(|e| InkyError::Template(format!("Template error: {}", e)))?;
 
-    let ctx = minijinja::Value::from_serialize(data);
+    let ctx = Value::from(Serde(data));
     tmpl.render(ctx)
         .map_err(|e| InkyError::Template(format!("Template render error: {}", e)))
 }
