@@ -3,7 +3,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use colored::Colorize;
-use notify_debouncer_mini::{new_debouncer, DebouncedEventKind};
+use notify_debouncer_mini::{new_debouncer, DebouncedEventBatch, DebouncedEventKind};
 
 use inky_core::pipeline::PipelineError;
 use inky_core::{Config, InkyError};
@@ -129,10 +129,17 @@ pub fn cmd_watch(
     let mut data_source = data_source;
     loop {
         match rx.recv() {
-            Ok(Ok(events)) => {
+            Ok(Ok(batch)) => {
+                // A rescan means the backend dropped events, so there is no
+                // list of changed files to go by: rebuild everything.
+                let (events, rescan) = match batch {
+                    DebouncedEventBatch::Events(events) => (events, false),
+                    DebouncedEventBatch::Rescan => (Vec::new(), true),
+                    _ => (Vec::new(), false),
+                };
                 // Collect unique changed template files
                 let mut changed_files: Vec<PathBuf> = Vec::new();
-                let mut needs_full_rebuild = false;
+                let mut needs_full_rebuild = rescan;
                 let mut data_changed = false;
 
                 for event in &events {
