@@ -4,6 +4,10 @@ All notable changes to the Inky project will be documented in this file.
 
 ## Unreleased
 
+### Security
+
+- Update `css-inline` to 0.26. Versions before 0.22 wrote `class` attribute values into the inlined output without HTML-escaping them, so an escaped `"` in a `class` value could close the attribute and inject markup ([GHSA-jh54-c7gc-mvcc](https://github.com/Stranger6667/css-inline/security/advisories/GHSA-jh54-c7gc-mvcc)).
+
 ### Changed
 
 - **The npm package is now `@foundation/inky`.** Install it with `npm install @foundation/inky` and load it with `require("@foundation/inky")`. The unscoped `inky` package stays on Inky v1; the 2.0 betas published there (up to `2.0.0-beta.10`) get no further updates.
