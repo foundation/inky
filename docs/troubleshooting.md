@@ -55,21 +55,34 @@ You can also override SCSS variables to disable components you don't use, reduci
 
 ### SCSS compilation fails
 
-**Cause:** The `sass` CLI (Dart Sass) is required to compile the SCSS framework.
+**Cause:** Inky compiles SCSS with a built-in compiler, so you do not need to install Sass. That compiler supports the Sass module system (`@use`, `sass:math`, `sass:color`, `sass:map`) but not the color-space features Dart Sass added in late 2024. These fail:
 
-**Fix:** Install Dart Sass:
+```scss
+@use "sass:color";
 
-```bash
-# npm
-npm install -g sass
+$brand: #1a73b5;
 
-# Homebrew
-brew install sass/sass/sass
+// Error: No argument named $space.
+$hover: color.adjust($brand, $lightness: -10%, $space: oklch);
+
+// Error: Undefined function.
+$red: color.channel($brand, "red");
+$wide: color.to-space($brand, oklch);
 ```
 
-Then verify: `sass --version` should show 1.x or later.
+**Fix:** Use the functions that work on RGB and HSL colors:
 
-**Note:** `sassc` (LibSass) is deprecated and does not support Inky's SCSS, which uses the `@use` module system.
+```scss
+@use "sass:color";
+
+$brand: #1a73b5;
+
+$hover: color.adjust($brand, $lightness: -10%);
+$hover: color.scale($brand, $lightness: -15%);
+$red: color.red($brand);
+```
+
+These also produce hex colors, which is what email clients expect. Modern color spaces such as `oklch()` are not safe to send to email clients in any case.
 
 ---
 
