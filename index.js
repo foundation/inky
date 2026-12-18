@@ -38,7 +38,7 @@ module.exports = function(opts, cb) {
       
       var convertedHtml = inky.releaseTheKraken(file.contents.toString(), opts.cheerio);
 
-      file.contents = new Buffer(convertedHtml);
+      file.contents = Buffer.from(convertedHtml);
 
       // Write to disk manually if the user specified it
       if (opts.dest) {
