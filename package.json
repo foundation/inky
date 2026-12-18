@@ -10,17 +10,26 @@
     "template"
   ],
   "main": "index.js",
+  "files": [
+    "index.js",
+    "lib",
+    "bin",
+    "dist"
+  ],
+  "engines": {
+    "node": ">=10.13.0"
+  },
   "scripts": {
     "test": "mocha --require @babel/register",
     "browser": "gulp browser"
   },
   "dependencies": {
-    "cheerio": "^0.20.0",
+    "cheerio": "^0.22.0",
     "foundation-emails": "^2.4.0",
     "mkdirp": "^0.5.1",
     "object-values": "^1.0.0",
     "through2": "^2.0.0",
-    "vinyl-fs": "^3.0.3"
+    "vinyl-fs": "^4.0.2"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",
