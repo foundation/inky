@@ -1,4 +1,4 @@
-use css_inline::{CSSInliner, InlineOptions};
+use css_inline::CssInliner;
 use regex::Regex;
 
 use crate::InkyError;
@@ -16,15 +16,13 @@ pub fn inline_css(html: &str, base_path: Option<&std::path::Path>) -> Result<Str
     // rather than relying on css_inline's file URL resolution which breaks on Windows.
     let html = resolve_link_tags(html, base_path);
 
-    let options = InlineOptions {
-        keep_style_tags: false,
-        keep_link_tags: false,
-        keep_at_rules: true,
-        inline_style_tags: true,
-        minify_css: true,
-        ..InlineOptions::default()
-    };
-    let inliner = CSSInliner::new(options);
+    let inliner = CssInliner::options()
+        .keep_style_tags(false)
+        .keep_link_tags(false)
+        .keep_at_rules(true)
+        .inline_style_tags(true)
+        .minify_css(true)
+        .build();
     let result = inliner
         .inline(&html)
         .map_err(|e| InkyError::CssInline(e.to_string()))?;
