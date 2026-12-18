@@ -30,8 +30,20 @@ cargo install inky-cli
 
 ### Direct download
 
+Prebuilt binaries for macOS, Linux, and Windows are attached to every [GitHub release](https://github.com/foundation/inky/releases). Download the archive for your platform, extract it, and put `inky` on your `PATH`:
+
+| Platform | Archive |
+|----------|---------|
+| macOS (Apple Silicon) | `inky-aarch64-apple-darwin.tar.gz` |
+| macOS (Intel) | `inky-x86_64-apple-darwin.tar.gz` |
+| Linux (x86_64) | `inky-x86_64-unknown-linux-gnu.tar.gz` |
+| Linux (ARM64) | `inky-aarch64-unknown-linux-gnu.tar.gz` |
+| Windows (x86_64) | `inky-x86_64-pc-windows-msvc.zip` |
+
 ```bash
-curl -fsSL https://get.inky.email/install.sh | sh
+# Example: macOS on Apple Silicon
+curl -fsSL https://github.com/foundation/inky/releases/latest/download/inky-aarch64-apple-darwin.tar.gz | tar xz
+sudo mv inky /usr/local/bin/
 ```
 
 ## Your First Email

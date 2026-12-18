@@ -309,7 +309,7 @@ const DATA_WELCOME: &str = r#"{
 
 const AGENT_MD: &str = r##"# Inky Email Project
 
-This is an email project built with [Inky](https://inky.email), a framework that converts simple HTML components into responsive, email-safe table markup.
+This is an email project built with [Inky](https://www.foundationcss.com/inky), a framework that converts simple HTML components into responsive, email-safe table markup.
 
 ## Commands
 

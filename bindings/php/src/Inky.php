@@ -130,7 +130,7 @@ class Inky
         throw new RuntimeException(
             "Inky requires either the 'inky' PHP extension (recommended) or the 'ffi' "
             . "extension with ffi.enable=true in php.ini. "
-            . "See https://inky.email/php for setup instructions."
+            . "See https://www.foundationcss.com/inky/bindings/#php for setup instructions."
         );
     }
 
