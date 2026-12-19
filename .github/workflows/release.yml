@@ -292,6 +292,9 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          # Without this, checkout's stored GITHUB_TOKEN header is sent on the
+          # push below and overrides PHP_SPLIT_TOKEN, so the push is refused.
+          persist-credentials: false
 
       - name: Split bindings/php and push to foundation/inky-php
         env:
