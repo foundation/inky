@@ -45,10 +45,14 @@ echo "  updated bindings/node/package.json"
 # Python may have a different version if it wasn't synced — use a broader match
 sed -i '' "s/^version = \".*\"/version = \"$VERSION\"/" bindings/python/pyproject.toml
 echo "  updated bindings/python/pyproject.toml"
+sed -i '' "s/^__version__ = \".*\"/__version__ = \"$VERSION\"/" bindings/python/src/inky/__init__.py
+echo "  updated bindings/python/src/inky/__init__.py"
 
 # Ruby
 sed -i '' "s/s\.version     = \".*\"/s.version     = \"$VERSION\"/" bindings/ruby/inky-email.gemspec
 echo "  updated bindings/ruby/inky-email.gemspec"
+sed -i '' "s/^  VERSION = \".*\"/  VERSION = \"$VERSION\"/" bindings/ruby/lib/inky.rb
+echo "  updated bindings/ruby/lib/inky.rb"
 
 echo ""
 echo "==> Verifying workspace..."

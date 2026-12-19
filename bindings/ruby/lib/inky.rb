@@ -8,7 +8,7 @@ require "json"
 #
 # Powered by Rust via Fiddle FFI.
 module Inky
-  VERSION = "2.0.0"
+  VERSION = "2.0.0-beta.10"
 
   # Raised when the native inky library reports an error.
   class Error < StandardError; end
