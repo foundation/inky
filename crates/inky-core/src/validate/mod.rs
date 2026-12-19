@@ -52,20 +52,27 @@ pub fn validate(html: &str, config: &Config) -> Vec<Diagnostic> {
 
 /// Validate an Inky source template (pre-transform).
 pub fn validate_source(html: &str, config: &Config) -> Vec<Diagnostic> {
+    // Tags inside `<raw>` are not transformed, so they are not Inky
+    // components: the component checks look at the template without its
+    // raw blocks. The checks on plain HTML keep them, because raw content
+    // reaches the email as written.
+    let (_, components) = crate::extract_raws(html);
+    let components = components.as_str();
+
     let mut diags = Vec::new();
-    diags.extend(source::check_v1_syntax(html));
-    diags.extend(source::check_missing_container(html, config));
-    diags.extend(source::check_button_no_href(html, config));
+    diags.extend(source::check_v1_syntax(components));
+    diags.extend(source::check_missing_container(components, config));
+    diags.extend(source::check_button_no_href(components, config));
     diags.extend(source::check_missing_alt(html));
     diags.extend(source::check_missing_preheader(html));
-    diags.extend(source::check_video_no_src(html, config));
-    diags.extend(source::check_hero_no_background(html, config));
-    diags.extend(source::check_social_link_no_platform(html, config));
+    diags.extend(source::check_video_no_src(components, config));
+    diags.extend(source::check_hero_no_background(components, config));
+    diags.extend(source::check_social_link_no_platform(components, config));
     diags.extend(source::check_generic_link_text(html));
     diags.extend(source::check_insecure_link(html));
     diags.extend(source::check_empty_link(html));
     diags.extend(source::check_bad_shortlink(html));
-    diags.extend(source::check_mailto_in_button(html, config));
+    diags.extend(source::check_mailto_in_button(components, config));
     diags.extend(source::check_generic_alt(html));
     diags.extend(source::check_img_no_width(html));
     diags

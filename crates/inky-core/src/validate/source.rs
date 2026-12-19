@@ -457,6 +457,72 @@ mod tests {
         assert!(!diags.iter().any(|d| d.rule == "button-no-href"));
     }
 
+    // --- <raw> blocks ---
+
+    #[test]
+    fn raw_block_button_is_not_a_component() {
+        let html = r#"<container><raw><button type="submit">Plain</button></raw></container>"#;
+        let diags = validate_source(html, &default_config());
+        assert!(!diags.iter().any(|d| d.rule == "button-no-href"));
+    }
+
+    #[test]
+    fn raw_block_multiline_button_is_not_a_component() {
+        let html = "<container>\n<raw>\n  <button type=\"submit\"\n    class=\"plain\">\n    Plain\n  </button>\n</raw>\n</container>";
+        let diags = validate_source(html, &default_config());
+        assert!(!diags.iter().any(|d| d.rule == "button-no-href"));
+    }
+
+    #[test]
+    fn raw_block_v1_syntax_is_ignored() {
+        let html = "<container><raw><row><columns>As is</columns></row></raw></container>";
+        let diags = validate_source(html, &default_config());
+        assert!(!diags.iter().any(|d| d.rule == "v1-syntax"));
+    }
+
+    #[test]
+    fn raw_block_other_components_are_ignored() {
+        let html = r#"<container><raw><video></video><hero></hero><social-link></social-link><button href="mailto:a@example.com">Mail</button></raw></container>"#;
+        let diags = validate_source(html, &default_config());
+        for rule in [
+            "video-no-src",
+            "hero-no-background",
+            "social-link-no-platform",
+            "mailto-in-button",
+        ] {
+            assert!(!diags.iter().any(|d| d.rule == rule), "{rule} reported");
+        }
+    }
+
+    #[test]
+    fn container_only_inside_raw_does_not_count() {
+        let html = "<raw><container>As is</container></raw>";
+        let diags = validate_source(html, &default_config());
+        assert!(diags.iter().any(|d| d.rule == "missing-container"));
+    }
+
+    #[test]
+    fn button_outside_raw_is_still_checked() {
+        let html = r#"<container><raw><button href="/x">Plain</button></raw><button>Click</button></container>"#;
+        let diags = validate_source(html, &default_config());
+        let found: Vec<_> = diags
+            .iter()
+            .filter(|d| d.rule == "button-no-href")
+            .collect();
+        assert_eq!(found.len(), 1);
+        assert!(found[0].message.contains("Button #1"));
+        assert!(found[0].message.contains("Click"));
+    }
+
+    #[test]
+    fn raw_block_html_checks_still_apply() {
+        // Raw content reaches the email as written, so checks on plain
+        // HTML still cover it.
+        let html = r#"<container><raw><img src="a.png"></raw></container>"#;
+        let diags = validate_source(html, &default_config());
+        assert!(diags.iter().any(|d| d.rule == "missing-alt"));
+    }
+
     #[test]
     fn test_missing_container() {
         let html = "<row><columns>Hello</columns></row>";
