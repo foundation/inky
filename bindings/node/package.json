@@ -1,6 +1,6 @@
 {
   "name": "@foundation/inky",
-  "version": "2.0.0-beta.10",
+  "version": "2.0.0-beta.11",
   "description": "Inky turns simple HTML into email-safe table markup. Rust engine, compiled to WASM.",
   "license": "MIT",
   "homepage": "https://www.foundationcss.com/inky",

@@ -569,7 +569,7 @@ dependencies = [
 
 [[package]]
 name = "inky"
-version = "2.0.0-beta.10"
+version = "2.0.0-beta.11"
 dependencies = [
  "inky-core",
  "serde_json",
@@ -578,7 +578,7 @@ dependencies = [
 
 [[package]]
 name = "inky-cli"
-version = "2.0.0-beta.10"
+version = "2.0.0-beta.11"
 dependencies = [
  "clap",
  "colored",
@@ -594,7 +594,7 @@ dependencies = [
 
 [[package]]
 name = "inky-core"
-version = "2.0.0-beta.10"
+version = "2.0.0-beta.11"
 dependencies = [
  "css-inline",
  "ego-tree",
@@ -609,7 +609,7 @@ dependencies = [
 
 [[package]]
 name = "inky-ffi"
-version = "2.0.0-beta.10"
+version = "2.0.0-beta.11"
 dependencies = [
  "cbindgen",
  "inky-core",
