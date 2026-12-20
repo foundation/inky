@@ -79,63 +79,10 @@ jobs:
           name: cli-${{ matrix.target }}
           path: inky-${{ matrix.target }}.${{ matrix.archive }}
 
-  build-ffi:
-    name: Build FFI - ${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: x86_64-apple-darwin
-            runner: macos-latest
-            os: macos
-            lib_name: libinky.dylib
-          - target: aarch64-apple-darwin
-            runner: macos-latest
-            os: macos
-            lib_name: libinky.dylib
-          - target: x86_64-unknown-linux-gnu
-            runner: ubuntu-latest
-            os: linux
-            lib_name: libinky.so
-          - target: aarch64-unknown-linux-gnu
-            runner: ubuntu-latest
-            os: linux
-            lib_name: libinky.so
-            use_cross: true
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-
-      - name: Install cross
-        if: matrix.use_cross
-        run: cargo install cross --locked
-
-      - name: Build FFI
-        run: |
-          if [ "${{ matrix.use_cross }}" = "true" ]; then
-            cross build -p inky-ffi --release --target ${{ matrix.target }}
-          else
-            cargo build -p inky-ffi --release --target ${{ matrix.target }}
-          fi
-        shell: bash
-
-      - name: Package
-        run: |
-          cd target/${{ matrix.target }}/release
-          tar czf ../../../libinky-${{ matrix.target }}.tar.gz ${{ matrix.lib_name }}
-        shell: bash
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v5
-        with:
-          name: ffi-${{ matrix.target }}
-          path: libinky-${{ matrix.target }}.tar.gz
+  # Builds libinky for six systems and tests the assembled PHP package on them.
+  libinky:
+    name: Native library
+    uses: ./.github/workflows/libinky.yml
 
   build-wasm:
     name: Build WASM
@@ -163,7 +110,7 @@ jobs:
 
   release:
     name: Create GitHub Release
-    needs: [build-cli, build-ffi, build-wasm]
+    needs: [build-cli, libinky, build-wasm]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -285,7 +232,7 @@ jobs:
           GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_API_KEY }}
 
   sync-php-split:
-    name: Sync PHP split repo (Packagist)
+    name: Publish PHP package (Packagist)
     needs: [release]
     runs-on: ubuntu-latest
     steps:
@@ -296,12 +243,16 @@ jobs:
           # push below and overrides PHP_SPLIT_TOKEN, so the push is refused.
           persist-credentials: false
 
-      - name: Split bindings/php and push to foundation/inky-php
+      - name: Download the native libraries
+        uses: actions/download-artifact@v5
+        with:
+          pattern: ffi-*
+          path: ffi
+          merge-multiple: true
+
+      # Packagist reads foundation/inky-php. The package there is bindings/php
+      # plus the native libraries, which are not kept in this repository.
+      - name: Split bindings/php, add the libraries and push to foundation/inky-php
         env:
           TOKEN: ${{ secrets.PHP_SPLIT_TOKEN }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          SPLIT_SHA=$(git subtree split --prefix=bindings/php HEAD)
-          git push --force "https://x-access-token:${TOKEN}@github.com/foundation/inky-php.git" "${SPLIT_SHA}:refs/heads/main"
-          git push "https://x-access-token:${TOKEN}@github.com/foundation/inky-php.git" "${SPLIT_SHA}:refs/tags/${GITHUB_REF_NAME}"
+        run: bin/php-split.sh ffi "https://x-access-token:${TOKEN}@github.com/foundation/inky-php.git" "${GITHUB_REF_NAME}"

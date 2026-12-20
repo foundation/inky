@@ -1,0 +1,209 @@
+name: Native library
+
+# Builds libinky for every system the language bindings ship it for, then
+# installs the assembled PHP package into clean environments and renders an
+# email with it. The release workflow calls this workflow. It also runs on
+# its own when the library or its PHP packaging changes.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    # Branches only: a tag push starts the release workflow, which calls this one.
+    branches: ["**"]
+    paths:
+      - '.github/workflows/libinky.yml'
+      - 'bin/php-package.sh'
+      - 'bin/test-php-package.sh'
+      - 'bindings/php/**'
+      - 'crates/inky-ffi/**'
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build libinky - ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    env:
+      # The PHP package carries one library per system, so build for size.
+      # Measured on a 40-row email: 2.5 ms a render, against 2.2 ms for the
+      # default release profile, at about half the file size.
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: s
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-latest
+            lib_name: libinky.dylib
+          - target: x86_64-apple-darwin
+            runner: macos-latest
+            lib_name: libinky.dylib
+          # Linux with glibc. Linked against glibc 2.17, so the library loads
+          # on old but supported distributions such as AlmaLinux 8. A build
+          # on the runner's own glibc would need that version or newer.
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-latest
+            lib_name: libinky.so
+            zig_target: x86_64-unknown-linux-gnu.2.17
+            max_glibc: '2.17'
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-latest
+            lib_name: libinky.so
+            zig_target: aarch64-unknown-linux-gnu.2.17
+            max_glibc: '2.17'
+          # Linux with musl (Alpine). Rust links musl statically by default,
+          # which cannot produce a shared library, so link it dynamically.
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-latest
+            lib_name: libinky.so
+            zig_target: x86_64-unknown-linux-musl
+            rustflags: -C target-feature=-crt-static
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-latest
+            lib_name: libinky.so
+            zig_target: aarch64-unknown-linux-musl
+            rustflags: -C target-feature=-crt-static
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install cargo-zigbuild
+        if: matrix.zig_target
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zigbuild"
+          "$RUNNER_TEMP/zigbuild/bin/pip" install --quiet cargo-zigbuild==0.25.1 ziglang==0.17.1
+          echo "$RUNNER_TEMP/zigbuild/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: |
+          if [ -n "${{ matrix.zig_target }}" ]; then
+            cargo zigbuild -p inky-ffi --release --target ${{ matrix.zig_target }}
+          else
+            cargo build -p inky-ffi --release --target ${{ matrix.target }}
+          fi
+        shell: bash
+
+      - name: Check the glibc baseline
+        if: matrix.max_glibc
+        run: |
+          limit="GLIBC_${{ matrix.max_glibc }}"
+          newest=$(readelf --dyn-syms --wide "target/${{ matrix.target }}/release/${{ matrix.lib_name }}" \
+            | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
+          echo "Newest glibc symbol version needed: ${newest}"
+          if [ "$(printf '%s\n' "$limit" "$newest" | sort -V | tail -1)" != "$limit" ]; then
+            echo "::error::libinky needs ${newest}, which is newer than ${limit}"
+            exit 1
+          fi
+
+      - name: Package
+        run: |
+          cd target/${{ matrix.target }}/release
+          ls -l ${{ matrix.lib_name }}
+          tar czf ../../../libinky-${{ matrix.target }}.tar.gz ${{ matrix.lib_name }}
+        shell: bash
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v5
+        with:
+          name: ffi-${{ matrix.target }}
+          path: libinky-${{ matrix.target }}.tar.gz
+
+  php-package:
+    name: PHP package - ${{ matrix.name }}
+    needs: [build]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # AlmaLinux 8 has glibc 2.28, the oldest glibc on a distribution
+          # that is still supported and common on shared hosting.
+          - name: Linux x64, glibc 2.28 (AlmaLinux 8)
+            runner: ubuntu-latest
+            image: almalinux:8
+            setup: |
+              dnf -y -q module enable php:8.2
+              dnf -y -q install php-cli php-ffi php-opcache php-json php-mbstring unzip
+              useradd -m tester
+          - name: Linux ARM64, glibc 2.28 (AlmaLinux 8)
+            runner: ubuntu-24.04-arm
+            image: almalinux:8
+            setup: |
+              dnf -y -q module enable php:8.2
+              dnf -y -q install php-cli php-ffi php-opcache php-json php-mbstring unzip
+              useradd -m tester
+          - name: Linux x64, musl (Alpine)
+            runner: ubuntu-latest
+            image: php:8.4-cli-alpine
+            setup: |
+              apk add --no-cache --quiet bash libffi-dev $PHPIZE_DEPS
+              docker-php-ext-install ffi opcache > /dev/null
+              adduser -D tester
+          - name: Linux ARM64, musl (Alpine)
+            runner: ubuntu-24.04-arm
+            image: php:8.4-cli-alpine
+            setup: |
+              apk add --no-cache --quiet bash libffi-dev $PHPIZE_DEPS
+              docker-php-ext-install ffi opcache > /dev/null
+              adduser -D tester
+          - name: macOS ARM64
+            runner: macos-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download the libraries
+        uses: actions/download-artifact@v5
+        with:
+          pattern: ffi-*
+          path: ffi
+          merge-multiple: true
+
+      - name: Assemble the package
+        run: bin/php-package.sh ffi "$RUNNER_TEMP/package"
+
+      - name: Read the engine version
+        id: engine
+        run: echo "version=$(grep '^version' crates/inky-core/Cargo.toml | head -1 | sed 's/version = "\(.*\)"/\1/')" >> "$GITHUB_OUTPUT"
+
+      - name: Set up PHP
+        if: ${{ !matrix.image }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: ffi, opcache
+          tools: composer
+
+      - name: Install the package and render an email
+        if: ${{ !matrix.image }}
+        run: bin/test-php-package.sh "$RUNNER_TEMP/package" "${{ steps.engine.outputs.version }}"
+
+      # The test runs as an unprivileged user: PHP refuses to preload as root.
+      - name: Install the package and render an email (in ${{ matrix.image }})
+        if: matrix.image
+        env:
+          SETUP: ${{ matrix.setup }}
+          ENGINE_VERSION: ${{ steps.engine.outputs.version }}
+        run: |
+          docker run --rm \
+            -v "$PWD:/src:ro" \
+            -v "$RUNNER_TEMP/package:/package:ro" \
+            -e SETUP -e ENGINE_VERSION \
+            "${{ matrix.image }}" sh -ec '
+              eval "$SETUP"
+              php -r "copy(\"https://getcomposer.org/installer\", \"/tmp/composer-setup.php\");"
+              php /tmp/composer-setup.php --quiet --install-dir=/usr/local/bin --filename=composer
+              su tester -c "bash /src/bin/test-php-package.sh /package $ENGINE_VERSION"
+            '
