@@ -14,6 +14,15 @@ interface DriverInterface
 
     public function transformInline(string $html): string;
 
+    /**
+     * @param string $dataJson Merge data as a JSON object
+     */
+    public function transformWithData(string $html, string $dataJson): string;
+
+    public function transformHybrid(string $html): string;
+
+    public function toPlainText(string $html): string;
+
     public function migrate(string $html): string;
 
     public function migrateWithDetails(string $html): array;

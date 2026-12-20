@@ -133,8 +133,8 @@ interface MigrateResult { html: string; changes: string[]; }
 ## PHP
 
 **Package:** `foundation/inky` on Packagist
-**Engine:** Native shared library via FFI (or PECL extension)
-**Requires:** PHP >= 8.1
+**Engine:** Native shared library (`libinky`), called through PHP's FFI extension
+**Requires:** PHP >= 8.1 with the FFI extension
 
 ### Install
 
@@ -142,36 +142,51 @@ interface MigrateResult { html: string; changes: string[]; }
 composer require foundation/inky
 ```
 
-You also need the `libinky` shared library available. Build it from source:
+The package includes `libinky` for these systems, so there is nothing else to download or build:
 
-```bash
-cargo build -p inky-ffi --release
-# produces target/release/libinky.dylib (macOS) or libinky.so (Linux)
-```
+| System | CPU |
+|--------|-----|
+| macOS | Apple silicon, Intel |
+| Linux with glibc 2.17 or newer (Debian, Ubuntu, RHEL, AlmaLinux, Amazon Linux) | x86-64, ARM64 |
+| Linux with musl (Alpine) | x86-64, ARM64 |
 
-### Driver Setup
+On any other system, including Windows, build `libinky` yourself (see [Building the Shared Library](#building-the-shared-library)) and set the `INKY_LIB_PATH` environment variable to the file.
 
-The PHP package auto-detects the best available driver:
+### Enable FFI
 
-| Priority | Driver | Mechanism | Best For |
-|----------|--------|-----------|----------|
-| 1 | PECL Extension | `ext-inky` | Shared hosting, production |
-| 2 | FFI | `ext-ffi` + `libinky` | Local dev, self-managed servers |
+FFI ships with PHP, but PHP limits it by default. What you need depends on where Inky runs:
 
-**FFI setup** -- enable in `php.ini`:
+| Where | What to do |
+|-------|------------|
+| Command line (scripts, cron jobs, queue workers) | Nothing. FFI works with PHP's default settings. |
+| Web requests | Choose one of the two options below. |
+
+**Option A: allow FFI everywhere.** One line in `php.ini`:
 
 ```ini
-# Option A: Enable globally (dev)
 ffi.enable = true
-
-# Option B: Preload mode (production, more secure)
-ffi.enable = preload
-opcache.preload = /path/to/vendor/inky/preload.php
 ```
 
-Note: `ffi.enable` is a `PHP_INI_SYSTEM` directive and cannot be changed with `ini_set()`.
+This is the simplest setup. It lets all PHP code on the server call native libraries, not only Inky.
 
-The FFI driver's `stubs/inky.h` header is regenerated from `cbindgen` on every `cargo build`, so it can't drift from `inky-ffi`'s actual exports.
+**Option B: keep PHP's default and preload Inky.** With the default `ffi.enable = preload`, PHP allows FFI calls only from code that is loaded when the server starts. Point PHP at the preload script that comes with the package:
+
+```ini
+ffi.enable = preload
+opcache.enable = 1
+opcache.preload = /path/to/vendor/foundation/inky/preload.php
+opcache.preload_user = www-data
+```
+
+Things to know about option B:
+
+- PHP accepts one preload script. If your application already has one, `require` Inky's `preload.php` from it.
+- Restart PHP after you update the package. Preloaded code stays in memory until then.
+- PHP does not support preloading on Windows.
+
+Both settings are system-level: they go in `php.ini` and cannot be changed with `ini_set()` or `.user.ini`. Restart PHP (or PHP-FPM) after you change them.
+
+If FFI is not usable, Inky throws a `RuntimeException` that says which setting to change. To test for it without an exception, call `Inky\Driver\FfiDriver::isAvailable()`, or `FfiDriver::whyUnavailable()` for the reason.
 
 ### API
 
@@ -185,11 +200,17 @@ $html = Inky::transform('<row><column>Content</column></row>', columns: 16);
 // Transform + inline CSS
 $html = Inky::transformInline('<style>...</style><button href="#">Click</button>');
 
-// Transform with data merge
+// Transform with data merge (an array, or a JSON string)
 $html = Inky::transformWithData(
     '<button href="{{ url }}">{{ text }}</button>',
-    json_encode(['url' => 'https://example.com', 'text' => 'Click'])
+    ['url' => 'https://example.com', 'text' => 'Click']
 );
+
+// Hybrid output (fluid divs, with ghost tables for Outlook)
+$html = Inky::transformHybrid('<row><column>Content</column></row>');
+
+// Plain text for the text part of a multipart email
+$text = Inky::toPlainText($html);
 
 // Migrate
 $html = Inky::migrate('<columns large="6">Content</columns>');
@@ -512,7 +533,7 @@ fmt.Println(result.Warnings)
 
 ## Building the Shared Library
 
-PHP, Python, Ruby, and Go bindings all depend on the `libinky` shared library from `inky-ffi`. To build it:
+PHP, Python, Ruby, and Go bindings all depend on the `libinky` shared library from `inky-ffi`. The PHP package includes it for macOS and Linux; the other bindings, and PHP on other systems, need it built or downloaded from the [GitHub release](https://github.com/foundation/inky/releases). To build it:
 
 ```bash
 cd /path/to/inky

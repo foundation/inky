@@ -92,6 +92,40 @@ $result = Inky::transformInline('<html><head><style>.button { background: red; }
 assert_true('inlines CSS', str_contains($result, 'background'));
 assert_true('transforms components', str_contains($result, 'role="presentation"'));
 
+// --- transformWithData ---
+
+echo "transformWithData:\n";
+
+$result = Inky::transformWithData(
+    '<button href="{{ url }}">{{ text }}</button>',
+    ['url' => 'https://example.com/offer', 'text' => 'See the offer']
+);
+assert_true('merges data from an array', str_contains($result, 'https://example.com/offer') && str_contains($result, 'See the offer'));
+assert_true('transforms components after the merge', str_contains($result, 'class="button"'));
+
+$result = Inky::transformWithData('<p>Hi {{ name }}</p>', '{"name":"Joe"}');
+assert_true('accepts data as a JSON string', str_contains($result, 'Hi Joe'));
+
+$result = Inky::transformWithData('<p>Hi there</p>', []);
+assert_true('accepts empty data', str_contains($result, 'Hi there'));
+
+// --- transformHybrid ---
+
+echo "transformHybrid:\n";
+
+$result = Inky::transformHybrid('<container><row><column>Content</column></row></container>');
+assert_true('hybrid output has MSO ghost tables', str_contains($result, '<!--[if mso]>'));
+assert_true('hybrid output keeps the content', str_contains($result, 'Content'));
+
+// --- toPlainText ---
+
+echo "toPlainText:\n";
+
+$result = Inky::toPlainText('<p>Hello <a href="https://example.com">there</a></p><p>Second line</p>');
+assert_true('plain text keeps the words', str_contains($result, 'Hello') && str_contains($result, 'Second line'));
+assert_true('plain text has no tags', !str_contains($result, '<p>') && !str_contains($result, '<a '));
+assert_true('plain text keeps the link target', str_contains($result, 'https://example.com'));
+
 // --- migrate ---
 
 echo "migrate:\n";
@@ -192,6 +226,85 @@ $result = Inky::build('<p>x</p>', null, [
     'data' => [],
 ]);
 assert_true('build: empty-array data serializes as object', str_contains($result->html, '<p>x</p>'));
+
+// --- bundled library lookup ---
+
+echo "bundled library lookup:\n";
+
+use Inky\Driver\FfiDriver;
+
+$platforms = [
+    // [os family, machine, musl, expected directory]
+    ['Darwin', 'arm64', false, 'darwin-arm64'],
+    ['Darwin', 'x86_64', false, 'darwin-x64'],
+    ['Linux', 'x86_64', false, 'linux-x64'],
+    ['Linux', 'aarch64', false, 'linux-arm64'],
+    ['Linux', 'x86_64', true, 'linux-x64-musl'],
+    ['Linux', 'aarch64', true, 'linux-arm64-musl'],
+    ['Linux', 'amd64', false, 'linux-x64'],
+    ['Darwin', 'arm64', true, 'darwin-arm64'],
+];
+foreach ($platforms as [$os, $machine, $musl, $expected]) {
+    assert_equal(
+        "platform directory for {$os} {$machine}" . ($musl ? ' musl' : ''),
+        (string) FfiDriver::platformDirectory($os, $machine, $musl),
+        $expected
+    );
+}
+assert_true('no platform directory for Windows', FfiDriver::platformDirectory('Windows', 'AMD64', false) === null);
+assert_true('no platform directory for 32-bit ARM', FfiDriver::platformDirectory('Linux', 'armv7l', false) === null);
+
+assert_equal('library file name on macOS', FfiDriver::libraryFileName('Darwin'), 'libinky.dylib');
+assert_equal('library file name on Linux', FfiDriver::libraryFileName('Linux'), 'libinky.so');
+assert_equal('library file name on Windows', FfiDriver::libraryFileName('Windows'), 'inky.dll');
+
+$muslMaps = "7f1c2a000000-7f1c2a014000 r--p 00000000 fe:01 1234 /lib/ld-musl-x86_64.so.1\n";
+$glibcMaps = "7f1c2a000000-7f1c2a028000 r--p 00000000 fe:01 1234 /usr/lib/x86_64-linux-gnu/libc.so.6\n";
+assert_true('musl is detected from the process maps', FfiDriver::detectMusl($muslMaps, false) === true);
+assert_true('glibc is detected from the process maps', FfiDriver::detectMusl($glibcMaps, false) === false);
+assert_true('the process maps win over the Alpine marker', FfiDriver::detectMusl($glibcMaps, true) === false);
+assert_true('without process maps, the Alpine marker means musl', FfiDriver::detectMusl('', true) === true);
+assert_true('without process maps or marker, glibc is assumed', FfiDriver::detectMusl('', false) === false);
+
+$message = FfiDriver::missingLibraryMessage(null, 'Windows', 'AMD64');
+assert_true('unsupported platform: message names the system', str_contains($message, 'Windows AMD64'));
+assert_true('unsupported platform: message names INKY_LIB_PATH', str_contains($message, 'INKY_LIB_PATH'));
+$message = FfiDriver::missingLibraryMessage('linux-x64', 'Linux', 'x86_64');
+assert_true('missing bundled file: message names the directory', str_contains($message, 'lib/linux-x64'));
+assert_true('missing bundled file: message names INKY_LIB_PATH', str_contains($message, 'INKY_LIB_PATH'));
+
+putenv('INKY_LIB_PATH=/nonexistent/libinky-test.so');
+try {
+    new FfiDriver();
+    assert_true('INKY_LIB_PATH to a missing file throws', false);
+} catch (RuntimeException $e) {
+    assert_true(
+        'INKY_LIB_PATH to a missing file: message names the variable and the path',
+        str_contains($e->getMessage(), 'INKY_LIB_PATH') && str_contains($e->getMessage(), '/nonexistent/libinky-test.so'),
+        $e->getMessage()
+    );
+}
+putenv('INKY_LIB_PATH');
+
+// --- FFI availability ---
+
+echo "FFI availability:\n";
+
+$reason = FfiDriver::unavailableReason(false, '1', 'cli', false);
+assert_true('no FFI extension: reason names the extension', $reason !== null && str_contains($reason, 'FFI extension'));
+assert_true('ffi.enable=true on a web request is usable', FfiDriver::unavailableReason(true, '1', 'fpm-fcgi', false) === null);
+assert_true('ffi.enable=preload on the command line is usable', FfiDriver::unavailableReason(true, 'preload', 'cli', false) === null);
+assert_true('ffi.enable=preload with the preload script is usable', FfiDriver::unavailableReason(true, 'preload', 'fpm-fcgi', true) === null);
+$reason = FfiDriver::unavailableReason(true, 'preload', 'fpm-fcgi', false);
+assert_true(
+    'ffi.enable=preload on a web request without the preload script: reason gives both fixes',
+    $reason !== null && str_contains($reason, 'ffi.enable=true') && str_contains($reason, 'preload.php'),
+    (string) $reason
+);
+foreach (['', '0'] as $off) {
+    $reason = FfiDriver::unavailableReason(true, $off, 'cli', false);
+    assert_true("ffi.enable='{$off}': reason names the setting", $reason !== null && str_contains($reason, 'ffi.enable'));
+}
 
 // --- Summary ---
 

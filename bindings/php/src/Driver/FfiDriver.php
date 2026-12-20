@@ -9,38 +9,237 @@ use RuntimeException;
 
 class FfiDriver implements DriverInterface
 {
+    /**
+     * Name under which preload.php registers libinky with PHP. Used when
+     * ffi.enable=preload, where only preloaded code may call FFI.
+     */
+    public const PRELOAD_SCOPE = 'inky';
+
     private FFI $ffi;
 
+    /**
+     * @param string|null $libPath    Path to libinky. Default: INKY_LIB_PATH,
+     *                                then the library bundled with the package.
+     * @param string|null $headerPath Path to inky.h. Default: the bundled header.
+     */
     public function __construct(?string $libPath = null, ?string $headerPath = null)
     {
-        if (!self::isAvailable()) {
-            throw new RuntimeException(
-                'FFI extension is not available or not enabled. '
-                . 'Set ffi.enable=true in php.ini for development, '
-                . 'or use ffi.enable=preload with opcache.preload for production.'
-            );
+        $preloaded = $libPath === null && $headerPath === null ? self::preloadedScope() : null;
+        if ($preloaded !== null) {
+            $this->ffi = $preloaded;
+            return;
+        }
+
+        $reason = self::unavailableReason(
+            extension_loaded('ffi'),
+            (string) ini_get('ffi.enable'),
+            PHP_SAPI,
+            false
+        );
+        if ($reason !== null) {
+            throw new RuntimeException($reason);
         }
 
         $headerPath = $headerPath ?? self::findHeader();
-        $libPath = $libPath ?? self::findLibrary();
-
         if ($headerPath === null) {
             throw new RuntimeException('Could not find inky.h header file.');
         }
-        if ($libPath === null) {
-            throw new RuntimeException(
-                'Could not find libinky shared library. '
-                . 'Build it with: cargo build -p inky-ffi --release'
-            );
-        }
+        $libPath = $libPath ?? self::findLibrary();
 
         $this->ffi = FFI::cdef(file_get_contents($headerPath), $libPath);
     }
 
+    /**
+     * Whether Inky can call libinky in this PHP process.
+     */
     public static function isAvailable(): bool
     {
-        return extension_loaded('ffi')
-            && in_array(ini_get('ffi.enable'), ['1', 'true', 'preload'], true);
+        if (!extension_loaded('ffi')) {
+            return false;
+        }
+
+        return self::unavailableReason(
+            true,
+            (string) ini_get('ffi.enable'),
+            PHP_SAPI,
+            self::preloadedScope() !== null
+        ) === null;
+    }
+
+    /**
+     * Why FFI cannot be used in this PHP process, or null when it can.
+     */
+    public static function whyUnavailable(): ?string
+    {
+        $loaded = extension_loaded('ffi');
+
+        return self::unavailableReason(
+            $loaded,
+            (string) ini_get('ffi.enable'),
+            PHP_SAPI,
+            $loaded && self::preloadedScope() !== null
+        );
+    }
+
+    /**
+     * Register libinky with PHP for ffi.enable=preload. Call it from an
+     * opcache.preload script; the package's preload.php does.
+     *
+     * A failure is reported as a warning and never thrown: an exception in a
+     * preload script stops PHP from starting.
+     */
+    public static function preload(?string $libPath = null): bool
+    {
+        try {
+            $headerPath = self::findHeader();
+            if ($headerPath === null) {
+                throw new RuntimeException('Could not find inky.h header file.');
+            }
+            $libPath = $libPath ?? self::findLibrary();
+
+            // FFI::load() reads the scope name and the library path from the
+            // header itself, and the path must be absolute.
+            $header = '#define FFI_SCOPE "' . self::PRELOAD_SCOPE . "\"\n"
+                . '#define FFI_LIB "' . addcslashes($libPath, '"\\') . "\"\n"
+                . file_get_contents($headerPath);
+
+            $tmp = tempnam(sys_get_temp_dir(), 'inky');
+            if ($tmp === false || file_put_contents($tmp, $header) === false) {
+                throw new RuntimeException('Could not write a temporary header file.');
+            }
+            try {
+                $ffi = FFI::load($tmp);
+            } finally {
+                @unlink($tmp);
+            }
+            if ($ffi === null) {
+                throw new RuntimeException("PHP could not load {$libPath}.");
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            trigger_error('Inky preload failed: ' . $e->getMessage(), E_USER_WARNING);
+
+            return false;
+        }
+    }
+
+    /**
+     * Pure form of whyUnavailable(), for tests.
+     *
+     * @internal
+     *
+     * @param string $ffiEnable The ffi.enable setting as ini_get() returns it
+     * @param bool   $preloaded Whether preload.php registered libinky
+     */
+    public static function unavailableReason(
+        bool $extensionLoaded,
+        string $ffiEnable,
+        string $sapi,
+        bool $preloaded
+    ): ?string {
+        if (!$extensionLoaded) {
+            return 'Inky needs the PHP FFI extension, which is not loaded. '
+                . 'Install or enable ext-ffi, then set ffi.enable=true in php.ini.';
+        }
+
+        $setting = strtolower(trim($ffiEnable));
+        if (in_array($setting, ['1', 'true', 'on', 'yes'], true)) {
+            return null;
+        }
+
+        if ($setting === 'preload') {
+            // PHP allows FFI on the command line, and in preloaded code.
+            if ($preloaded || in_array($sapi, ['cli', 'phpdbg'], true)) {
+                return null;
+            }
+
+            return 'Inky cannot use FFI in this request: ffi.enable is "preload" (the PHP default), '
+                . 'which allows FFI only on the command line and in preloaded code. '
+                . 'Either set ffi.enable=true in php.ini, or set opcache.preload to '
+                . dirname(__DIR__, 2) . '/preload.php. Restart PHP afterwards.';
+        }
+
+        return 'Inky needs FFI, and ffi.enable is off. Set ffi.enable=true in php.ini, '
+            . 'or keep ffi.enable=preload and set opcache.preload to '
+            . dirname(__DIR__, 2) . '/preload.php. Restart PHP afterwards.';
+    }
+
+    /**
+     * Directory under lib/ that holds libinky for a system, or null when the
+     * package ships no library for it.
+     *
+     * @internal
+     *
+     * @param string $osFamily PHP_OS_FAMILY
+     * @param string $machine  php_uname('m')
+     * @param bool   $musl     Whether the C library is musl (Alpine Linux)
+     */
+    public static function platformDirectory(string $osFamily, string $machine, bool $musl): ?string
+    {
+        $cpu = match (strtolower($machine)) {
+            'arm64', 'aarch64' => 'arm64',
+            'x86_64', 'amd64' => 'x64',
+            default => null,
+        };
+        if ($cpu === null) {
+            return null;
+        }
+
+        return match ($osFamily) {
+            'Darwin' => "darwin-{$cpu}",
+            'Linux' => "linux-{$cpu}" . ($musl ? '-musl' : ''),
+            default => null,
+        };
+    }
+
+    /**
+     * @internal
+     */
+    public static function libraryFileName(string $osFamily): string
+    {
+        return match ($osFamily) {
+            'Darwin' => 'libinky.dylib',
+            'Windows' => 'inky.dll',
+            default => 'libinky.so',
+        };
+    }
+
+    /**
+     * Whether a Linux process runs on musl, not glibc. The two need different
+     * builds of libinky.
+     *
+     * @internal
+     *
+     * @param string $procMaps      Contents of /proc/self/maps, or '' if unreadable
+     * @param bool   $alpineRelease Whether /etc/alpine-release exists
+     */
+    public static function detectMusl(string $procMaps, bool $alpineRelease): bool
+    {
+        if ($procMaps !== '') {
+            // The loaded C library says which one this PHP binary uses.
+            return str_contains($procMaps, 'ld-musl-') || str_contains($procMaps, 'libc.musl-');
+        }
+
+        return $alpineRelease;
+    }
+
+    /**
+     * @internal
+     */
+    public static function missingLibraryMessage(?string $platformDirectory, string $osFamily, string $machine): string
+    {
+        $override = 'set the INKY_LIB_PATH environment variable to a libinky built for this system '
+            . '(cargo build -p inky-ffi --release in the Inky repository).';
+
+        if ($platformDirectory === null) {
+            return "Inky ships no native library for {$osFamily} {$machine}. To use it here, " . $override;
+        }
+
+        return "The Inky native library for this system is missing: lib/{$platformDirectory}/"
+            . self::libraryFileName($osFamily) . ' is not in the package. '
+            . 'Releases of foundation/inky on Packagist include it. Reinstall the package, or '
+            . $override;
     }
 
     public function transform(string $html): string
@@ -56,6 +255,21 @@ class FfiDriver implements DriverInterface
     public function transformInline(string $html): string
     {
         return $this->callAndFree('inky_transform_inline', $html);
+    }
+
+    public function transformWithData(string $html, string $dataJson): string
+    {
+        return $this->stringResult($this->ffi->inky_transform_with_data($html, $dataJson));
+    }
+
+    public function transformHybrid(string $html): string
+    {
+        return $this->callAndFree('inky_transform_hybrid', $html);
+    }
+
+    public function toPlainText(string $html): string
+    {
+        return $this->callAndFree('inky_to_plain_text', $html);
     }
 
     public function migrate(string $html): string
@@ -126,25 +340,69 @@ class FfiDriver implements DriverInterface
         return null;
     }
 
-    private static function findLibrary(): ?string
+    /**
+     * libinky as registered by preload.php, or null when it was not preloaded
+     * or this code may not ask.
+     */
+    private static function preloadedScope(): ?FFI
     {
-        $ext = PHP_OS_FAMILY === 'Darwin' ? 'dylib' : (PHP_OS_FAMILY === 'Windows' ? 'dll' : 'so');
-        $name = PHP_OS_FAMILY === 'Windows' ? 'inky.dll' : "libinky.{$ext}";
+        if (!extension_loaded('ffi')) {
+            return null;
+        }
+        try {
+            return FFI::scope(self::PRELOAD_SCOPE);
+        } catch (\FFI\Exception $e) {
+            return null;
+        }
+    }
 
-        $candidates = [
-            // Development: cargo build output
-            __DIR__ . "/../../../../target/release/{$name}",
-            __DIR__ . "/../../../../target/debug/{$name}",
-            // System-installed
-            "/usr/local/lib/{$name}",
-            "/usr/lib/{$name}",
-        ];
+    private static function isMusl(): bool
+    {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            return false;
+        }
+        $maps = @file_get_contents('/proc/self/maps');
+
+        return self::detectMusl($maps === false ? '' : $maps, file_exists('/etc/alpine-release'));
+    }
+
+    /**
+     * @throws RuntimeException when no library can be found
+     */
+    private static function findLibrary(): string
+    {
+        $override = getenv('INKY_LIB_PATH');
+        if (is_string($override) && $override !== '') {
+            if (!is_file($override)) {
+                throw new RuntimeException(
+                    "INKY_LIB_PATH points to {$override}, which does not exist."
+                );
+            }
+
+            return $override;
+        }
+
+        $name = self::libraryFileName(PHP_OS_FAMILY);
+        $platform = self::platformDirectory(PHP_OS_FAMILY, php_uname('m'), self::isMusl());
+
+        $candidates = [];
+        if ($platform !== null) {
+            // Bundled with the package
+            $candidates[] = dirname(__DIR__, 2) . "/lib/{$platform}/{$name}";
+        }
+        // Development: cargo build output in the Inky repository
+        $candidates[] = __DIR__ . "/../../../../target/release/{$name}";
+        $candidates[] = __DIR__ . "/../../../../target/debug/{$name}";
+        // System-installed
+        $candidates[] = "/usr/local/lib/{$name}";
+        $candidates[] = "/usr/lib/{$name}";
 
         foreach ($candidates as $path) {
-            if (file_exists($path)) {
+            if (is_file($path)) {
                 return realpath($path);
             }
         }
-        return null;
+
+        throw new RuntimeException(self::missingLibraryMessage($platform, PHP_OS_FAMILY, php_uname('m')));
     }
 }

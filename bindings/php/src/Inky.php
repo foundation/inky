@@ -11,9 +11,10 @@ use RuntimeException;
 /**
  * Inky — Transform email templates into email-safe HTML.
  *
- * Auto-detects the best available driver:
- *   1. inky PHP extension (PECL) — recommended for production
- *   2. FFI driver — for development or self-managed servers
+ * Calls the Inky engine (libinky, bundled with the package) through PHP's
+ * FFI extension. FFI must be enabled: set ffi.enable=true in php.ini, or
+ * keep the default ffi.enable=preload and point opcache.preload at the
+ * package's preload.php. The command line needs neither.
  */
 class Inky
 {
@@ -37,6 +38,38 @@ class Inky
     public static function transformInline(string $html): string
     {
         return self::getDriver()->transformInline($html);
+    }
+
+    /**
+     * Merge data into the template, then transform it and inline CSS from
+     * <style> blocks. For layouts, includes and the framework CSS, use build().
+     *
+     * @param array<string, mixed>|string $data Merge variables, or a JSON object as a string
+     */
+    public static function transformWithData(string $html, array|string $data): string
+    {
+        if (is_array($data)) {
+            $data = $data === [] ? '{}' : json_encode($data, JSON_THROW_ON_ERROR);
+        }
+
+        return self::getDriver()->transformWithData($html, $data);
+    }
+
+    /**
+     * Transform Inky HTML into hybrid output: fluid divs, with ghost tables
+     * for Outlook.
+     */
+    public static function transformHybrid(string $html): string
+    {
+        return self::getDriver()->transformHybrid($html);
+    }
+
+    /**
+     * Convert HTML to plain text, for the text part of a multipart email.
+     */
+    public static function toPlainText(string $html): string
+    {
+        return self::getDriver()->toPlainText($html);
     }
 
     /**
@@ -116,22 +149,16 @@ class Inky
             return self::$driver;
         }
 
-        // Priority 1: PECL extension
-        if (extension_loaded('inky')) {
-            // Future: return new ExtensionDriver();
+        $reason = FfiDriver::whyUnavailable();
+        if ($reason !== null) {
+            throw new RuntimeException(
+                $reason . ' See https://www.foundationcss.com/inky for setup instructions.'
+            );
         }
 
-        // Priority 2: FFI
-        if (FfiDriver::isAvailable()) {
-            self::$driver = new FfiDriver();
-            return self::$driver;
-        }
+        self::$driver = new FfiDriver();
 
-        throw new RuntimeException(
-            "Inky requires either the 'inky' PHP extension (recommended) or the 'ffi' "
-            . "extension with ffi.enable=true in php.ini. "
-            . "See https://www.foundationcss.com/inky/bindings/#php for setup instructions."
-        );
+        return self::$driver;
     }
 
     /**

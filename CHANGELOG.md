@@ -2,6 +2,26 @@
 
 All notable changes to the Inky project will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- **The PHP package now includes the Inky engine.** `composer require foundation/inky` brings `libinky` with it for macOS (Apple silicon and Intel), Linux with glibc (x86-64 and ARM64) and Alpine Linux (x86-64 and ARM64), so there is nothing to build or download. Before, the package looked for the library only in the Inky source tree, `/usr/local/lib` and `/usr/lib`. On other systems, set the new `INKY_LIB_PATH` environment variable to a library you built.
+- **PHP: support for `ffi.enable=preload`, PHP's default.** The package ships a `preload.php` for `opcache.preload`, for servers that do not want to set `ffi.enable=true`.
+- PHP: `Inky::transformWithData()`, `Inky::transformHybrid()` and `Inky::toPlainText()`. The documentation listed them, but the package did not have them. `DriverInterface` gains the matching methods, which custom drivers must add.
+- PHP: `FfiDriver::whyUnavailable()` returns the reason FFI cannot be used, or `null`.
+- Release downloads: `libinky` for Alpine Linux (`libinky-x86_64-unknown-linux-musl.tar.gz` and `libinky-aarch64-unknown-linux-musl.tar.gz`).
+
+### Changed
+
+- **The `libinky` downloads for Linux now need glibc 2.17 or newer.** The x86-64 build needed glibc 2.34, so it failed to load on AlmaLinux 8, Debian 11, Ubuntu 20.04 and Amazon Linux 2.
+- The `libinky` downloads are about half the size (5 to 6 MB each): they are built with link-time optimization and for size, and without debug symbols. A render of a 40-row email took 2.5 ms, against 2.2 ms before.
+- PHP: `FfiDriver::isAvailable()` no longer returns `true` when `ffi.enable=preload` and the code runs in a web request without the preload script. It did, and the first Inky call then failed with an `FFI\Exception`. The exception Inky throws in that case now says which `php.ini` setting to change.
+
+### Fixed
+
+- PHP: the "no driver available" error and the documentation no longer mention an `inky` PHP extension. There is none.
+
 ## 2.0.0-beta.11
 
 ### Security
