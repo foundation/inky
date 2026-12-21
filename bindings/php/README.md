@@ -22,8 +22,9 @@ $html = Inky::transform('<button href="https://example.com">Click</button>');
 | macOS | Apple silicon, Intel |
 | Linux with glibc 2.17 or newer (Debian, Ubuntu, RHEL, AlmaLinux, Amazon Linux) | x86-64, ARM64 |
 | Linux with musl (Alpine) | x86-64, ARM64 |
+| Windows | x86-64 |
 
-On any other system, including Windows, build `libinky` from the [Inky repository](https://github.com/foundation/inky) with `cargo build -p inky-ffi --release` and set the `INKY_LIB_PATH` environment variable to the file.
+On any other system, build `libinky` from the [Inky repository](https://github.com/foundation/inky) with `cargo build -p inky-ffi --release` and set the `INKY_LIB_PATH` environment variable to the file.
 
 ## Enable FFI
 
@@ -46,7 +47,7 @@ opcache.preload = /path/to/vendor/foundation/inky/preload.php
 opcache.preload_user = www-data
 ```
 
-PHP accepts one preload script: if your application has its own, `require` Inky's `preload.php` from it. Restart PHP after each package update. PHP does not support preloading on Windows.
+PHP accepts one preload script: if your application has its own, `require` Inky's `preload.php` from it. Restart PHP after each package update. PHP does not support preloading on Windows, so use `ffi.enable = true` there.
 
 If FFI is not usable, Inky throws a `RuntimeException` that says which setting to change. To check first:
 

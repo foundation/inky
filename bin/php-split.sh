@@ -14,7 +14,8 @@
 #
 # Usage: bin/php-split.sh [--allow-missing] <tarball dir> <remote> <tag>
 #
-#   <tarball dir>  holds libinky-<rust target>.tar.gz for all six systems
+#   <tarball dir>  holds libinky-<rust target>.tar.gz for every system
+#                  bin/php-package.sh lists
 #   <remote>       URL of the split repository
 #   <tag>          tag to create there, for example v2.0.0-beta.12
 #

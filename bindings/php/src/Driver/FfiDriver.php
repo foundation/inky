@@ -131,12 +131,14 @@ class FfiDriver implements DriverInterface
      *
      * @param string $ffiEnable The ffi.enable setting as ini_get() returns it
      * @param bool   $preloaded Whether preload.php registered libinky
+     * @param string $osFamily  PHP_OS_FAMILY
      */
     public static function unavailableReason(
         bool $extensionLoaded,
         string $ffiEnable,
         string $sapi,
-        bool $preloaded
+        bool $preloaded,
+        string $osFamily = PHP_OS_FAMILY
     ): ?string {
         if (!$extensionLoaded) {
             return 'Inky needs the PHP FFI extension, which is not loaded. '
@@ -154,10 +156,21 @@ class FfiDriver implements DriverInterface
                 return null;
             }
 
+            if ($osFamily === 'Windows') {
+                return 'Inky cannot use FFI in this request: ffi.enable is "preload" (the PHP default), '
+                    . 'which allows FFI only on the command line and in preloaded code, '
+                    . 'and PHP does not support preloading on Windows. '
+                    . 'Set ffi.enable=true in php.ini, then restart PHP.';
+            }
+
             return 'Inky cannot use FFI in this request: ffi.enable is "preload" (the PHP default), '
                 . 'which allows FFI only on the command line and in preloaded code. '
                 . 'Either set ffi.enable=true in php.ini, or set opcache.preload to '
                 . dirname(__DIR__, 2) . '/preload.php. Restart PHP afterwards.';
+        }
+
+        if ($osFamily === 'Windows') {
+            return 'Inky needs FFI, and ffi.enable is off. Set ffi.enable=true in php.ini, then restart PHP.';
         }
 
         return 'Inky needs FFI, and ffi.enable is off. Set ffi.enable=true in php.ini, '
@@ -189,6 +202,8 @@ class FfiDriver implements DriverInterface
         return match ($osFamily) {
             'Darwin' => "darwin-{$cpu}",
             'Linux' => "linux-{$cpu}" . ($musl ? '-musl' : ''),
+            // 64-bit Intel/AMD only. PHP has no official Windows build for ARM.
+            'Windows' => $cpu === 'x64' ? 'windows-x64' : null,
             default => null,
         };
     }
@@ -393,9 +408,11 @@ class FfiDriver implements DriverInterface
         // Development: cargo build output in the Inky repository
         $candidates[] = __DIR__ . "/../../../../target/release/{$name}";
         $candidates[] = __DIR__ . "/../../../../target/debug/{$name}";
-        // System-installed
-        $candidates[] = "/usr/local/lib/{$name}";
-        $candidates[] = "/usr/lib/{$name}";
+        if (PHP_OS_FAMILY !== 'Windows') {
+            // System-installed
+            $candidates[] = "/usr/local/lib/{$name}";
+            $candidates[] = "/usr/lib/{$name}";
+        }
 
         foreach ($candidates as $path) {
             if (is_file($path)) {

@@ -12,7 +12,7 @@
 #   <package dir>  the package tree to add lib/ to. If it does not exist, it
 #                  is created as a copy of bindings/php.
 #
-# All six libraries are required unless --allow-missing is given (for local
+# Every library is required unless --allow-missing is given (for local
 # testing with only some of them).
 
 set -euo pipefail
@@ -41,6 +41,7 @@ x86_64-unknown-linux-gnu:linux-x64:libinky.so
 aarch64-unknown-linux-gnu:linux-arm64:libinky.so
 x86_64-unknown-linux-musl:linux-x64-musl:libinky.so
 aarch64-unknown-linux-musl:linux-arm64-musl:libinky.so
+x86_64-pc-windows-msvc:windows-x64:inky.dll
 "
 
 if [ ! -d "$PACKAGE" ]; then
@@ -51,12 +52,14 @@ PACKAGE=$(cd "$PACKAGE" && pwd)
 
 rm -rf "$PACKAGE/lib"
 MISSING=0
+TOTAL=0
 for system in $SYSTEMS; do
     target=${system%%:*}
     rest=${system#*:}
     dir=${rest%%:*}
     file=${rest#*:}
     tarball="$TARBALLS/libinky-$target.tar.gz"
+    TOTAL=$((TOTAL + 1))
 
     if [ ! -f "$tarball" ]; then
         echo "  missing: libinky-$target.tar.gz"
@@ -70,7 +73,7 @@ for system in $SYSTEMS; do
 done
 
 if [ "$MISSING" -gt 0 ] && [ "$ALLOW_MISSING" = false ]; then
-    echo "Error: $MISSING of the six libraries are missing from $TARBALLS." >&2
+    echo "Error: $MISSING of the $TOTAL libraries are missing from $TARBALLS." >&2
     exit 1
 fi
 

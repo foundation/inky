@@ -10,6 +10,9 @@
 #
 # It also checks that the library bundled for this system is the one in use.
 #
+# On Windows (run it in Git Bash) check 3 is left out, because PHP cannot
+# preload there, and the message in check 4 must not suggest preloading.
+#
 # Usage: bin/test-php-package.sh <package dir> [expected engine version]
 #
 # Needs php (with the ffi and opcache extensions) and composer. Do not run it
@@ -25,8 +28,19 @@ fi
 PACKAGE=$(cd "$1" && pwd)
 EXPECTED_VERSION=${2:-}
 
-MODULES=$(php -m)
-for ext in FFI "Zend OPcache"; do
+WINDOWS=false
+if [ "$(php -r 'echo PHP_OS_FAMILY;')" = "Windows" ]; then
+    WINDOWS=true
+fi
+
+# PHP on Windows ends its lines with a carriage return in some builds.
+MODULES=$(php -m | tr -d '\r')
+REQUIRED_EXTENSIONS=("FFI" "Zend OPcache")
+if [ "$WINDOWS" = true ]; then
+    # OPcache is needed only for preloading.
+    REQUIRED_EXTENSIONS=("FFI")
+fi
+for ext in "${REQUIRED_EXTENSIONS[@]}"; do
     if ! grep -qx "$ext" <<< "$MODULES"; then
         echo "Error: this PHP has no $ext extension." >&2
         exit 1
@@ -34,6 +48,11 @@ for ext in FFI "Zend OPcache"; do
 done
 
 WORK=$(cd "$(mktemp -d)" && pwd -P)
+if [ "$WINDOWS" = true ]; then
+    # php.exe and Composer need Windows paths (C:/...), not Git Bash ones.
+    PACKAGE=$(cygpath -m "$PACKAGE")
+    WORK=$(cygpath -m "$WORK")
+fi
 SERVER_PID=
 cleanup() {
     if [ -n "$SERVER_PID" ]; then
@@ -110,6 +129,25 @@ if (!is_file($path)) {
 echo $path, "\n";
 PHP
 
+# Kept in files, not passed with php -r: Git Bash on Windows rewrites
+# arguments that look like paths.
+cat > free-port.php <<'PHP'
+<?php
+$server = stream_socket_server('tcp://127.0.0.1:0');
+echo explode(':', stream_socket_get_name($server, false))[1];
+PHP
+
+cat > fetch.php <<'PHP'
+<?php
+// Prints the body of /check.php from the local web server on port $argv[1].
+$context = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 5]]);
+$body = @file_get_contents("http://127.0.0.1:{$argv[1]}/check.php", false, $context);
+if ($body === false) {
+    exit(1);
+}
+echo trim($body);
+PHP
+
 FAILED=0
 pass() { echo "  ok    $1"; }
 fail() { echo "  FAIL  $1"; echo "        $2"; FAILED=$((FAILED + 1)); }
@@ -128,30 +166,25 @@ expect_ok() { # name, output
 }
 
 echo "==> Checking the bundled library"
-if BUNDLED=$(php bundled.php 2>&1); then
+if BUNDLED=$(php bundled.php 2>&1 | tr -d '\r'); then
     pass "library for this system is in the package: ${BUNDLED#"$WORK"/vendor/foundation/inky/}"
 else
     fail "library for this system is in the package" "$BUNDLED"
 fi
 
 echo "==> Command line"
-OUT=$(php -d ffi.enable=preload check.php 2>&1 || true)
+OUT=$(php -d ffi.enable=preload check.php 2>&1 | tr -d '\r' || true)
 expect_ok "command line, ffi.enable=preload" "$OUT"
 
 # Ask the built-in web server for check.php. Arguments: extra php options.
 web_request() {
     local port out
-    port=$(php -r '$s = stream_socket_server("tcp://127.0.0.1:0"); echo explode(":", stream_socket_get_name($s, false))[1];')
+    port=$(php free-port.php)
     php "$@" -S "127.0.0.1:$port" -t "$WORK" > "$WORK/server.log" 2>&1 &
     SERVER_PID=$!
     out=
     for _ in $(seq 1 50); do
-        if out=$(php -r '
-            $c = stream_context_create(["http" => ["ignore_errors" => true, "timeout" => 5]]);
-            $r = @file_get_contents("http://127.0.0.1:" . $argv[1] . "/check.php", false, $c);
-            if ($r === false) { exit(1); }
-            echo trim($r);
-        ' "$port"); then
+        if out=$(php fetch.php "$port"); then
             break
         fi
         sleep 0.1
@@ -169,20 +202,31 @@ echo "==> Web requests"
 OUT=$(web_request -d ffi.enable=true)
 expect_ok "web request, ffi.enable=true" "$OUT"
 
-OUT=$(web_request -d ffi.enable=preload -d opcache.enable=1 \
-    -d "opcache.preload=$WORK/vendor/foundation/inky/preload.php")
-expect_ok "web request, ffi.enable=preload with preload.php" "$OUT"
-if grep -qi "warning\|fatal" "$WORK/server.log"; then
-    fail "preload.php starts without warnings" "$(grep -i "warning\|fatal" "$WORK/server.log" | head -3)"
-else
-    pass "preload.php starts without warnings"
-fi
+if [ "$WINDOWS" = true ]; then
+    echo "  skip  web request, ffi.enable=preload with preload.php (PHP cannot preload on Windows)"
 
-OUT=$(web_request -d ffi.enable=preload -d opcache.enable=1)
-case "$OUT" in
-    error*"ffi.enable=true"*"preload.php"*) pass "web request, ffi.enable=preload without preload.php: clear error" ;;
-    *) fail "web request, ffi.enable=preload without preload.php: clear error" "$OUT" ;;
-esac
+    OUT=$(web_request -d ffi.enable=preload)
+    case "$OUT" in
+        error*"preload.php"*) fail "web request, ffi.enable=preload: clear error" "suggests preloading: $OUT" ;;
+        error*"ffi.enable=true"*) pass "web request, ffi.enable=preload: clear error" ;;
+        *) fail "web request, ffi.enable=preload: clear error" "$OUT" ;;
+    esac
+else
+    OUT=$(web_request -d ffi.enable=preload -d opcache.enable=1 \
+        -d "opcache.preload=$WORK/vendor/foundation/inky/preload.php")
+    expect_ok "web request, ffi.enable=preload with preload.php" "$OUT"
+    if grep -qi "warning\|fatal" "$WORK/server.log"; then
+        fail "preload.php starts without warnings" "$(grep -i "warning\|fatal" "$WORK/server.log" | head -3)"
+    else
+        pass "preload.php starts without warnings"
+    fi
+
+    OUT=$(web_request -d ffi.enable=preload -d opcache.enable=1)
+    case "$OUT" in
+        error*"ffi.enable=true"*"preload.php"*) pass "web request, ffi.enable=preload without preload.php: clear error" ;;
+        *) fail "web request, ffi.enable=preload without preload.php: clear error" "$OUT" ;;
+    esac
+fi
 
 echo
 if [ "$FAILED" -gt 0 ]; then

@@ -79,7 +79,7 @@ jobs:
           name: cli-${{ matrix.target }}
           path: inky-${{ matrix.target }}.${{ matrix.archive }}
 
-  # Builds libinky for six systems and tests the assembled PHP package on them.
+  # Builds libinky for seven systems and tests the assembled PHP package on them.
   libinky:
     name: Native library
     uses: ./.github/workflows/libinky.yml

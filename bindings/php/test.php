@@ -243,6 +243,8 @@ $platforms = [
     ['Linux', 'aarch64', true, 'linux-arm64-musl'],
     ['Linux', 'amd64', false, 'linux-x64'],
     ['Darwin', 'arm64', true, 'darwin-arm64'],
+    ['Windows', 'AMD64', false, 'windows-x64'],
+    ['Windows', 'x86_64', false, 'windows-x64'],
 ];
 foreach ($platforms as [$os, $machine, $musl, $expected]) {
     assert_equal(
@@ -251,7 +253,9 @@ foreach ($platforms as [$os, $machine, $musl, $expected]) {
         $expected
     );
 }
-assert_true('no platform directory for Windows', FfiDriver::platformDirectory('Windows', 'AMD64', false) === null);
+assert_true('no platform directory for FreeBSD', FfiDriver::platformDirectory('BSD', 'amd64', false) === null);
+assert_true('no platform directory for Windows on ARM', FfiDriver::platformDirectory('Windows', 'ARM64', false) === null);
+assert_true('no platform directory for 32-bit Windows', FfiDriver::platformDirectory('Windows', 'i586', false) === null);
 assert_true('no platform directory for 32-bit ARM', FfiDriver::platformDirectory('Linux', 'armv7l', false) === null);
 
 assert_equal('library file name on macOS', FfiDriver::libraryFileName('Darwin'), 'libinky.dylib');
@@ -266,12 +270,14 @@ assert_true('the process maps win over the Alpine marker', FfiDriver::detectMusl
 assert_true('without process maps, the Alpine marker means musl', FfiDriver::detectMusl('', true) === true);
 assert_true('without process maps or marker, glibc is assumed', FfiDriver::detectMusl('', false) === false);
 
-$message = FfiDriver::missingLibraryMessage(null, 'Windows', 'AMD64');
-assert_true('unsupported platform: message names the system', str_contains($message, 'Windows AMD64'));
+$message = FfiDriver::missingLibraryMessage(null, 'BSD', 'amd64');
+assert_true('unsupported platform: message names the system', str_contains($message, 'BSD amd64'));
 assert_true('unsupported platform: message names INKY_LIB_PATH', str_contains($message, 'INKY_LIB_PATH'));
 $message = FfiDriver::missingLibraryMessage('linux-x64', 'Linux', 'x86_64');
 assert_true('missing bundled file: message names the directory', str_contains($message, 'lib/linux-x64'));
 assert_true('missing bundled file: message names INKY_LIB_PATH', str_contains($message, 'INKY_LIB_PATH'));
+$message = FfiDriver::missingLibraryMessage('windows-x64', 'Windows', 'AMD64');
+assert_true('missing bundled file on Windows: message names the DLL', str_contains($message, 'lib/windows-x64/inky.dll'));
 
 putenv('INKY_LIB_PATH=/nonexistent/libinky-test.so');
 try {
@@ -305,6 +311,18 @@ foreach (['', '0'] as $off) {
     $reason = FfiDriver::unavailableReason(true, $off, 'cli', false);
     assert_true("ffi.enable='{$off}': reason names the setting", $reason !== null && str_contains($reason, 'ffi.enable'));
 }
+
+// PHP cannot preload on Windows, so the advice there is ffi.enable=true only.
+$reason = (string) FfiDriver::unavailableReason(true, 'preload', 'cgi-fcgi', false, 'Windows');
+assert_true('Windows, ffi.enable=preload on a web request: says ffi.enable=true', str_contains($reason, 'ffi.enable=true'));
+assert_true('Windows, ffi.enable=preload on a web request: no preload advice', !str_contains($reason, 'preload.php'));
+assert_true('Windows, ffi.enable=preload on a web request: says why', str_contains($reason, 'Windows'));
+$reason = (string) FfiDriver::unavailableReason(true, '0', 'cgi-fcgi', false, 'Windows');
+assert_true('Windows, ffi.enable off: says ffi.enable=true', str_contains($reason, 'ffi.enable=true'));
+assert_true('Windows, ffi.enable off: no preload advice', !str_contains($reason, 'preload.php'));
+assert_true('Windows, ffi.enable=preload on the command line is usable', FfiDriver::unavailableReason(true, 'preload', 'cli', false, 'Windows') === null);
+$reason = (string) FfiDriver::unavailableReason(true, 'preload', 'fpm-fcgi', false, 'Linux');
+assert_true('Linux, ffi.enable=preload on a web request: preload advice stays', str_contains($reason, 'preload.php'));
 
 // --- Summary ---
 

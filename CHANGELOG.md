@@ -6,11 +6,11 @@ All notable changes to the Inky project will be documented in this file.
 
 ### Added
 
-- **The PHP package now includes the Inky engine.** `composer require foundation/inky` brings `libinky` with it for macOS (Apple silicon and Intel), Linux with glibc (x86-64 and ARM64) and Alpine Linux (x86-64 and ARM64), so there is nothing to build or download. Before, the package looked for the library only in the Inky source tree, `/usr/local/lib` and `/usr/lib`. On other systems, set the new `INKY_LIB_PATH` environment variable to a library you built.
+- **The PHP package now includes the Inky engine.** `composer require foundation/inky` brings `libinky` with it for macOS (Apple silicon and Intel), Linux with glibc (x86-64 and ARM64), Alpine Linux (x86-64 and ARM64) and Windows (x86-64), so there is nothing to build or download. Before, the package looked for the library only in the Inky source tree, `/usr/local/lib` and `/usr/lib`. On other systems, set the new `INKY_LIB_PATH` environment variable to a library you built.
 - **PHP: support for `ffi.enable=preload`, PHP's default.** The package ships a `preload.php` for `opcache.preload`, for servers that do not want to set `ffi.enable=true`.
 - PHP: `Inky::transformWithData()`, `Inky::transformHybrid()` and `Inky::toPlainText()`. The documentation listed them, but the package did not have them. `DriverInterface` gains the matching methods, which custom drivers must add.
 - PHP: `FfiDriver::whyUnavailable()` returns the reason FFI cannot be used, or `null`.
-- Release downloads: `libinky` for Alpine Linux (`libinky-x86_64-unknown-linux-musl.tar.gz` and `libinky-aarch64-unknown-linux-musl.tar.gz`).
+- Release downloads: `libinky` for Alpine Linux (`libinky-x86_64-unknown-linux-musl.tar.gz` and `libinky-aarch64-unknown-linux-musl.tar.gz`) and for Windows (`libinky-x86_64-pc-windows-msvc.tar.gz`, which holds `inky.dll`).
 
 ### Changed
 

@@ -149,8 +149,9 @@ The package includes `libinky` for these systems, so there is nothing else to do
 | macOS | Apple silicon, Intel |
 | Linux with glibc 2.17 or newer (Debian, Ubuntu, RHEL, AlmaLinux, Amazon Linux) | x86-64, ARM64 |
 | Linux with musl (Alpine) | x86-64, ARM64 |
+| Windows | x86-64 |
 
-On any other system, including Windows, build `libinky` yourself (see [Building the Shared Library](#building-the-shared-library)) and set the `INKY_LIB_PATH` environment variable to the file.
+On any other system, build `libinky` yourself (see [Building the Shared Library](#building-the-shared-library)) and set the `INKY_LIB_PATH` environment variable to the file.
 
 ### Enable FFI
 
@@ -182,7 +183,7 @@ Things to know about option B:
 
 - PHP accepts one preload script. If your application already has one, `require` Inky's `preload.php` from it.
 - Restart PHP after you update the package. Preloaded code stays in memory until then.
-- PHP does not support preloading on Windows.
+- PHP does not support preloading on Windows. Use option A there.
 
 Both settings are system-level: they go in `php.ini` and cannot be changed with `ini_set()` or `.user.ini`. Restart PHP (or PHP-FPM) after you change them.
 
@@ -533,7 +534,7 @@ fmt.Println(result.Warnings)
 
 ## Building the Shared Library
 
-PHP, Python, Ruby, and Go bindings all depend on the `libinky` shared library from `inky-ffi`. The PHP package includes it for macOS and Linux; the other bindings, and PHP on other systems, need it built or downloaded from the [GitHub release](https://github.com/foundation/inky/releases). To build it:
+PHP, Python, Ruby, and Go bindings all depend on the `libinky` shared library from `inky-ffi`. The PHP package includes it for macOS, Linux and Windows; the other bindings, and PHP on other systems, need it built or downloaded from the [GitHub release](https://github.com/foundation/inky/releases). To build it:
 
 ```bash
 cd /path/to/inky
