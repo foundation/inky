@@ -130,6 +130,10 @@ jobs:
     name: PHP package - ${{ matrix.name }}
     needs: [build]
     runs-on: ${{ matrix.runner }}
+    # These jobs take two minutes at most. A stalled package download in a
+    # container once kept one running for 22 minutes; without a limit it
+    # would hold a release for six hours.
+    timeout-minutes: 15
     defaults:
       run:
         # Also on Windows, where the default shell is PowerShell.
