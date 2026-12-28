@@ -9,6 +9,7 @@ use crate::Inky;
 use locate::{Anchor, SourceIndex, Target};
 
 pub use rules::{rules, RuleInfo, Stage};
+pub(crate) use source::is_html_element;
 
 /// Look up one validation rule by its id.
 pub fn rule(id: &str) -> Option<&'static RuleInfo> {

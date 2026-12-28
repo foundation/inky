@@ -421,6 +421,20 @@ assert_contains "rules --json: has whole_email" "$OUTPUT" '"whole_email"'
 $INKY rules nope >/dev/null 2>&1
 assert_exit "rules: unknown rule exits 1" "$?" 1
 
+OUTPUT=$($INKY components 2>&1)
+assert_contains "components: lists a component" "$OUTPUT" "<callout>"
+assert_contains "components: marks a v2 tag" "$OUTPUT" "new in v2"
+OUTPUT=$($INKY components blockquote 2>&1)
+assert_contains "components <tag>: lists attributes" "$OUTPUT" "author"
+assert_contains "components <tag>: says it is also HTML" "$OUTPUT" "<raw>"
+OUTPUT=$($INKY components --json 2>/dev/null)
+assert_contains "components --json: has html_element" "$OUTPUT" '"html_element"'
+assert_contains "components --json: has aliases" "$OUTPUT" '"aliases"'
+OUTPUT=$($INKY components preview --json 2>/dev/null)
+assert_contains "components: finds a tag by its other name" "$OUTPUT" '"tag": "preheader"'
+$INKY components nope >/dev/null 2>&1
+assert_exit "components: unknown tag exits 1" "$?" 1
+
 # --------------------------------------------------------------------------
 echo ""
 echo "=== Results ==="

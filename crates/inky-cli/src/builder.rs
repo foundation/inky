@@ -48,6 +48,8 @@ pub struct BuiltFile {
     pub plain_text: Option<String>,
     pub diagnostics: Vec<Diagnostic>,
     pub warnings: Vec<String>,
+    /// The components the template uses, with counts.
+    pub components: Vec<inky_core::catalog::ComponentUse>,
 }
 
 pub struct Builder {
@@ -95,6 +97,7 @@ impl Builder {
             .then(|| inky_core::plaintext::html_to_plain_text(&processed.html));
 
         Ok(BuiltFile {
+            components: inky_core::catalog::usage(html, self.config()),
             html: processed.html,
             plain_text,
             diagnostics,

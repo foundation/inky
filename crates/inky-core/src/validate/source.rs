@@ -208,6 +208,12 @@ const HTML_ELEMENTS: &[&str] = &[
     "math",
 ];
 
+/// True when a tag name is a standard HTML element. A component with such
+/// a name takes the element over.
+pub(crate) fn is_html_element(name: &str) -> bool {
+    HTML_ELEMENTS.contains(&name)
+}
+
 /// Tags the build pipeline handles before or outside the component transform.
 const PIPELINE_TAGS: &[&str] = &["raw", "layout", "yield", "include"];
 

@@ -1,4 +1,5 @@
 pub mod attrs;
+pub mod catalog;
 pub mod color;
 pub mod components;
 pub mod config;

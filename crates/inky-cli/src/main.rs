@@ -10,6 +10,7 @@ mod watch;
 use builder::{Builder, DataSource};
 use clap::{Parser, Subcommand};
 use colored::Colorize;
+use inky_core::catalog::{self, ComponentUse};
 use inky_core::validate::{self, Diagnostic, Severity, ValidateOptions};
 use inky_core::{Config, OutputMode};
 use serde::Serialize;
@@ -25,6 +26,10 @@ struct JsonFileResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     html: Option<String>,
     diagnostics: Vec<Diagnostic>,
+    /// The components the template uses, with counts. A tag that is also a
+    /// standard HTML element is marked: Inky took it over.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    components: Option<Vec<ComponentUse>>,
 }
 
 #[derive(Serialize)]
@@ -126,6 +131,16 @@ enum Commands {
         /// The template is a part of an email: skip the rules for a whole email
         #[arg(long)]
         fragment: bool,
+    },
+
+    /// List the Inky components: what each is for, its attributes and an example
+    Components {
+        /// Show one component only
+        tag: Option<String>,
+
+        /// Output as JSON (for machine consumption)
+        #[arg(long)]
+        json: bool,
     },
 
     /// List the validation rules: what each checks and how to fix it
@@ -293,6 +308,7 @@ fn main() {
             fragment,
         } => cmd_validate(input, json, strict, disable, fragment),
         Commands::Rules { rule, json } => cmd_rules(rule, json),
+        Commands::Components { tag, json } => cmd_components(tag, json),
         Commands::Migrate {
             input,
             output,
@@ -614,6 +630,7 @@ fn cmd_build(
                                 path: path.display().to_string(),
                                 html: Some(built.html),
                                 diagnostics: built.diagnostics,
+                                components: Some(built.components),
                             }];
                             print_json_output(&results);
                             has_warnings
@@ -661,6 +678,7 @@ fn cmd_build(
                             path: "stdin".to_string(),
                             html: Some(built.html),
                             diagnostics: built.diagnostics,
+                            components: Some(built.components),
                         }];
                         print_json_output(&results);
                         has_warnings
@@ -704,6 +722,7 @@ fn print_json_output(results: &[JsonFileResult]) {
                 path: r.path.clone(),
                 html: r.html.clone(),
                 diagnostics: r.diagnostics.clone(),
+                components: r.components.clone(),
             })
             .collect(),
         summary: JsonSummary {
@@ -744,6 +763,82 @@ fn fails(diagnostics: &[Diagnostic], strict: bool) -> bool {
     diagnostics
         .iter()
         .any(|d| strict || d.severity == Severity::Error)
+}
+
+/// `inky components`: list the components, or show one.
+fn cmd_components(tag: Option<String>, json: bool) {
+    let all = catalog::components(&Config::default());
+    let components: Vec<&catalog::ComponentInfo> = match &tag {
+        Some(name) => {
+            let name = name.trim_matches(|c| c == '<' || c == '>');
+            match all
+                .iter()
+                .find(|c| c.tag == name || c.aliases.iter().any(|a| a == name))
+            {
+                Some(component) => vec![component],
+                None => {
+                    eprintln!(
+                        "{} Unknown component '{}'. Run `inky components` for the list",
+                        "error:".red().bold(),
+                        name
+                    );
+                    process::exit(1);
+                }
+            }
+        }
+        None => all.iter().collect(),
+    };
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&components).unwrap());
+        return;
+    }
+    let detailed = tag.is_some();
+    for component in components {
+        let mut notes = Vec::new();
+        if component.since == "v2" {
+            notes.push("new in v2".to_string());
+        }
+        if component.html_element {
+            notes.push("also an HTML tag: wrap a plain one in <raw>".to_string());
+        }
+        for alias in &component.aliases {
+            notes.push(format!("also <{alias}>"));
+        }
+        let notes = if notes.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", notes.join("; "))
+        };
+        println!(
+            "{}{}",
+            format!("<{}>", component.tag).bold(),
+            notes.dimmed()
+        );
+        println!("  {}", component.summary);
+        if !detailed {
+            continue;
+        }
+        for attribute in &component.attributes {
+            let default = match attribute.default {
+                Some(default) => format!(" [default: {default}]"),
+                None => String::new(),
+            };
+            println!(
+                "  {}{}  {}",
+                attribute.name.cyan(),
+                default.dimmed(),
+                attribute.description
+            );
+        }
+        println!();
+        for line in component.example.lines() {
+            println!("    {line}");
+        }
+    }
+    if !detailed {
+        println!("\nRun `inky components <tag>` for the attributes and an example.");
+    }
 }
 
 /// `inky rules`: list the validation rules, or show one.
@@ -824,6 +919,7 @@ fn build_directory(
                 path: file.display().to_string(),
                 html: Some(built.html),
                 diagnostics: built.diagnostics,
+                components: Some(built.components),
             });
         } else {
             let out_path = match output_dir {
@@ -980,6 +1076,7 @@ fn cmd_validate(
                                 path: file.display().to_string(),
                                 html: None,
                                 diagnostics: built.diagnostics,
+                                components: Some(built.components),
                             });
                         } else if !built.diagnostics.is_empty() {
                             print_diagnostics(&built.diagnostics, &file.display().to_string());
@@ -1020,6 +1117,7 @@ fn cmd_validate(
                             path: "stdin".to_string(),
                             html: None,
                             diagnostics: built.diagnostics,
+                            components: Some(built.components),
                         });
                     } else {
                         print_diagnostics(&built.diagnostics, "stdin");
@@ -1110,6 +1208,7 @@ fn cmd_spam_check(input: Option<PathBuf>, json: bool) {
                         path: file.display().to_string(),
                         html: None,
                         diagnostics,
+                        components: None,
                     });
                 } else if diagnostics.is_empty() {
                     eprintln!("  {} {}", "ok".green().bold(), file.display());
@@ -1147,6 +1246,7 @@ fn cmd_spam_check(input: Option<PathBuf>, json: bool) {
                     path: "stdin".to_string(),
                     html: None,
                     diagnostics,
+                    components: None,
                 }];
                 print_json_output(&results);
             } else {
