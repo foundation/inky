@@ -69,7 +69,9 @@ char *inky_transform_hybrid(const char *input);
 char *inky_migrate(const char *input);
 
 /**
- * Migrate v1 syntax and return a JSON string with `html` and `changes` fields.
+ * Migrate v1 syntax and return a JSON string with `html`, `changes` and
+ * `notes` fields. A note is something migrate left for the author to look
+ * at, such as a plain `<blockquote>` that is a component in v2.
  * Returns null if `input` is null or an internal error occurs.
  * Caller must free the returned string with inky_free().
  *
@@ -80,7 +82,8 @@ char *inky_migrate_with_details(const char *input);
 
 /**
  * Validate an Inky template and return diagnostics as a JSON array.
- * Each entry has `severity`, `rule`, and `message` fields.
+ * Each entry has `severity`, `rule` and `message`, and where they are
+ * known `line`, `column`, `element` (the tag as written) and `fix`.
  * Returns null if `input` is null or an internal error occurs.
  * Caller must free the returned string with inky_free().
  *
@@ -110,8 +113,9 @@ char *inky_to_plain_text(const char *input);
  * object; see BuildOptions for keys and defaults.
  *
  * Returns a JSON envelope:
- *   `{"ok": true, "html": "...", "warnings": [...]}` (+ `"text"` when
- *   `plain_text` was requested), or
+ *   `{"ok": true, "html": "...", "warnings": [...], "components": [...]}`
+ *   (+ `"text"` when `plain_text` was requested; `components` lists the
+ *   components the template used, with counts), or
  *   `{"ok": false, "error": "...", "warnings": [...]}`.
  * Returns null only if `input` is null or an internal error occurs.
  * Caller must free the returned string with inky_free().
@@ -134,3 +138,36 @@ char *inky_version(void);
  * `ptr` must be a pointer returned by one of the inky_* functions, or null.
  */
 void inky_free(char *ptr);
+
+/**
+ * Validate an Inky template with options.
+ *
+ * `options_json` (nullable) is a JSON object: `disable` (list of rule ids
+ * to turn off), `fragment` (true when the template is a part of an email,
+ * which skips the rules for a whole email) and `columns` (12).
+ *
+ * Returns a JSON envelope: `{"ok": true, "diagnostics": [...]}` with the
+ * entries of [`inky_validate`], or `{"ok": false, "error": "..."}` when the
+ * options are not valid (an unknown rule id, for example).
+ * Returns null only if `input` is null or an internal error occurs.
+ * Caller must free the returned string with inky_free().
+ *
+ * # Safety
+ * Each pointer must be null or a valid null-terminated C string.
+ */
+char *inky_validate_with_options(const char *input, const char *options_json);
+
+/**
+ * The Inky components as a JSON array: for each one its `tag`, `summary`,
+ * `since` ("v1" or "v2"), `aliases`, `html_element` (the tag is also a
+ * standard HTML element), `attributes` and an `example`.
+ * Caller must free the returned string with inky_free().
+ */
+char *inky_components(void);
+
+/**
+ * The validation rules as a JSON array: for each one its `id`, `severity`,
+ * `stage`, `summary`, `fix` and `whole_email` (skipped for a fragment).
+ * Caller must free the returned string with inky_free().
+ */
+char *inky_rules(void);

@@ -1,6 +1,6 @@
 use inky_core::migrate;
 use inky_core::pipeline::{FrameworkCss, Pipeline, PipelineOptions};
-use inky_core::validate::{self, Severity};
+use inky_core::validate::{self, ValidateOptions};
 use inky_core::{Config, Inky, OutputMode};
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
@@ -152,7 +152,9 @@ pub unsafe extern "C" fn inky_migrate(input: *const c_char) -> *mut c_char {
     ffi_result(move || migrate::migrate(&html).html)
 }
 
-/// Migrate v1 syntax and return a JSON string with `html` and `changes` fields.
+/// Migrate v1 syntax and return a JSON string with `html`, `changes` and
+/// `notes` fields. A note is something migrate left for the author to look
+/// at, such as a plain `<blockquote>` that is a component in v2.
 /// Returns null if `input` is null or an internal error occurs.
 /// Caller must free the returned string with inky_free().
 ///
@@ -165,21 +167,23 @@ pub unsafe extern "C" fn inky_migrate_with_details(input: *const c_char) -> *mut
     };
     ffi_result(move || {
         let result = migrate::migrate(&html);
-        let changes: Vec<String> = result
+        let changes: Vec<&str> = result
             .changes
             .iter()
-            .map(|c| format!("\"{}\"", escape_json(&c.description)))
+            .map(|c| c.description.as_str())
             .collect();
-        format!(
-            r#"{{"html":"{}","changes":[{}]}}"#,
-            escape_json(&result.html),
-            changes.join(",")
-        )
+        serde_json::json!({
+            "html": result.html,
+            "changes": changes,
+            "notes": result.notes,
+        })
+        .to_string()
     })
 }
 
 /// Validate an Inky template and return diagnostics as a JSON array.
-/// Each entry has `severity`, `rule`, and `message` fields.
+/// Each entry has `severity`, `rule` and `message`, and where they are
+/// known `line`, `column`, `element` (the tag as written) and `fix`.
 /// Returns null if `input` is null or an internal error occurs.
 /// Caller must free the returned string with inky_free().
 ///
@@ -243,8 +247,9 @@ fn error_envelope(message: &str, warnings: &[String]) -> String {
 /// object; see BuildOptions for keys and defaults.
 ///
 /// Returns a JSON envelope:
-///   `{"ok": true, "html": "...", "warnings": [...]}` (+ `"text"` when
-///   `plain_text` was requested), or
+///   `{"ok": true, "html": "...", "warnings": [...], "components": [...]}`
+///   (+ `"text"` when `plain_text` was requested; `components` lists the
+///   components the template used, with counts), or
 ///   `{"ok": false, "error": "...", "warnings": [...]}`.
 /// Returns null only if `input` is null or an internal error occurs.
 /// Caller must free the returned string with inky_free().
@@ -322,6 +327,7 @@ pub unsafe extern "C" fn inky_build(
             }
             Some(_) => return error_envelope("variables must be an object of name: value", &[]),
         };
+        let components = inky_core::catalog::usage(&html, &config);
         let pipeline_options = PipelineOptions {
             inline_css: opts.inline_css.unwrap_or(true),
             framework_css,
@@ -343,6 +349,7 @@ pub unsafe extern "C" fn inky_build(
                     "ok": true,
                     "html": processed.html,
                     "warnings": processed.warnings,
+                    "components": components,
                 });
                 if opts.plain_text {
                     let text = inky_core::plaintext::html_to_plain_text(
@@ -380,30 +387,93 @@ pub unsafe extern "C" fn inky_free(ptr: *mut c_char) {
 }
 
 fn diagnostics_to_json(diagnostics: &[validate::Diagnostic]) -> String {
-    let items: Vec<String> = diagnostics
-        .iter()
-        .map(|d| {
-            let severity = match d.severity {
-                Severity::Warning => "warning",
-                Severity::Error => "error",
-            };
-            format!(
-                r#"{{"severity":"{}","rule":"{}","message":"{}"}}"#,
-                severity,
-                escape_json(d.rule),
-                escape_json(&d.message)
-            )
-        })
-        .collect();
-    format!("[{}]", items.join(","))
+    serde_json::to_string(diagnostics).unwrap_or_else(|_| "[]".to_string())
 }
 
-fn escape_json(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', "\\n")
-        .replace('\r', "\\r")
-        .replace('\t', "\\t")
+/// Options for [`inky_validate_with_options`], as a JSON object.
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+struct ValidateRequest {
+    /// Rule ids to turn off (see [`inky_rules`]).
+    disable: Vec<String>,
+    /// The template is a part of an email: skip the rules for a whole email.
+    fragment: bool,
+    /// Number of columns in the grid (12).
+    columns: Option<u32>,
+}
+
+/// Validate an Inky template with options.
+///
+/// `options_json` (nullable) is a JSON object: `disable` (list of rule ids
+/// to turn off), `fragment` (true when the template is a part of an email,
+/// which skips the rules for a whole email) and `columns` (12).
+///
+/// Returns a JSON envelope: `{"ok": true, "diagnostics": [...]}` with the
+/// entries of [`inky_validate`], or `{"ok": false, "error": "..."}` when the
+/// options are not valid (an unknown rule id, for example).
+/// Returns null only if `input` is null or an internal error occurs.
+/// Caller must free the returned string with inky_free().
+///
+/// # Safety
+/// Each pointer must be null or a valid null-terminated C string.
+#[no_mangle]
+pub unsafe extern "C" fn inky_validate_with_options(
+    input: *const c_char,
+    options_json: *const c_char,
+) -> *mut c_char {
+    let Some(html) = (unsafe { arg_str(input) }) else {
+        return std::ptr::null_mut();
+    };
+    let opts_raw = unsafe { arg_str(options_json) };
+
+    ffi_result(move || {
+        let fail =
+            |message: String| serde_json::json!({ "ok": false, "error": message }).to_string();
+        let request: ValidateRequest = match opts_raw.as_deref().filter(|s| !s.trim().is_empty()) {
+            Some(s) => match serde_json::from_str(s) {
+                Ok(request) => request,
+                Err(e) => return fail(format!("Invalid options JSON: {}", e)),
+            },
+            None => ValidateRequest::default(),
+        };
+        if let Some(unknown) = request
+            .disable
+            .iter()
+            .find(|id| validate::rule(id).is_none())
+        {
+            return fail(format!("Unknown validation rule '{}'", unknown));
+        }
+        let config = Config {
+            column_count: request.columns.unwrap_or(12),
+            ..Config::default()
+        };
+        let options = ValidateOptions {
+            disabled: request.disable,
+            fragment: request.fragment,
+        };
+        let diagnostics = validate::validate_with(&html, &config, &options);
+        serde_json::json!({ "ok": true, "diagnostics": diagnostics }).to_string()
+    })
+}
+
+/// The Inky components as a JSON array: for each one its `tag`, `summary`,
+/// `since` ("v1" or "v2"), `aliases`, `html_element` (the tag is also a
+/// standard HTML element), `attributes` and an `example`.
+/// Caller must free the returned string with inky_free().
+#[no_mangle]
+pub extern "C" fn inky_components() -> *mut c_char {
+    ffi_result(|| {
+        serde_json::to_string(&inky_core::catalog::components(&Config::default()))
+            .unwrap_or_else(|_| "[]".to_string())
+    })
+}
+
+/// The validation rules as a JSON array: for each one its `id`, `severity`,
+/// `stage`, `summary`, `fix` and `whole_email` (skipped for a fragment).
+/// Caller must free the returned string with inky_free().
+#[no_mangle]
+pub extern "C" fn inky_rules() -> *mut c_char {
+    ffi_result(|| serde_json::to_string(validate::rules()).unwrap_or_else(|_| "[]".to_string()))
 }
 
 #[cfg(test)]
@@ -542,5 +612,168 @@ mod tests {
         );
         assert_eq!(env["ok"], true);
         assert!(env["html"].as_str().unwrap().contains("<!--[if mso]>"));
+    }
+
+    fn json_of(ptr: *mut c_char) -> serde_json::Value {
+        assert!(!ptr.is_null(), "returned null");
+        let s = unsafe { CStr::from_ptr(ptr) }
+            .to_string_lossy()
+            .into_owned();
+        unsafe { inky_free(ptr) };
+        serde_json::from_str(&s).expect("not valid JSON")
+    }
+
+    fn call_validate(html: &str, opts: Option<&str>) -> serde_json::Value {
+        let html_c = CString::new(html).unwrap();
+        let opts_c = opts.map(|s| CString::new(s).unwrap());
+        json_of(unsafe {
+            inky_validate_with_options(
+                html_c.as_ptr(),
+                opts_c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
+            )
+        })
+    }
+
+    #[test]
+    fn build_a_fragment_with_the_components_stylesheet_and_a_theme() {
+        let env = call_build(
+            r#"<p>Hi</p><button href="https://x.dev">Go</button>"#,
+            None,
+            Some(
+                r##"{"framework_css": "components", "fragment": true, "variables": {"primary-color": "#F97318"}}"##,
+            ),
+        );
+        assert_eq!(env["ok"], true, "{env}");
+        let html = env["html"].as_str().unwrap();
+        assert!(!html.contains("<html") && !html.contains("<body"), "{html}");
+        assert!(html.starts_with("<p>Hi</p>"), "{html}");
+        assert!(html.to_lowercase().contains("background:#f97318"), "{html}");
+    }
+
+    #[test]
+    fn build_reports_the_components_it_used() {
+        let env = call_build(
+            r#"<callout>A</callout><callout>B</callout><blockquote>Q</blockquote>"#,
+            None,
+            Some(r#"{"framework_css": false, "inline_css": false}"#),
+        );
+        assert_eq!(
+            env["components"],
+            serde_json::json!([
+                {"tag": "callout", "count": 2, "html_element": false},
+                {"tag": "blockquote", "count": 1, "html_element": true},
+            ])
+        );
+    }
+
+    #[test]
+    fn build_refuses_a_variable_that_is_not_a_plain_value() {
+        let env = call_build(
+            "<p>x</p>",
+            None,
+            Some(r#"{"variables": {"primary-color": "red; @import 'x'"}}"#),
+        );
+        assert_eq!(env["ok"], false);
+        assert!(env["error"].as_str().unwrap().contains("primary-color"));
+    }
+
+    #[test]
+    fn build_accepts_an_empty_list_of_variables() {
+        // An empty PHP array is encoded as a JSON list
+        let env = call_build("<p>x</p>", None, Some(r#"{"variables": []}"#));
+        assert_eq!(env["ok"], true, "{env}");
+    }
+
+    #[test]
+    fn build_refuses_an_unknown_stylesheet_mode() {
+        let env = call_build("<p>x</p>", None, Some(r#"{"framework_css": "tiny"}"#));
+        assert_eq!(env["ok"], false);
+        assert!(env["error"].as_str().unwrap().contains("tiny"));
+    }
+
+    #[test]
+    fn validate_gives_the_place_and_the_fix() {
+        let html =
+            CString::new("<container>\n<img src=\"a.png\" width=\"10\">\n</container>").unwrap();
+        let diagnostics = json_of(unsafe { inky_validate(html.as_ptr()) });
+        let alt = diagnostics
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["rule"] == "missing-alt")
+            .expect("missing-alt");
+        assert_eq!(alt["severity"], "warning");
+        assert_eq!(alt["line"], 2);
+        assert_eq!(alt["column"], 1);
+        assert!(alt["element"].as_str().unwrap().starts_with("<img"));
+        assert!(alt["fix"].as_str().unwrap().contains("alt"));
+    }
+
+    #[test]
+    fn validate_with_options_skips_rules() {
+        let html = r#"<callout><img src="a.png" width="10"></callout>"#;
+        let all = call_validate(html, None);
+        assert_eq!(all["ok"], true);
+        let rules = |env: &serde_json::Value| -> Vec<String> {
+            env["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|d| d["rule"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert!(rules(&all).contains(&"missing-container".to_string()));
+        assert!(rules(&all).contains(&"missing-alt".to_string()));
+
+        let some = call_validate(
+            html,
+            Some(r#"{"fragment": true, "disable": ["missing-alt"]}"#),
+        );
+        assert_eq!(some["ok"], true);
+        assert!(!rules(&some).contains(&"missing-container".to_string()));
+        assert!(!rules(&some).contains(&"missing-alt".to_string()));
+    }
+
+    #[test]
+    fn validate_with_options_refuses_an_unknown_rule() {
+        let env = call_validate("<p>x</p>", Some(r#"{"disable": ["nope"]}"#));
+        assert_eq!(env["ok"], false);
+        assert!(env["error"].as_str().unwrap().contains("nope"));
+    }
+
+    #[test]
+    fn components_and_rules_are_listed() {
+        let components = json_of(inky_components());
+        let button = components
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["tag"] == "button")
+            .expect("button");
+        assert_eq!(button["html_element"], true);
+        assert!(button["attributes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["name"] == "href"));
+
+        let rules = json_of(inky_rules());
+        assert!(rules
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == "missing-alt" && r["severity"] == "warning"));
+    }
+
+    #[test]
+    fn migrate_details_carry_the_notes() {
+        let html = CString::new("<columns><blockquote>Q</blockquote></columns>").unwrap();
+        let details = json_of(unsafe { inky_migrate_with_details(html.as_ptr()) });
+        assert!(details["html"].as_str().unwrap().contains("<column>"));
+        assert_eq!(details["changes"].as_array().unwrap().len(), 1);
+        assert!(details["notes"][0]
+            .as_str()
+            .unwrap()
+            .contains("<blockquote>"));
     }
 }

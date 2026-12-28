@@ -1,4 +1,4 @@
-use inky_core::validate::{self, Severity};
+use inky_core::validate;
 use inky_core::{Config, Inky, OutputMode};
 use wasm_bindgen::prelude::*;
 
@@ -66,30 +66,30 @@ pub fn migrate(html: &str) -> String {
     inky_core::migrate::migrate(html).html
 }
 
-/// Migrate v1 syntax and return a JSON object with `html` and `changes` fields.
+/// Migrate v1 syntax and return a JSON object with `html`, `changes` and
+/// `notes` fields. A note is something migrate left for the author to look
+/// at, such as a plain `<blockquote>` that is a component in v2.
 #[wasm_bindgen]
 pub fn migrate_with_details(html: &str) -> String {
     let result = inky_core::migrate::migrate(html);
-    let changes: Vec<String> = result
+    let changes: Vec<&str> = result
         .changes
         .iter()
-        .map(|c| c.description.clone())
+        .map(|c| c.description.as_str())
         .collect();
-    // Return as JSON manually to avoid serde dependency
-    let changes_json: Vec<String> = changes
-        .iter()
-        .map(|c| format!("\"{}\"", escape_json(c)))
-        .collect();
-    format!(
-        r#"{{"html":"{}","changes":[{}]}}"#,
-        escape_json(&result.html),
-        changes_json.join(",")
-    )
+    serde_json::json!({
+        "html": result.html,
+        "changes": changes,
+        "notes": result.notes,
+    })
+    .to_string()
 }
 
 /// Validate an Inky template and return diagnostics as JSON.
 ///
-/// Returns a JSON array of objects with `severity`, `rule`, and `message` fields.
+/// Returns a JSON array of objects with `severity`, `rule` and `message`,
+/// and where they are known `line`, `column`, `element` (the tag as written)
+/// and `fix`.
 #[wasm_bindgen]
 pub fn validate(html: &str) -> String {
     let config = Config::default();
@@ -106,23 +106,88 @@ pub fn validate_with_config(html: &str, column_count: u32) -> String {
     diagnostics_to_json(&validate::validate(html, &config))
 }
 
+/// Validate with options, given as a JSON object: `disable` (list of rule
+/// ids to turn off), `fragment` (true when the template is a part of an
+/// email, which skips the rules for a whole email) and `columns` (12).
+///
+/// Returns `{"ok": true, "diagnostics": [...]}`, or
+/// `{"ok": false, "error": "..."}` when the options are not valid.
+#[wasm_bindgen]
+pub fn validate_with_options(html: &str, options_json: &str) -> String {
+    let fail = |message: String| serde_json::json!({ "ok": false, "error": message }).to_string();
+    let options: serde_json::Value = if options_json.trim().is_empty() {
+        serde_json::json!({})
+    } else {
+        match serde_json::from_str(options_json) {
+            Ok(options) => options,
+            Err(e) => return fail(format!("Invalid options JSON: {}", e)),
+        }
+    };
+    // An option of the wrong type is an error, not a default: a rule that
+    // was meant to be off must not stay on without a word.
+    let mut disabled: Vec<String> = Vec::new();
+    match &options["disable"] {
+        serde_json::Value::Null => {}
+        serde_json::Value::Array(list) => {
+            for id in list {
+                match id.as_str() {
+                    Some(id) => disabled.push(id.to_string()),
+                    None => return fail("disable takes a list of rule ids".to_string()),
+                }
+            }
+        }
+        _ => return fail("disable takes a list of rule ids".to_string()),
+    }
+    let columns = match &options["columns"] {
+        serde_json::Value::Null => 12,
+        value => match value.as_u64().and_then(|n| u32::try_from(n).ok()) {
+            Some(n) if n > 0 => n,
+            _ => return fail("columns takes a whole number, 1 or more".to_string()),
+        },
+    };
+    let fragment = match &options["fragment"] {
+        serde_json::Value::Null => false,
+        serde_json::Value::Bool(on) => *on,
+        _ => return fail("fragment takes true or false".to_string()),
+    };
+    if let Some(unknown) = disabled.iter().find(|id| validate::rule(id).is_none()) {
+        return fail(format!("Unknown validation rule '{}'", unknown));
+    }
+    let config = Config {
+        column_count: columns,
+        ..Default::default()
+    };
+    let options = validate::ValidateOptions { disabled, fragment };
+    let diagnostics = validate::validate_with(html, &config, &options);
+    serde_json::json!({ "ok": true, "diagnostics": diagnostics }).to_string()
+}
+
+/// The Inky components as a JSON array: for each one its `tag`, `summary`,
+/// `since` ("v1" or "v2"), `aliases`, `html_element` (the tag is also a
+/// standard HTML element), `attributes` and an `example`.
+#[wasm_bindgen]
+pub fn components() -> String {
+    serde_json::to_string(&inky_core::catalog::components(&Config::default()))
+        .unwrap_or_else(|_| "[]".to_string())
+}
+
+/// The components a template uses, as a JSON array of `tag`, `count` and
+/// `html_element`, in the order they first appear.
+#[wasm_bindgen]
+pub fn components_used(html: &str) -> String {
+    serde_json::to_string(&inky_core::catalog::usage(html, &Config::default()))
+        .unwrap_or_else(|_| "[]".to_string())
+}
+
+/// The validation rules as a JSON array: for each one its `id`, `severity`,
+/// `stage`, `summary`, `fix` and `whole_email` (skipped for a fragment).
+#[wasm_bindgen]
+pub fn rules() -> String {
+    serde_json::to_string(validate::rules()).unwrap_or_else(|_| "[]".to_string())
+}
+
 fn diagnostics_to_json(diagnostics: &[validate::Diagnostic]) -> String {
-    let items: Vec<String> = diagnostics
-        .iter()
-        .map(|d| {
-            let severity = match d.severity {
-                Severity::Warning => "warning",
-                Severity::Error => "error",
-            };
-            format!(
-                r#"{{"severity":"{}","rule":"{}","message":"{}"}}"#,
-                severity,
-                escape_json(d.rule),
-                escape_json(&d.message)
-            )
-        })
-        .collect();
-    format!("[{}]", items.join(","))
+    serde_json::to_string(diagnostics).unwrap_or_else(|_| "[]".to_string())
 }
 
 /// Convert HTML to plain text for multipart email.
@@ -135,13 +200,4 @@ pub fn to_plain_text(html: &str) -> String {
 #[wasm_bindgen]
 pub fn version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
-}
-
-/// Escape a string for JSON output.
-fn escape_json(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', "\\n")
-        .replace('\r', "\\r")
-        .replace('\t', "\\t")
 }
