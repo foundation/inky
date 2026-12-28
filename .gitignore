@@ -29,6 +29,9 @@ Thumbs.db
 /.vscode
 *.iml
 
+# Tools
+/.impeccable
+
 # Claude
 /.claude
 
