@@ -1,0 +1,101 @@
+# Inky for AI agents
+
+Read this before you write or edit an Inky template. It applies to the `inky` command and to the Inky libraries for PHP, Node, Python and Ruby.
+
+Inky turns short tags such as `<row>`, `<column>` and `<button>` into the table markup that email clients need. The output is long and easy to break by hand, so edit the template, never the output.
+
+## Validate after every edit
+
+Run the validator each time you change a template, and fix what it reports before you go on.
+
+```bash
+inky validate email.inky --json
+```
+
+Each finding has a `rule`, a `severity` (`error` or `warning`), a `message`, and where they are known the `line`, `column`, the `element` as written, and a `fix`. The command exits with 1 when there is an error. Warnings do not fail it unless you add `--strict`.
+
+- `inky rules` lists every rule. `inky rules <id>` explains one.
+- `--disable <id>` turns a rule off. Do this only when the rule does not apply, for example `spam-missing-unsubscribe` on a password reset email. Do not turn a rule off to make a finding go away.
+
+From a library, call `validate`. It returns the same findings and takes the same options (`disable`, `fragment`).
+
+## Look up a component, do not guess
+
+```bash
+inky components              # every tag, one line each
+inky components blockquote   # attributes, defaults and an example
+inky components --json       # the same list for a program
+```
+
+From a library, call `components()`. A tag or an attribute that is not in this list is not an Inky feature. Inky passes an unknown tag through unchanged, and the validator reports it as `unknown-tag` with the nearest name.
+
+Options are attributes, not classes: `<button color="secondary" size="large">`, `<callout color="success">`, `<column sm="12" lg="6">`.
+
+## Tags that are also HTML
+
+Inky takes over five standard HTML tags and replaces them with its own markup: `<button>`, `<menu>`, `<center>`, `<video>` and `<blockquote>`. A build result lists the components a template used, with `html_element: true` on these.
+
+To keep one of them as plain HTML, wrap it in `<raw>`:
+
+```html
+<raw><blockquote>Left as written.</blockquote></raw>
+```
+
+Inky leaves everything inside `<raw>` alone. Use it also for markup from a merge tag system that Inky must not parse.
+
+## Tags that exist only in v2
+
+These tags are not in Inky v1 (the `inky` package on npm, versions 1.x): `<divider>`, `<image>`, `<video>`, `<hero>`, `<social>`, `<social-link>`, `<card>`, `<alert>`, `<badge>`, `<accordion>`, `<accordion-item>`, `<blockquote>`, `<outlook>`, `<not-outlook>` and `<preheader>`. Check which version a project uses before you write them. In the components list they have `since: "v2"`.
+
+v1 names still work in v2: `<columns>` for `<column>` and `<h-line>` for `<divider>`. `<preview>` is another name for `<preheader>`. `inky migrate` rewrites v1 templates.
+
+## A whole email or a part of one
+
+Say which one you are building. The two are different.
+
+A whole email has a `<container>`, a preheader and an unsubscribe link, and the result is a full page with `<html>` and `<body>`.
+
+A fragment is a part of an email that another system wraps, such as the body of a message that a CMS puts in its own layout. Build and validate it as a fragment:
+
+```bash
+inky build part.inky --fragment --components-css
+inky validate part.inky --fragment
+```
+
+- `--fragment` (library option `fragment`) gives output with no `<html>`, `<head>` or `<body>`, and skips the rules that only make sense for a whole email.
+- `--components-css` (library option `framework_css: "components"`) uses the styles of the grid and the components only. It leaves out the typography and page styles, so plain text keeps the look of the email around it.
+
+## Values that come from people
+
+Treat a name, a title, a URL or any other value from a user or a database as untrusted.
+
+- Merge data is escaped for HTML: `{{ name }}` is safe in text and in attributes. Do not add `| safe` to a value from a person. Use `| safe` only for HTML your own code made.
+- If you build the template as a string in code, escape each value for HTML before you put it in.
+- Inky escapes the attribute values it copies into its own markup (`href`, `src`, `alt`, colors and sizes), so a value cannot break out of an attribute there. It does not check where a link goes. Only allow `http:`, `https:` and `mailto:` addresses from users.
+- Theme variables (`--var name=value`, library option `variables`) take plain values such as a color or a size. Inky refuses a value that is not plain, and a name the stylesheet does not have.
+
+## Theme
+
+Change the look with variables, not with new CSS:
+
+```bash
+inky build email.inky --var primary-color=#F97318 --var global-radius=6px
+```
+
+In a project, put overrides in the theme stylesheet or under `variables` in `inky.config.json`. The styles guide lists the variables.
+
+## Preheader
+
+Put the inbox preview text in `<preheader>`. It can be anywhere in the template: Inky moves it to the start of the body and hides it. It holds plain text, and only the first one is used.
+
+## More
+
+The guides are in the `docs` folder of the Inky repository, https://github.com/foundation/inky:
+
+- Components: `docs/components.md`, or `inky components`
+- Styles and variables: `docs/styles.md`
+- Data merging: `docs/data-merging.md`
+- Library functions: `docs/bindings.md`
+- Moving from v1: `docs/migration.md`
+
+The site is https://www.foundationcss.com/inky.

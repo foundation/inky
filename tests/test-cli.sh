@@ -293,6 +293,22 @@ fi
 CONTENT=$(cat "$TMPDIR/init-test/AGENT.md")
 assert_contains "init: AGENT.md has project info" "$CONTENT" "Inky Email Project"
 assert_contains "init: AGENT.md has commands" "$CONTENT" "inky build"
+assert_contains "init: AGENT.md has the rules for agents" "$CONTENT" "Validate after every edit"
+assert_contains "init: AGENT.md names the tags that are also HTML" "$CONTENT" "Tags that are also HTML"
+
+if [[ -L "$TMPDIR/init-test/AGENTS.md" ]]; then
+  TARGET=$(readlink "$TMPDIR/init-test/AGENTS.md")
+  assert_contains "init: AGENTS.md symlink target" "$TARGET" "AGENT.md"
+else
+  echo "  FAIL  init: AGENTS.md is a symlink"
+  FAILED=$((FAILED + 1))
+fi
+
+# Every copy of the guide for agents matches docs/agents.md
+OUTPUT=$(bin/sync-agents.sh --check 2>&1)
+assert_exit "agent guide: the copies are current (bin/sync-agents.sh)" "$?" 0
+assert_not_contains "agent guide: no copy is stale" "$OUTPUT" "stale"
+assert_not_contains "agent guide: the copies have no front matter" "$(head -1 bindings/php/AGENTS.md)" "^---"
 
 # Verify symlinked files are readable (resolve correctly)
 CLAUDE_CONTENT=$(cat "$TMPDIR/init-test/CLAUDE.md")

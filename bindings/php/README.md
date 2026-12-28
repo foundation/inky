@@ -93,6 +93,8 @@ $result = Inky::build($html, null, [
 
 Each diagnostic from `validate()` has a `rule`, a `severity`, a `message`, and where they are known the `line`, `column`, `element` and a `fix`.
 
+If an AI agent writes your templates, point it at `AGENTS.md` in this package.
+
 Full documentation: <https://www.foundationcss.com/inky>
 
 ## Development

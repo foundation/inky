@@ -29,6 +29,8 @@ Also available: `transformHybrid`, `toPlainText`, `migrate`, `migrateWithDetails
 
 `validate(html, { fragment: true, disable: ["insecure-link"] })` checks a part of an email and turns rules off. Each diagnostic has a `rule`, a `severity`, a `message`, and where they are known the `line`, `column`, `element` and a `fix`.
 
+If an AI agent writes your templates, point it at `AGENTS.md` in this package.
+
 This package is the library only. It has no filesystem access, so it does not resolve layouts, includes or linked stylesheets, and it does not install the `inky` command. For the full build pipeline, install the [Inky CLI](https://www.foundationcss.com/inky/getting-started/).
 
 - Documentation: https://www.foundationcss.com/inky

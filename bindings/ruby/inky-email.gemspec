@@ -6,7 +6,7 @@ Gem::Specification.new do |s|
   s.authors     = ["ZURB"]
   s.license     = "MIT"
   s.homepage    = "https://github.com/foundation/inky"
-  s.files       = ["lib/inky.rb"]
+  s.files       = ["lib/inky.rb", "AGENTS.md"]
   s.require_paths = ["lib"]
   s.required_ruby_version = ">= 2.7.0"
 

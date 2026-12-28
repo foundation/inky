@@ -25,7 +25,8 @@
     "index.d.ts",
     "inky.js",
     "inky.d.ts",
-    "inky_bg.wasm"
+    "inky_bg.wasm",
+    "AGENTS.md"
   ],
   "publishConfig": {
     "access": "public"
