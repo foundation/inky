@@ -83,7 +83,10 @@ class Inky
     /**
      * Migrate v1 syntax and return detailed results.
      *
-     * @return array{html: string, changes: string[]}
+     * A note is something migrate left for you to look at, such as a plain
+     * <blockquote>, which is a component in v2.
+     *
+     * @return array{html: string, changes: string[], notes: string[]}
      */
     public static function migrateWithDetails(string $html): array
     {
@@ -93,11 +96,55 @@ class Inky
     /**
      * Validate an Inky template and return diagnostics.
      *
-     * @return array<array{severity: string, rule: string, message: string}>
+     * Options: disable (list of rule ids to turn off, see rules()), fragment
+     * (true when the template is a part of an email: the rules for a whole
+     * email are skipped), columns (12).
+     *
+     * @param array{disable?: string[], fragment?: bool, columns?: int} $options
+     * @return array<array{severity: string, rule: string, message: string, line?: int, column?: int, element?: string, fix?: string}>
+     * @throws \InvalidArgumentException when an option is not valid (an unknown rule id)
      */
-    public static function validate(string $html): array
+    public static function validate(string $html, array $options = []): array
     {
-        return self::getDriver()->validate($html);
+        if ($options === []) {
+            return self::getDriver()->validate($html);
+        }
+
+        $envelope = self::getDriver()->validateWithOptions($html, json_encode([
+            'disable' => array_values($options['disable'] ?? []),
+            'fragment' => (bool) ($options['fragment'] ?? false),
+            'columns' => (int) ($options['columns'] ?? 12),
+        ], JSON_THROW_ON_ERROR));
+
+        if (($envelope['ok'] ?? false) !== true) {
+            throw new \InvalidArgumentException($envelope['error'] ?? 'invalid validate options');
+        }
+
+        return $envelope['diagnostics'];
+    }
+
+    /**
+     * The Inky components: what each is for, its attributes and an example.
+     *
+     * `since` is "v2" for a tag Inky v1 does not have; `html_element` is true
+     * for a tag that is also a standard HTML element (wrap a plain one in
+     * <raw>); `aliases` are other names Inky accepts for the tag.
+     *
+     * @return array<array{tag: string, summary: string, since: string, aliases: string[], html_element: bool, attributes: array<array{name: string, default?: string, description: string}>, example: string}>
+     */
+    public static function components(): array
+    {
+        return self::getDriver()->components();
+    }
+
+    /**
+     * The validation rules: what each checks and how to fix it.
+     *
+     * @return array<array{id: string, severity: string, stage: string, summary: string, fix: string, whole_email: bool}>
+     */
+    public static function rules(): array
+    {
+        return self::getDriver()->rules();
     }
 
     /**
@@ -113,9 +160,14 @@ class Inky
      * data merge, framework SCSS, component transform, CSS inlining, and
      * output cleanup — identical to `inky build`.
      *
-     * Options: inline_css (true), framework_css (true), components_dir
-     * ("components"), columns (12), hybrid (false), bulletproof_buttons
-     * (false), plain_text (false), data (array of merge variables).
+     * Options: inline_css (true), framework_css (true, or "components" for
+     * the component styles without the page and typography rules, or false),
+     * variables (theme variables for the stylesheet, such as
+     * ['primary-color' => '#F97318']), fragment (false; true when the template
+     * is a part of an email, so the result has no page around it),
+     * components_dir ("components"), columns (12), hybrid (false),
+     * bulletproof_buttons (false), plain_text (false), data (array of merge
+     * variables).
      *
      * @param array<string, mixed> $options
      * @throws BuildException on pipeline failure (warnings attached)
@@ -137,7 +189,12 @@ class Inky
             throw new BuildException($envelope['error'] ?? 'unknown build error', $warnings);
         }
 
-        return new BuildResult($envelope['html'], $envelope['text'] ?? null, $warnings);
+        return new BuildResult(
+            $envelope['html'],
+            $envelope['text'] ?? null,
+            $warnings,
+            $envelope['components'] ?? [],
+        );
     }
 
     /**

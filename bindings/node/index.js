@@ -81,7 +81,9 @@ function migrate(html) {
 /**
  * Migrate v1 syntax and return detailed results.
  * @param {string} html - v1 Inky template HTML
- * @returns {{ html: string, changes: string[] }} Migration result with list of changes
+ * @returns {{ html: string, changes: string[], notes: string[] }} Migration
+ *   result. A note is something migrate left for you to look at, such as a
+ *   plain <blockquote> that is a component in v2.
  */
 function migrateWithDetails(html) {
   return JSON.parse(wasm.migrate_with_details(html));
@@ -92,14 +94,58 @@ function migrateWithDetails(html) {
  * @param {string} html - Inky template HTML
  * @param {object} [options] - Options
  * @param {number} [options.columns=12] - Number of grid columns
- * @returns {Array<{ severity: string, rule: string, message: string }>} Diagnostics
+ * @param {string[]} [options.disable] - Rule ids to turn off (see rules())
+ * @param {boolean} [options.fragment=false] - The template is a part of an
+ *   email: skip the rules for a whole email
+ * @returns {Array<{ severity: string, rule: string, message: string,
+ *   line?: number, column?: number, element?: string, fix?: string }>} Diagnostics
+ * @throws {Error} When an option is not valid, such as an unknown rule id
  */
 function validate(html, options = {}) {
-  const columns = options.columns || 12;
-  if (columns !== 12) {
-    return JSON.parse(wasm.validate_with_config(html, columns));
+  const result = JSON.parse(
+    wasm.validate_with_options(
+      html,
+      JSON.stringify({
+        columns: options.columns || 12,
+        disable: options.disable || [],
+        fragment: Boolean(options.fragment),
+      })
+    )
+  );
+  if (!result.ok) {
+    throw new Error(result.error);
   }
-  return JSON.parse(wasm.validate(html));
+  return result.diagnostics;
+}
+
+/**
+ * The Inky components: what each is for, its attributes and an example.
+ * @returns {Array<{ tag: string, summary: string, since: string,
+ *   aliases: string[], html_element: boolean,
+ *   attributes: Array<{ name: string, default?: string, description: string }>,
+ *   example: string }>}
+ */
+function components() {
+  return JSON.parse(wasm.components());
+}
+
+/**
+ * The components a template uses, in the order they first appear.
+ * `html_element` marks a tag that is also a standard HTML element.
+ * @param {string} html - Inky template HTML
+ * @returns {Array<{ tag: string, count: number, html_element: boolean }>}
+ */
+function componentsUsed(html) {
+  return JSON.parse(wasm.components_used(html));
+}
+
+/**
+ * The validation rules: what each checks and how to fix it.
+ * @returns {Array<{ id: string, severity: string, stage: string,
+ *   summary: string, fix: string, whole_email: boolean }>}
+ */
+function rules() {
+  return JSON.parse(wasm.rules());
 }
 
 /**
@@ -119,5 +165,8 @@ module.exports = {
   migrate,
   migrateWithDetails,
   validate,
+  components,
+  componentsUsed,
+  rules,
   version,
 };

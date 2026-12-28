@@ -174,6 +174,53 @@ except inky.InkyBuildError as e:
 
 assert_true("InkyBuildError inherits InkyError", issubclass(inky.InkyBuildError, inky.InkyError))
 
+result = inky.build('<callout>A</callout><callout>B</callout><blockquote>Q</blockquote>',
+                    framework_css=False, inline_css=False)
+assert_equal("build: counts the components used", result.components[0],
+             {"tag": "callout", "count": 2, "html_element": False})
+assert_true("build: marks a taken-over HTML tag",
+            result.components[1]["tag"] == "blockquote" and result.components[1]["html_element"])
+
+result = inky.build('<p>Hi</p><button href="https://x.dev">Go</button>',
+                    framework_css="components", fragment=True,
+                    variables={"primary-color": "#F97318"})
+assert_true("build fragment: no page around it", "<html" not in result.html and "<body" not in result.html)
+assert_true("build fragment: plain HTML stays as written", result.html.startswith("<p>Hi</p>"))
+assert_true("build fragment: theme variable is used", "background:#f97318" in result.html.lower())
+
+# --- validate options, components, rules ---
+
+print("validate options:")
+
+alt = next(d for d in inky.validate('<container>\n<img src="a.jpg" width="10">\n</container>')
+           if d["rule"] == "missing-alt")
+assert_true("validate gives the place", alt["line"] == 2 and alt["column"] == 1, str(alt))
+assert_true("validate gives the element and the fix", alt["element"].startswith("<img") and "alt" in alt["fix"])
+
+html = '<callout><img src="a.jpg" width="10"></callout>'
+rules = [d["rule"] for d in inky.validate(html)]
+assert_true("a whole email needs a container", "missing-container" in rules)
+rules = [d["rule"] for d in inky.validate(html, fragment=True, disable=["missing-alt"])]
+assert_true("fragment skips the whole-email rules", "missing-container" not in rules)
+assert_true("disable turns a rule off", "missing-alt" not in rules)
+
+try:
+    inky.validate("<p>x</p>", disable=["nope"])
+    assert_true("an unknown rule is an error", False)
+except ValueError as e:
+    assert_true("an unknown rule is an error", "nope" in str(e))
+
+by_tag = {c["tag"]: c for c in inky.components()}
+assert_true("lists the components", len(by_tag) > 20)
+assert_true("marks a tag that is also HTML", by_tag["button"]["html_element"] is True)
+assert_true("lists other names", "preview" in by_tag["preheader"]["aliases"])
+
+by_id = {r["id"]: r for r in inky.rules()}
+assert_true("lists the rules", by_id["missing-alt"]["severity"] == "warning")
+
+details = inky.migrate_with_details("<columns><blockquote>Q</blockquote></columns>")
+assert_true("migrate notes a taken-over tag", len(details["notes"]) == 1 and "<blockquote>" in details["notes"][0])
+
 # --- Summary ---
 
 print()

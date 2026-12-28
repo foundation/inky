@@ -29,12 +29,34 @@ interface DriverInterface
 
     public function validate(string $html): array;
 
+    /**
+     * Validate with options. Returns the decoded JSON envelope.
+     *
+     * @param string $optionsJson A JSON object: disable, fragment, columns
+     * @return array{ok: bool, diagnostics?: array<array<string, mixed>>, error?: string}
+     */
+    public function validateWithOptions(string $html, string $optionsJson): array;
+
+    /**
+     * The Inky components, with their attributes and an example each.
+     *
+     * @return array<array<string, mixed>>
+     */
+    public function components(): array;
+
+    /**
+     * The validation rules.
+     *
+     * @return array<array<string, mixed>>
+     */
+    public function rules(): array;
+
     public function version(): string;
 
     /**
      * Run the full build pipeline. Returns the decoded JSON envelope.
      *
-     * @return array{ok: bool, html?: string, text?: string, error?: string, warnings: string[]}
+     * @return array{ok: bool, html?: string, text?: string, error?: string, warnings: string[], components?: array<array{tag: string, count: int, html_element: bool}>}
      */
     public function build(string $html, ?string $basePath, string $optionsJson): array;
 }

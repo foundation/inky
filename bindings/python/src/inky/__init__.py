@@ -11,7 +11,7 @@ import json
 import os
 import platform
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 __version__ = "2.0.0-beta.11"
 
@@ -86,6 +86,15 @@ def _get_lib():
     _lib.inky_validate.argtypes = [ctypes.c_char_p]
     _lib.inky_validate.restype = ctypes.c_void_p
 
+    _lib.inky_validate_with_options.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+    _lib.inky_validate_with_options.restype = ctypes.c_void_p
+
+    _lib.inky_components.argtypes = []
+    _lib.inky_components.restype = ctypes.c_void_p
+
+    _lib.inky_rules.argtypes = []
+    _lib.inky_rules.restype = ctypes.c_void_p
+
     _lib.inky_version.argtypes = []
     _lib.inky_version.restype = ctypes.c_void_p
 
@@ -121,6 +130,10 @@ class BuildResult:
     html: str
     text: str | None
     warnings: list[str]
+    #: The components the template used, in the order they first appear:
+    #: dicts with 'tag', 'count' and 'html_element' (the tag is also a
+    #: standard HTML element, which Inky took over).
+    components: list[dict] = field(default_factory=list)
 
 
 def _call_str(fn, *args) -> str:
@@ -185,23 +198,70 @@ def migrate_with_details(html: str) -> dict:
         html: v1 Inky template HTML.
 
     Returns:
-        Dict with 'html' (migrated HTML) and 'changes' (list of descriptions).
+        Dict with 'html' (migrated HTML), 'changes' (list of descriptions)
+        and 'notes' (things migrate left for you to look at, such as a plain
+        <blockquote>, which is a component in v2).
     """
     lib = _get_lib()
     return json.loads(_call_str(lib.inky_migrate_with_details, html.encode("utf-8")))
 
 
-def validate(html: str) -> list:
+def validate(
+    html: str,
+    *,
+    disable: list[str] | None = None,
+    fragment: bool = False,
+    columns: int = 12,
+) -> list:
     """Validate an Inky template and return diagnostics.
 
     Args:
         html: Inky template HTML.
+        disable: Rule ids to turn off (see rules()).
+        fragment: True when the template is a part of an email: the rules
+            for a whole email are skipped.
+        columns: Number of grid columns (default: 12).
 
     Returns:
-        List of dicts with 'severity', 'rule', and 'message' fields.
+        List of dicts with 'severity', 'rule' and 'message', and where they
+        are known 'line', 'column', 'element' (the tag as written) and 'fix'.
+
+    Raises:
+        ValueError: If an option is not valid (an unknown rule id).
     """
     lib = _get_lib()
-    return json.loads(_call_str(lib.inky_validate, html.encode("utf-8")))
+    options = json.dumps(
+        {"disable": list(disable or []), "fragment": bool(fragment), "columns": columns}
+    )
+    envelope = json.loads(
+        _call_str(lib.inky_validate_with_options, html.encode("utf-8"), options.encode("utf-8"))
+    )
+    if not envelope.get("ok"):
+        raise ValueError(envelope.get("error", "invalid validate options"))
+    return envelope["diagnostics"]
+
+
+def components() -> list:
+    """The Inky components: what each is for, its attributes and an example.
+
+    Returns:
+        List of dicts with 'tag', 'summary', 'since' ("v1" or "v2"),
+        'aliases', 'html_element' (the tag is also a standard HTML element;
+        wrap a plain one in <raw>), 'attributes' and 'example'.
+    """
+    lib = _get_lib()
+    return json.loads(_call_str(lib.inky_components))
+
+
+def rules() -> list:
+    """The validation rules: what each checks and how to fix it.
+
+    Returns:
+        List of dicts with 'id', 'severity', 'stage', 'summary', 'fix' and
+        'whole_email' (skipped for a fragment).
+    """
+    lib = _get_lib()
+    return json.loads(_call_str(lib.inky_rules))
 
 
 def version() -> str:
@@ -223,13 +283,18 @@ def build(html: str, base_path: str | None = None, **options) -> BuildResult:
         html: Inky template HTML.
         base_path: Directory used to resolve layouts, includes, custom
             components, and linked SCSS/CSS (default: None).
-        **options: inline_css (bool), framework_css (bool),
-            components_dir (str), columns (int), hybrid (bool),
+        **options: inline_css (bool), framework_css (bool, or "components"
+            for the component styles without the page and typography
+            rules), variables (dict of theme variables for the stylesheet,
+            such as {"primary-color": "#F97318"}), fragment (bool: the
+            template is a part of an email, so the result has no page
+            around it), components_dir (str), columns (int), hybrid (bool),
             bulletproof_buttons (bool), plain_text (bool), data (dict of
             merge variables).
 
     Returns:
-        BuildResult with html, text (or None), and warnings.
+        BuildResult with html, text (or None), warnings, and components
+        (the components the template used, with counts).
 
     Raises:
         InkyBuildError: If the pipeline fails. Carries `.warnings`.
@@ -245,4 +310,9 @@ def build(html: str, base_path: str | None = None, **options) -> BuildResult:
     if not envelope.get("ok"):
         raise InkyBuildError(envelope.get("error", "unknown build error"), warnings)
 
-    return BuildResult(html=envelope["html"], text=envelope.get("text"), warnings=warnings)
+    return BuildResult(
+        html=envelope["html"],
+        text=envelope.get("text"),
+        warnings=warnings,
+        components=envelope.get("components", []),
+    )

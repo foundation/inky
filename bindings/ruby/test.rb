@@ -164,6 +164,53 @@ end
 
 assert_true "BuildError inherits Error", Inky::BuildError.ancestors.include?(Inky::Error)
 
+result = Inky.build("<callout>A</callout><callout>B</callout><blockquote>Q</blockquote>",
+                    framework_css: false, inline_css: false)
+assert_equal "build: counts the components used", result.components[0],
+             { tag: "callout", count: 2, html_element: false }
+assert_true "build: marks a taken-over HTML tag",
+            result.components[1][:tag] == "blockquote" && result.components[1][:html_element]
+
+result = Inky.build('<p>Hi</p><button href="https://x.dev">Go</button>',
+                    framework_css: "components", fragment: true,
+                    variables: { "primary-color" => "#F97318" })
+assert_true "build fragment: no page around it", !result.html.include?("<html") && !result.html.include?("<body")
+assert_true "build fragment: plain HTML stays as written", result.html.start_with?("<p>Hi</p>")
+assert_true "build fragment: theme variable is used", result.html.downcase.include?("background:#f97318")
+
+# --- validate options, components, rules ---
+
+puts "validate options:"
+
+alt = Inky.validate(%(<container>\n<img src="a.jpg" width="10">\n</container>)).find { |d| d[:rule] == "missing-alt" }
+assert_true "validate gives the place", alt[:line] == 2 && alt[:column] == 1, alt.inspect
+assert_true "validate gives the element and the fix", alt[:element].start_with?("<img") && alt[:fix].include?("alt")
+
+html = '<callout><img src="a.jpg" width="10"></callout>'
+rules = Inky.validate(html).map { |d| d[:rule] }
+assert_true "a whole email needs a container", rules.include?("missing-container")
+rules = Inky.validate(html, fragment: true, disable: ["missing-alt"]).map { |d| d[:rule] }
+assert_true "fragment skips the whole-email rules", !rules.include?("missing-container")
+assert_true "disable turns a rule off", !rules.include?("missing-alt")
+
+begin
+  Inky.validate("<p>x</p>", disable: ["nope"])
+  assert_true "an unknown rule is an error", false
+rescue ArgumentError => e
+  assert_true "an unknown rule is an error", e.message.include?("nope")
+end
+
+by_tag = Inky.components.to_h { |c| [c[:tag], c] }
+assert_true "lists the components", by_tag.size > 20
+assert_true "marks a tag that is also HTML", by_tag["button"][:html_element] == true
+assert_true "lists other names", by_tag["preheader"][:aliases].include?("preview")
+
+by_id = Inky.rules.to_h { |r| [r[:id], r] }
+assert_true "lists the rules", by_id["missing-alt"][:severity] == "warning"
+
+details = Inky.migrate_with_details("<columns><blockquote>Q</blockquote></columns>")
+assert_true "migrate notes a taken-over tag", details[:notes].size == 1 && details[:notes][0].include?("<blockquote>")
+
 begin
   raise Inky::BuildError, "x"
 rescue Inky::BuildError => e

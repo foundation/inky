@@ -167,6 +167,50 @@ $result = Inky::validate('<container><button href="#">OK</button></container>');
 $errors = array_filter($result, fn($d) => $d['severity'] === 'error');
 assert_true('valid template has no errors', count($errors) === 0);
 
+$result = Inky::validate("<container>\n<img src=\"test.jpg\" width=\"10\">\n</container>");
+$alt = array_values(array_filter($result, fn($d) => $d['rule'] === 'missing-alt'))[0] ?? [];
+assert_true('validate gives the line', ($alt['line'] ?? null) === 2, json_encode($alt));
+assert_true('validate gives the column', ($alt['column'] ?? null) === 1);
+assert_true('validate gives the element', str_starts_with($alt['element'] ?? '', '<img'));
+assert_true('validate gives the fix', str_contains($alt['fix'] ?? '', 'alt'));
+
+$html = '<callout><img src="test.jpg" width="10"></callout>';
+$rules = array_column(Inky::validate($html), 'rule');
+assert_true('a whole email needs a container', in_array('missing-container', $rules));
+$rules = array_column(Inky::validate($html, ['fragment' => true, 'disable' => ['missing-alt']]), 'rule');
+assert_true('fragment skips the whole-email rules', !in_array('missing-container', $rules));
+assert_true('disable turns a rule off', !in_array('missing-alt', $rules));
+assert_true('validate with empty options', is_array(Inky::validate($html, [])));
+
+try {
+    Inky::validate('<p>x</p>', ['disable' => ['nope']]);
+    assert_true('an unknown rule is an error', false);
+} catch (\InvalidArgumentException $e) {
+    assert_true('an unknown rule is an error', str_contains($e->getMessage(), 'nope'));
+}
+
+$result = Inky::validate('<calout>Hi</calout>', ['fragment' => true]);
+$unknown = array_values(array_filter($result, fn($d) => $d['rule'] === 'unknown-tag'))[0] ?? [];
+assert_true('finds a misspelled tag', ($unknown['fix'] ?? '') === 'Did you mean <callout>?');
+
+// --- components and rules ---
+
+echo "components:\n";
+
+$list = Inky::components();
+$byTag = array_column($list, null, 'tag');
+assert_true('lists the components', count($list) > 20);
+assert_true('marks a tag that is also HTML', $byTag['button']['html_element'] === true);
+assert_true('lists attributes', in_array('href', array_column($byTag['button']['attributes'], 'name')));
+assert_true('has an example', str_contains($byTag['button']['example'], '<button'));
+assert_true('lists other names', in_array('preview', $byTag['preheader']['aliases']));
+
+$byId = array_column(Inky::rules(), null, 'id');
+assert_true('lists the rules', ($byId['missing-alt']['severity'] ?? '') === 'warning' && $byId['missing-alt']['fix'] !== '');
+
+$result = Inky::migrateWithDetails('<columns><blockquote>Q</blockquote></columns>');
+assert_true('migrate notes a taken-over tag', count($result['notes']) === 1 && str_contains($result['notes'][0], '<blockquote>'));
+
 // --- version ---
 
 echo "version:\n";
@@ -226,6 +270,32 @@ $result = Inky::build('<p>x</p>', null, [
     'data' => [],
 ]);
 assert_true('build: empty-array data serializes as object', str_contains($result->html, '<p>x</p>'));
+
+$result = Inky::build('<callout>A</callout><callout>B</callout><blockquote>Q</blockquote>', null, [
+    'framework_css' => false,
+    'inline_css' => false,
+]);
+assert_true('build: counts the components used', $result->components[0] == ['tag' => 'callout', 'count' => 2, 'html_element' => false], json_encode($result->components));
+assert_true('build: marks a taken-over HTML tag', $result->components[1]['tag'] === 'blockquote' && $result->components[1]['html_element'] === true);
+
+$result = Inky::build('<p>Hi</p><button href="https://x.dev">Go</button>', null, [
+    'framework_css' => 'components',
+    'fragment' => true,
+    'variables' => ['primary-color' => '#F97318'],
+]);
+assert_true('build fragment: no page around it', !str_contains($result->html, '<html') && !str_contains($result->html, '<body'));
+assert_true('build fragment: plain HTML stays as written', str_starts_with($result->html, '<p>Hi</p>'), substr($result->html, 0, 80));
+assert_true('build fragment: theme variable is used', str_contains(strtolower($result->html), 'background:#f97318'));
+
+$result = Inky::build('<p>x</p>', null, ['variables' => [], 'fragment' => true, 'framework_css' => 'components']);
+assert_true('build: an empty list of variables is fine', str_contains($result->html, '<p'));
+
+try {
+    Inky::build('<p>x</p>', null, ['variables' => ['primary-color' => "red; @import 'x'"]]);
+    assert_true('build: a variable that is not a plain value is refused', false);
+} catch (\Inky\BuildException $e) {
+    assert_true('build: a variable that is not a plain value is refused', str_contains($e->getMessage(), 'primary-color'));
+}
 
 // --- bundled library lookup ---
 

@@ -12,6 +12,9 @@ const {
   migrate,
   migrateWithDetails,
   validate,
+  components,
+  componentsUsed,
+  rules,
   version,
 } = require("./index");
 
@@ -207,6 +210,89 @@ console.log("validate:");
   const result = validate('<container><button href="#">OK</button></container>');
   const errors = result.filter(d => d.severity === "error");
   assert("valid template has no errors", errors.length === 0);
+}
+
+{
+  const result = validate('<container>\n<img src="test.jpg" width="10">\n</container>');
+  const alt = result.find(d => d.rule === "missing-alt");
+  assert("gives the line", alt.line === 2, JSON.stringify(alt));
+  assert("gives the column", alt.column === 1);
+  assert("gives the element", alt.element.startsWith("<img"));
+  assert("gives the fix", alt.fix.includes("alt"));
+}
+
+{
+  const html = '<callout><img src="test.jpg" width="10"></callout>';
+  const all = validate(html).map(d => d.rule);
+  assert("a whole email needs a container", all.includes("missing-container"));
+  const some = validate(html, { fragment: true, disable: ["missing-alt"] }).map(d => d.rule);
+  assert("fragment skips the whole-email rules", !some.includes("missing-container"));
+  assert("disable turns a rule off", !some.includes("missing-alt"));
+}
+
+{
+  let message = "";
+  try {
+    validate("<p>x</p>", { disable: ["nope"] });
+  } catch (e) {
+    message = e.message;
+  }
+  assert("an unknown rule is an error", message.includes("nope"), message);
+}
+
+{
+  const result = validate('<calout>Hi</calout>', { fragment: true });
+  const unknown = result.find(d => d.rule === "unknown-tag");
+  assert("finds a misspelled tag", unknown && unknown.fix === "Did you mean <callout>?");
+}
+
+// --- components and rules ---
+
+console.log("components:");
+
+{
+  const list = components();
+  const button = list.find(c => c.tag === "button");
+  assert("lists the components", list.length > 20);
+  assert("marks a tag that is also HTML", button.html_element === true);
+  assert("lists attributes", button.attributes.some(a => a.name === "href"));
+  assert("has an example", button.example.includes("<button"));
+  const preheader = list.find(c => c.tag === "preheader");
+  assert("lists other names", preheader.aliases.includes("preview"));
+}
+
+{
+  // An option of the wrong type must not be ignored: the rule would stay on
+  for (const [name, options] of [
+    ["disable as a string", { disable: "missing-alt" }],
+    ["disable with a number", { disable: [1] }],
+    ["columns as text", { columns: "wide" }],
+  ]) {
+    let message = null;
+    try {
+      validate("<p>x</p>", options);
+    } catch (e) {
+      message = e.message;
+    }
+    assert(`validate refuses ${name}`, message !== null);
+  }
+}
+
+{
+  const used = componentsUsed('<callout>A</callout><callout>B</callout><blockquote>Q</blockquote>');
+  assert("counts the components used", used[0].tag === "callout" && used[0].count === 2);
+  assert("marks a taken-over HTML tag", used[1].tag === "blockquote" && used[1].html_element);
+}
+
+{
+  const list = rules();
+  const alt = list.find(r => r.id === "missing-alt");
+  assert("lists the rules", alt && alt.severity === "warning" && alt.fix.length > 0);
+}
+
+{
+  const result = migrateWithDetails('<columns><blockquote>Q</blockquote></columns>');
+  assert("migrate notes a taken-over tag", result.notes.length === 1 && result.notes[0].includes("<blockquote>"));
 }
 
 // --- version ---

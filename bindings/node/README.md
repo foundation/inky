@@ -25,7 +25,9 @@ const merged = inky.transformWithData(
 );
 ```
 
-Also available: `transformHybrid`, `toPlainText`, `migrate`, `migrateWithDetails`, `validate` and `version`.
+Also available: `transformHybrid`, `toPlainText`, `migrate`, `migrateWithDetails`, `validate`, `components`, `componentsUsed`, `rules` and `version`.
+
+`validate(html, { fragment: true, disable: ["insecure-link"] })` checks a part of an email and turns rules off. Each diagnostic has a `rule`, a `severity`, a `message`, and where they are known the `line`, `column`, `element` and a `fix`.
 
 This package is the library only. It has no filesystem access, so it does not resolve layouts, includes or linked stylesheets, and it does not install the `inky` command. For the full build pipeline, install the [Inky CLI](https://www.foundationcss.com/inky/getting-started/).
 

@@ -6,17 +6,67 @@ export interface TransformOptions {
 export interface ValidateOptions {
   /** Number of grid columns (default: 12) */
   columns?: number;
+  /** Rule ids to turn off (see rules()) */
+  disable?: string[];
+  /** The template is a part of an email: skip the rules for a whole email */
+  fragment?: boolean;
 }
 
 export interface Diagnostic {
   severity: "warning" | "error";
   rule: string;
   message: string;
+  /** Line of the element in the template, from 1 */
+  line?: number;
+  /** Column of the element in its line, from 1 */
+  column?: number;
+  /** The tag as written in the template */
+  element?: string;
+  /** What to change */
+  fix?: string;
 }
 
 export interface MigrateResult {
   html: string;
   changes: string[];
+  /** Things migrate left for you to look at */
+  notes: string[];
+}
+
+export interface ComponentAttribute {
+  name: string;
+  /** The value used when the attribute is left out */
+  default?: string;
+  description: string;
+}
+
+export interface ComponentInfo {
+  tag: string;
+  summary: string;
+  /** "v1" when Inky v1 has the component too, "v2" when it is new */
+  since: "v1" | "v2";
+  /** Other names Inky accepts for the tag */
+  aliases: string[];
+  /** The tag is also a standard HTML element; wrap a plain one in <raw> */
+  html_element: boolean;
+  attributes: ComponentAttribute[];
+  example: string;
+}
+
+export interface ComponentUse {
+  tag: string;
+  count: number;
+  html_element: boolean;
+}
+
+export interface RuleInfo {
+  id: string;
+  severity: "warning" | "error";
+  stage: "source" | "output";
+  summary: string;
+  fix: string;
+  /** The rule is for a whole email and is skipped for a fragment */
+  whole_email: boolean;
 }
 
 /** Transform Inky HTML into email-safe table markup. */
@@ -46,11 +96,23 @@ export function migrate(html: string): string;
 /** Migrate v1 syntax and return detailed results. */
 export function migrateWithDetails(html: string): MigrateResult;
 
-/** Validate an Inky template and return diagnostics. */
+/**
+ * Validate an Inky template and return diagnostics.
+ * Throws when an option is not valid, such as an unknown rule id.
+ */
 export function validate(
   html: string,
   options?: ValidateOptions
 ): Diagnostic[];
+
+/** The Inky components: what each is for, its attributes and an example. */
+export function components(): ComponentInfo[];
+
+/** The components a template uses, in the order they first appear. */
+export function componentsUsed(html: string): ComponentUse[];
+
+/** The validation rules: what each checks and how to fix it. */
+export function rules(): RuleInfo[];
 
 /** Get the Inky version. */
 export function version(): string;

@@ -304,6 +304,24 @@ class FfiDriver implements DriverInterface
         return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
     }
 
+    public function validateWithOptions(string $html, string $optionsJson): array
+    {
+        $json = $this->stringResult($this->ffi->inky_validate_with_options($html, $optionsJson));
+        return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public function components(): array
+    {
+        $json = $this->stringResult($this->ffi->inky_components());
+        return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public function rules(): array
+    {
+        $json = $this->stringResult($this->ffi->inky_rules());
+        return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+    }
+
     public function version(): string
     {
         return $this->stringResult($this->ffi->inky_version());

@@ -72,11 +72,26 @@ Inky::transformHybrid($html);                // fluid divs with ghost tables for
 Inky::toPlainText($html);                    // text part for a multipart email
 Inky::build($html, $basePath, $options);     // the full pipeline, same as `inky build`
 Inky::validate($html);                       // diagnostics before you send
+Inky::validate($html, ['fragment' => true]); // ...for a part of an email
+Inky::components();                          // every tag with its attributes and an example
+Inky::rules();                               // every validation rule with its fix
 Inky::migrate($html);                        // v1 syntax to v2
 Inky::version();                             // engine version
 ```
 
-`Inky::build()` resolves layouts, includes and custom components, merges data, adds the framework CSS, inlines it, and can return a plain-text version. It returns a `BuildResult` (`html`, `text`, `warnings`) and throws `BuildException` on failure.
+`Inky::build()` resolves layouts, includes and custom components, merges data, adds the framework CSS, inlines it, and can return a plain-text version. It returns a `BuildResult` (`html`, `text`, `warnings`, `components`) and throws `BuildException` on failure.
+
+To build a part of an email that your own layout wraps, ask for a fragment with the component styles only, and pass your theme as plain values:
+
+```php
+$result = Inky::build($html, null, [
+    'fragment' => true,                  // no <html>, <head> or <body>
+    'framework_css' => 'components',     // grid and components, no page or typography rules
+    'variables' => ['primary-color' => '#F97318'],
+]);
+```
+
+Each diagnostic from `validate()` has a `rule`, a `severity`, a `message`, and where they are known the `line`, `column`, `element` and a `fix`.
 
 Full documentation: <https://www.foundationcss.com/inky>
 

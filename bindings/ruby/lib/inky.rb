@@ -25,7 +25,10 @@ module Inky
   end
 
   # Result of a full pipeline build.
-  BuildResult = Struct.new(:html, :text, :warnings, keyword_init: true)
+  # +components+ lists the components the template used, in the order they
+  # first appear: hashes with :tag, :count and :html_element (the tag is also
+  # a standard HTML element, which Inky took over).
+  BuildResult = Struct.new(:html, :text, :warnings, :components, keyword_init: true)
 
   module Native
     extend Fiddle::Importer
@@ -68,6 +71,9 @@ module Inky
     extern "char* inky_migrate(const char*)"
     extern "char* inky_migrate_with_details(const char*)"
     extern "char* inky_validate(const char*)"
+    extern "char* inky_validate_with_options(const char*, const char*)"
+    extern "char* inky_components()"
+    extern "char* inky_rules()"
     extern "char* inky_version()"
     extern "char* inky_build(const char*, const char*, const char*)"
     extern "void inky_free(char*)"
@@ -127,7 +133,9 @@ module Inky
   # Migrate v1 syntax and return detailed results.
   #
   # @param html [String] v1 Inky template HTML
-  # @return [Hash] Hash with :html and :changes keys
+  # @return [Hash] Hash with :html, :changes and :notes keys. A note is
+  #   something migrate left for you to look at, such as a plain
+  #   <blockquote>, which is a component in v2.
   def self.migrate_with_details(html)
     check_html!(html)
     json = string_result(Native.inky_migrate_with_details(html))
@@ -137,11 +145,38 @@ module Inky
   # Validate an Inky template and return diagnostics.
   #
   # @param html [String] Inky template HTML
-  # @return [Array<Hash>] Array of hashes with :severity, :rule, :message keys
-  def self.validate(html)
+  # @param disable [Array<String>] Rule ids to turn off (see Inky.rules)
+  # @param fragment [Boolean] The template is a part of an email: the rules
+  #   for a whole email are skipped
+  # @param columns [Integer] Number of grid columns (default: 12)
+  # @return [Array<Hash>] Array of hashes with :severity, :rule and :message,
+  #   and where they are known :line, :column, :element and :fix
+  # @raise [ArgumentError] if an option is not valid (an unknown rule id)
+  def self.validate(html, disable: [], fragment: false, columns: 12)
     check_html!(html)
-    json = string_result(Native.inky_validate(html))
-    JSON.parse(json, symbolize_names: true)
+    options = JSON.generate(disable: Array(disable), fragment: fragment ? true : false, columns: columns)
+    json = string_result(Native.inky_validate_with_options(html, options))
+    envelope = JSON.parse(json, symbolize_names: true)
+    raise ArgumentError, envelope[:error] || "invalid validate options" unless envelope[:ok]
+
+    envelope[:diagnostics]
+  end
+
+  # The Inky components: what each is for, its attributes and an example.
+  #
+  # @return [Array<Hash>] Array of hashes with :tag, :summary, :since ("v1"
+  #   or "v2"), :aliases, :html_element (the tag is also a standard HTML
+  #   element; wrap a plain one in <raw>), :attributes and :example
+  def self.components
+    JSON.parse(string_result(Native.inky_components()), symbolize_names: true)
+  end
+
+  # The validation rules: what each checks and how to fix it.
+  #
+  # @return [Array<Hash>] Array of hashes with :id, :severity, :stage,
+  #   :summary, :fix and :whole_email (skipped for a fragment)
+  def self.rules
+    JSON.parse(string_result(Native.inky_rules()), symbolize_names: true)
   end
 
   # Get the Inky engine version.
@@ -158,7 +193,11 @@ module Inky
   # @param html [String] Inky template HTML
   # @param base_path [String, nil] Directory used to resolve layouts,
   #   includes, custom components, and linked SCSS/CSS
-  # @param options [Hash] inline_css, framework_css, components_dir,
+  # @param options [Hash] inline_css, framework_css (true, false, or
+  #   "components" for the component styles without the page and typography
+  #   rules), variables (Hash of theme variables for the stylesheet, such as
+  #   { "primary-color" => "#F97318" }), fragment (the template is a part of
+  #   an email, so the result has no page around it), components_dir,
   #   columns, hybrid, bulletproof_buttons, plain_text, data (Hash of
   #   merge variables)
   # @return [BuildResult]
@@ -175,6 +214,11 @@ module Inky
       raise BuildError.new(envelope[:error] || "unknown build error", warnings)
     end
 
-    BuildResult.new(html: envelope[:html], text: envelope[:text], warnings: warnings)
+    BuildResult.new(
+      html: envelope[:html],
+      text: envelope[:text],
+      warnings: warnings,
+      components: envelope[:components] || []
+    )
   end
 end
