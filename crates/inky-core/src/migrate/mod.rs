@@ -48,10 +48,35 @@ pub fn migrate(html: &str) -> MigrateResult {
     // 9. <center><menu ...> → <menu align="center" ...>
     migrate_centered_menu(&mut doc, &mut changes);
 
+    let html = doc.emit();
     MigrateResult {
-        html: doc.emit(),
+        notes: taken_over_notes(&html),
+        html,
         changes,
     }
+}
+
+/// Notes for the standard HTML tags that are components in v2 but were
+/// plain HTML in v1 (`<blockquote>`, `<video>`). Migrate cannot know which
+/// one the author wants, so it says so and leaves the template alone.
+fn taken_over_notes(html: &str) -> Vec<String> {
+    let config = crate::Config::default();
+    let new_in_v2: Vec<String> = crate::catalog::components(&config)
+        .into_iter()
+        .filter(|c| c.html_element && c.since == "v2")
+        .map(|c| c.tag)
+        .collect();
+    crate::catalog::usage(html, &config)
+        .into_iter()
+        .filter(|used| new_in_v2.contains(&used.tag))
+        .map(|used| {
+            format!(
+                "<{tag}> is an Inky component in v2 ({count} found): it is no longer plain HTML. Wrap it in <raw> to keep it as written.",
+                tag = used.tag,
+                count = used.count
+            )
+        })
+        .collect()
 }
 
 /// Result of a migration, including the transformed HTML and a list of changes made.
@@ -59,6 +84,8 @@ pub fn migrate(html: &str) -> MigrateResult {
 pub struct MigrateResult {
     pub html: String,
     pub changes: Vec<MigrateChange>,
+    /// Things migrate did not change that the author should look at.
+    pub notes: Vec<String>,
 }
 
 /// A single migration change for reporting.

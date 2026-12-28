@@ -25,6 +25,7 @@ fn migrate_file(input: &std::path::Path, output: Option<&std::path::Path>, in_pl
     });
 
     let result = migrate::migrate(&html);
+    print_notes(&result.notes, input);
 
     if result.changes.is_empty() {
         eprintln!(
@@ -82,6 +83,13 @@ fn migrate_file(input: &std::path::Path, output: Option<&std::path::Path>, in_pl
     }
 }
 
+/// Print what migrate left for the author to look at.
+fn print_notes(notes: &[String], file: &std::path::Path) {
+    for note in notes {
+        eprintln!("  {} {} {}", "note".yellow().bold(), file.display(), note);
+    }
+}
+
 fn migrate_directory(input: &std::path::Path, output: Option<&std::path::Path>, in_place: bool) {
     let files = find_template_files(input);
 
@@ -112,6 +120,7 @@ fn migrate_directory(input: &std::path::Path, output: Option<&std::path::Path>, 
         }
 
         let result = migrate::migrate(&html);
+        print_notes(&result.notes, file);
 
         if result.changes.is_empty() {
             continue;

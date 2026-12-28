@@ -2,7 +2,7 @@
 //! is how a plain HTML tag that Inky took over gets noticed.
 
 use inky_core::catalog::{self, ComponentUse};
-use inky_core::Config;
+use inky_core::{migrate, Config};
 
 fn usage(html: &str) -> Vec<(String, usize, bool)> {
     catalog::usage(html, &Config::default())
@@ -57,4 +57,35 @@ fn plain_html_and_raw_content_are_not_counted() {
 #[test]
 fn a_template_without_components_uses_none() {
     assert!(usage("<p>Just text</p>").is_empty());
+}
+
+#[test]
+fn migrate_notes_a_plain_tag_that_v2_takes_over() {
+    let result = migrate::migrate(
+        "<row><columns><blockquote>Q</blockquote><blockquote>R</blockquote></columns></row>",
+    );
+    assert_eq!(result.notes.len(), 1, "{:?}", result.notes);
+    let note = &result.notes[0];
+    assert!(note.contains("<blockquote>"), "{note}");
+    assert!(note.contains("2"), "{note}");
+    assert!(note.contains("<raw>"), "{note}");
+    assert!(
+        result.html.contains("<blockquote>Q</blockquote>"),
+        "migrate must not rewrite it"
+    );
+}
+
+#[test]
+fn migrate_notes_a_video_too() {
+    let result = migrate::migrate(r#"<video src="a.mp4" controls></video>"#);
+    assert_eq!(result.notes.len(), 1, "{:?}", result.notes);
+    assert!(result.notes[0].contains("<video>"));
+}
+
+#[test]
+fn migrate_has_no_note_for_tags_that_v1_already_took_over() {
+    let result = migrate::migrate(
+        r#"<center><menu><item href="/">Home</item></menu></center><button href="/">Go</button><raw><blockquote>Plain</blockquote></raw>"#,
+    );
+    assert!(result.notes.is_empty(), "{:?}", result.notes);
 }
