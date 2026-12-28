@@ -38,7 +38,8 @@ pub fn cmd_watch(
     };
 
     let builder =
-        crate::builder::Builder::new(config, build_ctx.pipeline_options(), build_ctx.plain_text);
+        crate::builder::Builder::new(config, build_ctx.pipeline_options(), build_ctx.plain_text)
+            .with_validate_options(build_ctx.validate.clone());
 
     // Initial full build
     eprintln!(

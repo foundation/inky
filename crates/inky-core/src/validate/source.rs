@@ -1,60 +1,368 @@
-use std::sync::LazyLock;
-
 use regex::Regex;
 use scraper::{Html, Selector};
+use std::sync::LazyLock;
 
+use super::locate::{SourceIndex, Target};
 use super::Diagnostic;
 use crate::config::Config;
 
+const MIGRATE_HINT: &str = "or run `inky migrate`";
+
 // --- v1 syntax detection ---
 
-static RE_V1_COLUMNS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<columns[\s>]").unwrap());
-static RE_V1_HLINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<h-line[\s>]").unwrap());
-static RE_V1_LARGE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"<column[^>]+\blarge\s*="#).unwrap());
-static RE_V1_SMALL: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"<column[^>]+\bsmall\s*="#).unwrap());
-static RE_V1_SPACER_SIZE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"<spacer[^>]+\bsize\s*="#).unwrap());
-
-pub(crate) fn check_v1_syntax(html: &str) -> Vec<Diagnostic> {
+pub(crate) fn check_v1_syntax(index: &SourceIndex) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
+    let mut warn = |tag, message: &str, fix: String| {
+        diags.push(
+            Diagnostic::warning(
+                "v1-syntax",
+                format!("{message} is v1 syntax — {fix}, {MIGRATE_HINT}"),
+            )
+            .with_fix(format!(
+                "{}{}, {MIGRATE_HINT}.",
+                fix[..1].to_uppercase(),
+                &fix[1..]
+            ))
+            .at_tag(index, tag),
+        );
+    };
 
-    if RE_V1_COLUMNS.is_match(html) {
-        diags.push(Diagnostic::warning(
-            "v1-syntax",
-            "<columns> is v1 syntax — use <column> instead, or run `inky migrate`",
-        ));
+    for tag in index.tags.iter().filter(|tag| !tag.in_raw) {
+        match tag.name.as_str() {
+            "columns" => warn(tag, "<columns>", "rename the tag to <column>".into()),
+            "h-line" => warn(tag, "<h-line>", "rename the tag to <divider>".into()),
+            _ => {}
+        }
+        if matches!(tag.name.as_str(), "column" | "columns") {
+            for (old, new) in [("large", "lg"), ("small", "sm")] {
+                if tag.attrs.iter().any(|(n, v)| n == old && v.is_some()) {
+                    warn(
+                        tag,
+                        &format!(r#"{old}="...""#),
+                        format!(r#"rename the attribute to {new}="...""#),
+                    );
+                }
+            }
+        }
+        if tag.name == "spacer" && tag.attrs.iter().any(|(n, v)| n == "size" && v.is_some()) {
+            warn(
+                tag,
+                r#"<spacer size="...">"#,
+                r#"rename the attribute to height="...""#.into(),
+            );
+        }
     }
 
-    if RE_V1_HLINE.is_match(html) {
-        diags.push(Diagnostic::warning(
-            "v1-syntax",
-            "<h-line> is v1 syntax — use <divider> instead, or run `inky migrate`",
-        ));
-    }
+    diags
+}
 
-    if RE_V1_LARGE.is_match(html) {
-        diags.push(Diagnostic::warning(
-            "v1-syntax",
-            r#"large="..." is v1 syntax — use lg="..." instead, or run `inky migrate`"#,
-        ));
-    }
+// --- Tags that do not exist ---
 
-    if RE_V1_SMALL.is_match(html) {
-        diags.push(Diagnostic::warning(
-            "v1-syntax",
-            r#"small="..." is v1 syntax — use sm="..." instead, or run `inky migrate`"#,
-        ));
-    }
+/// HTML elements, including obsolete ones that email still uses, and the SVG
+/// and MathML elements most likely to appear in a template.
+const HTML_ELEMENTS: &[&str] = &[
+    "a",
+    "abbr",
+    "acronym",
+    "address",
+    "area",
+    "article",
+    "aside",
+    "audio",
+    "b",
+    "base",
+    "bdi",
+    "bdo",
+    "big",
+    "blockquote",
+    "body",
+    "br",
+    "button",
+    "canvas",
+    "caption",
+    "center",
+    "cite",
+    "code",
+    "col",
+    "colgroup",
+    "data",
+    "datalist",
+    "dd",
+    "del",
+    "details",
+    "dfn",
+    "dialog",
+    "dir",
+    "div",
+    "dl",
+    "dt",
+    "em",
+    "embed",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "font",
+    "footer",
+    "form",
+    "frame",
+    "frameset",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "head",
+    "header",
+    "hgroup",
+    "hr",
+    "html",
+    "i",
+    "iframe",
+    "img",
+    "input",
+    "ins",
+    "kbd",
+    "label",
+    "legend",
+    "li",
+    "link",
+    "main",
+    "map",
+    "mark",
+    "marquee",
+    "menu",
+    "meta",
+    "meter",
+    "nav",
+    "nobr",
+    "noscript",
+    "object",
+    "ol",
+    "optgroup",
+    "option",
+    "output",
+    "p",
+    "param",
+    "picture",
+    "pre",
+    "progress",
+    "q",
+    "rp",
+    "rt",
+    "ruby",
+    "s",
+    "samp",
+    "script",
+    "search",
+    "section",
+    "select",
+    "slot",
+    "small",
+    "source",
+    "span",
+    "strike",
+    "strong",
+    "style",
+    "sub",
+    "summary",
+    "sup",
+    "table",
+    "tbody",
+    "td",
+    "template",
+    "textarea",
+    "tfoot",
+    "th",
+    "thead",
+    "time",
+    "title",
+    "tr",
+    "track",
+    "tt",
+    "u",
+    "ul",
+    "var",
+    "video",
+    "wbr",
+    // SVG and MathML
+    "svg",
+    "g",
+    "path",
+    "circle",
+    "ellipse",
+    "line",
+    "polyline",
+    "polygon",
+    "rect",
+    "defs",
+    "use",
+    "text",
+    "tspan",
+    "lineargradient",
+    "radialgradient",
+    "stop",
+    "clippath",
+    "mask",
+    "symbol",
+    "math",
+];
 
-    if RE_V1_SPACER_SIZE.is_match(html) {
-        diags.push(Diagnostic::warning(
-            "v1-syntax",
-            r#"<spacer size="..."> is v1 syntax — use height="..." instead, or run `inky migrate`"#,
-        ));
-    }
+/// Tags the build pipeline handles before or outside the component transform.
+const PIPELINE_TAGS: &[&str] = &["raw", "layout", "yield", "include"];
 
+/// Elements that are no longer in the HTML standard. An old email can still
+/// have them, and a browser still knows them.
+const OBSOLETE_ELEMENTS: &[&str] = &[
+    "applet",
+    "basefont",
+    "bgsound",
+    "blink",
+    "isindex",
+    "keygen",
+    "listing",
+    "menuitem",
+    "multicol",
+    "nextid",
+    "noembed",
+    "noframes",
+    "plaintext",
+    "rb",
+    "rtc",
+    "xmp",
+];
+
+/// Places where `<name` is not an HTML tag to check: a template tag
+/// (`{% if a<b %}`), and SVG or MathML, which have their own elements.
+static RE_NOT_HTML: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?is)<%.*?%>|\{%.*?%\}|\{\{.*?\}\}|<svg[\s>].*?</svg\s*>|<math[\s>].*?</math\s*>")
+        .unwrap()
+});
+
+pub(crate) fn check_unknown_tag(index: &SourceIndex, config: &Config) -> Vec<Diagnostic> {
+    let mut components: Vec<&str> = config.components.all_tags();
+    components.push(&config.components.image);
+
+    let not_html: Vec<std::ops::Range<usize>> = RE_NOT_HTML
+        .find_iter(index.source())
+        .map(|m| m.range())
+        .collect();
+
+    let mut diags = Vec::new();
+    for tag in index.tags.iter().filter(|tag| !tag.in_raw) {
+        let name = tag.name.as_str();
+        if components.contains(&name)
+            || HTML_ELEMENTS.contains(&name)
+            || OBSOLETE_ELEMENTS.contains(&name)
+            || PIPELINE_TAGS.contains(&name)
+            || name.starts_with("ink-")
+            || !name_ends_as_a_tag(index, tag)
+            // The opening `<svg>` or `<math>` tag itself starts its range.
+            || not_html
+                .iter()
+                .any(|range| range.start < tag.span.start && tag.span.start < range.end)
+        {
+            continue;
+        }
+        let near = nearest_name(name, &components);
+        // A name with a hyphen is a custom element (`<amp-img>`,
+        // `<mj-section>`), unless it is close to a component's name.
+        if name.contains('-') && near.is_none() {
+            continue;
+        }
+        let mut diagnostic = Diagnostic::warning(
+            "unknown-tag",
+            format!(
+                "<{name}> is not an HTML element or an Inky component — it is passed through unchanged"
+            ),
+        )
+        .at_tag(index, tag);
+        if let Some(near) = near {
+            diagnostic = diagnostic.with_fix(format!("Did you mean <{near}>?"));
+        }
+        diags.push(diagnostic);
+    }
+    diags
+}
+
+/// True when the name is followed by a space, `/` or `>`, as a tag's name
+/// is. The scanner stops a name at other characters, so this is false for
+/// `<v:rect>` and `<o:p>` (a namespace), and for text that only looks like a
+/// tag, such as the address in `Ada <ada@example.com>`.
+fn name_ends_as_a_tag(index: &SourceIndex, tag: &super::locate::SourceTag) -> bool {
+    index
+        .after_name(tag)
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_whitespace() || c == '/' || c == '>')
+}
+
+/// The component name closest to a misspelled one, when it is close enough
+/// to be a likely typo.
+fn nearest_name<'a>(name: &str, candidates: &[&'a str]) -> Option<&'a str> {
+    let limit = if name.chars().count() <= 4 { 1 } else { 2 };
+    candidates
+        .iter()
+        .map(|candidate| (edit_distance(name, candidate), *candidate))
+        .filter(|(distance, _)| *distance <= limit)
+        .min_by_key(|(distance, _)| *distance)
+        .map(|(_, candidate)| candidate)
+}
+
+/// Levenshtein distance between two short names.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut previous = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let current = row[j + 1];
+            row[j + 1] = (previous + usize::from(ca != cb))
+                .min(row[j] + 1)
+                .min(current + 1);
+            previous = current;
+        }
+    }
+    row[b.len()]
+}
+
+// --- Column sizes ---
+
+pub(crate) fn check_column_size(index: &SourceIndex, config: &Config) -> Vec<Diagnostic> {
+    let grid = config.column_count;
+    let column = config.components.columns.as_str();
+    let mut diags = Vec::new();
+    for tag in index.tags.iter().filter(|tag| !tag.in_raw) {
+        if tag.name != column && tag.name != "columns" {
+            continue;
+        }
+        for attr in ["sm", "lg", "small", "large"] {
+            let Some(value) = tag.attr(attr) else {
+                continue;
+            };
+            // A value that a template fills in later cannot be checked here
+            // (`{{ n }}`, `{% if %}`, `<%= n %>`, `*|N|*`, `${n}`, `[[n]]`),
+            // and neither can an attribute with no value.
+            if value.trim().is_empty() || value.contains(['{', '<', '|', '$', '#', '*', '[', '%']) {
+                continue;
+            }
+            let problem = match value.trim().parse::<u32>() {
+                Ok(0) => Some("is 0".to_string()),
+                Ok(size) if size > grid => Some(format!("is larger than the {grid}-column grid")),
+                Ok(_) => None,
+                Err(_) => Some("is not a whole number".to_string()),
+            };
+            if let Some(problem) = problem {
+                diags.push(
+                    Diagnostic::warning("column-size", format!(r#"{attr}="{value}" {problem}"#))
+                        .with_fix(format!("Use a whole number between 1 and {grid}."))
+                        .at_tag(index, tag),
+                );
+            }
+        }
+    }
     diags
 }
 
@@ -77,49 +385,87 @@ pub(crate) fn check_missing_container(html: &str, config: &Config) -> Vec<Diagno
     vec![]
 }
 
-pub(crate) fn check_button_no_href(html: &str, config: &Config) -> Vec<Diagnostic> {
-    let tag = &config.components.button;
+/// Run `check` on every element with the given tag name, in document order,
+/// and give each finding the element's place for the position lookup.
+fn each_element(
+    html: &str,
+    tag: &str,
+    mut check: impl FnMut(usize, scraper::ElementRef) -> Option<Diagnostic>,
+) -> Vec<Diagnostic> {
     let doc = Html::parse_fragment(html);
-    let mut diags = Vec::new();
-    if let Ok(sel) = Selector::parse(tag) {
-        for (i, el) in doc.select(&sel).enumerate() {
-            if el.value().attr("href").is_none() {
-                let text = el.text().collect::<String>();
-                let snippet = crate::validate::truncate_snippet(&text, 40);
-                diags.push(Diagnostic::error(
-                    "button-no-href",
-                    format!("Button #{} missing href attribute: \"{}\"", i + 1, snippet),
-                ));
-            }
+    let Ok(sel) = Selector::parse(tag) else {
+        return vec![];
+    };
+    let elements: Vec<_> = doc.select(&sel).collect();
+    let total = elements.len();
+    elements
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, el)| check(i, el).map(|d| d.at(Target::Tag(tag.to_string()), i, total)))
+        .collect()
+}
+
+/// Like [`each_element`], for every element that has an `href` attribute.
+fn each_link(
+    html: &str,
+    mut check: impl FnMut(usize, &str) -> Option<Diagnostic>,
+) -> Vec<Diagnostic> {
+    let doc = Html::parse_fragment(html);
+    let sel = Selector::parse("[href]").unwrap();
+    let elements: Vec<_> = doc.select(&sel).collect();
+    let total = elements.len();
+    elements
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, el)| {
+            let href = el.value().attr("href")?;
+            check(i, href).map(|d| d.at(Target::HasAttr("href"), i, total))
+        })
+        .collect()
+}
+
+pub(crate) fn check_button_no_href(html: &str, config: &Config) -> Vec<Diagnostic> {
+    each_element(html, &config.components.button, |i, el| {
+        if el.value().attr("href").is_some() {
+            return None;
         }
-    }
-    diags
+        let text = el.text().collect::<String>();
+        let snippet = crate::validate::truncate_snippet(&text, 40);
+        Some(Diagnostic::error(
+            "button-no-href",
+            format!("Button #{} missing href attribute: \"{}\"", i + 1, snippet),
+        ))
+    })
 }
 
 pub(crate) fn check_missing_alt(html: &str) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
-    let sel = Selector::parse("img").unwrap();
-    let mut count = 0;
-    for el in doc.select(&sel) {
-        if el.value().attr("alt").is_none() {
-            count += 1;
-        }
-    }
-    if count > 0 {
-        vec![Diagnostic::warning("missing-alt", format!(
-            "{} image(s) missing alt text — hurts accessibility and shows broken icon when images are blocked",
-            count
-        ))]
-    } else {
-        vec![]
-    }
+    each_element(html, "img", |_, el| {
+        el.value().attr("alt").is_none().then(|| {
+            Diagnostic::warning(
+                "missing-alt",
+                "Image missing alt text — hurts accessibility and shows broken icon when images are blocked",
+            )
+        })
+    })
 }
 
-pub(crate) fn check_missing_preheader(html: &str) -> Vec<Diagnostic> {
+pub(crate) fn check_missing_preheader(
+    html: &str,
+    index: &SourceIndex,
+    config: &Config,
+) -> Vec<Diagnostic> {
     let lower = html.to_lowercase();
+    let names = [
+        config.components.preheader.as_str(),
+        config.components.preview.as_str(),
+    ];
     let has_preheader = lower.contains("preheader")
         || lower.contains("preview-text")
-        || lower.contains("previewtext");
+        || lower.contains("previewtext")
+        || index
+            .tags
+            .iter()
+            .any(|tag| !tag.in_raw && names.contains(&tag.name.as_str()));
 
     if !has_preheader {
         vec![Diagnostic::warning(
@@ -132,183 +478,139 @@ pub(crate) fn check_missing_preheader(html: &str) -> Vec<Diagnostic> {
 }
 
 pub(crate) fn check_video_no_src(html: &str, config: &Config) -> Vec<Diagnostic> {
-    let tag = &config.components.video;
-    let doc = Html::parse_fragment(html);
-    let mut diags = Vec::new();
-    if let Ok(sel) = Selector::parse(tag) {
-        for (i, el) in doc.select(&sel).enumerate() {
-            if el.value().attr("src").is_none() {
-                diags.push(Diagnostic::error(
-                    "video-no-src",
-                    format!(
-                        "<video> #{} missing src attribute — no video source to play",
-                        i + 1
-                    ),
-                ));
-            }
-        }
-    }
-    diags
+    each_element(html, &config.components.video, |i, el| {
+        el.value().attr("src").is_none().then(|| {
+            Diagnostic::error(
+                "video-no-src",
+                format!(
+                    "<video> #{} missing src attribute — no video source to play",
+                    i + 1
+                ),
+            )
+        })
+    })
 }
 
 pub(crate) fn check_hero_no_background(html: &str, config: &Config) -> Vec<Diagnostic> {
-    let tag = &config.components.hero;
-    let doc = Html::parse_fragment(html);
-    let mut diags = Vec::new();
-    if let Ok(sel) = Selector::parse(tag) {
-        for (i, el) in doc.select(&sel).enumerate() {
-            if el.value().attr("background").is_none_or(|v| v.is_empty()) {
-                diags.push(Diagnostic::warning("hero-no-background", format!(
-                    "<hero> #{} missing background attribute — section will have no background image",
-                    i + 1
-                )));
-            }
-        }
-    }
-    diags
+    each_element(html, &config.components.hero, |i, el| {
+        el.value()
+            .attr("background")
+            .is_none_or(|v| v.is_empty())
+            .then(|| {
+                Diagnostic::warning(
+                    "hero-no-background",
+                    format!(
+                        "<hero> #{} missing background attribute — section will have no background image",
+                        i + 1
+                    ),
+                )
+            })
+    })
 }
 
 pub(crate) fn check_social_link_no_platform(html: &str, config: &Config) -> Vec<Diagnostic> {
-    let tag = &config.components.social_link;
-    let doc = Html::parse_fragment(html);
-    let mut diags = Vec::new();
-    if let Ok(sel) = Selector::parse(tag) {
-        for (i, el) in doc.select(&sel).enumerate() {
-            if el.value().attr("platform").is_none_or(|v| v.is_empty()) {
-                diags.push(Diagnostic::warning("social-link-no-platform", format!(
-                    "<social-link> #{} missing platform attribute — no icon or color will be applied",
-                    i + 1
-                )));
-            }
-        }
-    }
-    diags
+    each_element(html, &config.components.social_link, |i, el| {
+        el.value()
+            .attr("platform")
+            .is_none_or(|v| v.is_empty())
+            .then(|| {
+                Diagnostic::warning(
+                    "social-link-no-platform",
+                    format!(
+                        "<social-link> #{} missing platform attribute — no icon or color will be applied",
+                        i + 1
+                    ),
+                )
+            })
+    })
 }
 
 pub(crate) fn check_generic_link_text(html: &str) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
-    let sel = Selector::parse("a").unwrap();
     let generic_phrases = ["click here", "learn more", "read more", "here", "link"];
-    let mut count = 0;
-    for el in doc.select(&sel) {
+    each_element(html, "a", |_, el| {
         let text: String = el.text().collect();
         let trimmed = text.trim().to_lowercase();
-        if generic_phrases.contains(&trimmed.as_str()) {
-            count += 1;
-        }
-    }
-    if count > 0 {
-        vec![Diagnostic::warning("generic-link-text", format!(
-            "{} link(s) use generic text like \"Click Here\" — use descriptive text for accessibility and spam filtering",
-            count
-        ))]
-    } else {
-        vec![]
-    }
+        generic_phrases.contains(&trimmed.as_str()).then(|| {
+            Diagnostic::warning(
+                "generic-link-text",
+                format!(
+                    "Link text \"{}\" is generic — use descriptive text for accessibility and spam filtering",
+                    text.trim()
+                ),
+            )
+        })
+    })
 }
 
 pub(crate) fn check_insecure_link(html: &str) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
-    let sel = Selector::parse("[href]").unwrap();
-    let mut count = 0;
-    for el in doc.select(&sel) {
-        if let Some(href) = el.value().attr("href") {
-            let lower = href.to_lowercase();
-            if lower.starts_with("http://")
-                && !lower.starts_with("http://localhost")
-                && !lower.starts_with("http://127.0.0.1")
-            {
-                count += 1;
-            }
-        }
-    }
-    if count > 0 {
-        vec![Diagnostic::warning(
-            "insecure-link",
-            format!(
-                "{} link(s) use http:// — use https:// for security and deliverability",
-                count
-            ),
-        )]
-    } else {
-        vec![]
-    }
+    each_link(html, |_, href| {
+        let lower = href.to_lowercase();
+        let insecure = lower.starts_with("http://")
+            && !lower.starts_with("http://localhost")
+            && !lower.starts_with("http://127.0.0.1");
+        insecure.then(|| {
+            Diagnostic::warning(
+                "insecure-link",
+                "Link uses http:// — use https:// for security and deliverability",
+            )
+        })
+    })
 }
 
 pub(crate) fn check_empty_link(html: &str) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
-    let sel = Selector::parse("[href]").unwrap();
-    let mut diags = Vec::new();
-    for (i, el) in doc.select(&sel).enumerate() {
-        if let Some(href) = el.value().attr("href") {
-            let trimmed = href.trim();
-            if trimmed.is_empty() {
-                diags.push(Diagnostic::error(
-                    "empty-link",
-                    format!("Link #{} has an empty href", i + 1),
-                ));
-            } else if trimmed == "#" {
-                diags.push(Diagnostic::warning(
-                    "empty-link",
-                    format!("Link #{} has a placeholder href (#)", i + 1),
-                ));
-            }
+    each_link(html, |i, href| {
+        let trimmed = href.trim();
+        if trimmed.is_empty() {
+            Some(Diagnostic::error(
+                "empty-link",
+                format!("Link #{} has an empty href", i + 1),
+            ))
+        } else if trimmed == "#" {
+            Some(Diagnostic::warning(
+                "empty-link",
+                format!("Link #{} has a placeholder href (#)", i + 1),
+            ))
+        } else {
+            None
         }
-    }
-    diags
+    })
 }
 
 pub(crate) fn check_bad_shortlink(html: &str) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
-    let sel = Selector::parse("[href]").unwrap();
     let re = Regex::new(
         r"(?i)https?://(www\.)?(youtu\.be|bit\.ly|t\.co|goo\.gl|tinyurl\.com|ow\.ly|is\.gd|buff\.ly)",
     )
     .unwrap();
-    let mut diags = Vec::new();
-    for (i, el) in doc.select(&sel).enumerate() {
-        if let Some(href) = el.value().attr("href") {
-            if let Some(caps) = re.captures(href) {
-                let domain = caps.get(2).unwrap().as_str();
-                diags.push(Diagnostic::warning(
-                    "bad-shortlink",
-                    format!(
-                        "Link #{} uses URL shortener {} — short links hurt deliverability and are often flagged as spam",
-                        i + 1,
-                        domain
-                    ),
-                ));
-            }
-        }
-    }
-    diags
+    each_link(html, |i, href| {
+        let caps = re.captures(href)?;
+        let domain = caps.get(2).unwrap().as_str();
+        Some(Diagnostic::warning(
+            "bad-shortlink",
+            format!(
+                "Link #{} uses URL shortener {} — short links hurt deliverability and are often flagged as spam",
+                i + 1,
+                domain
+            ),
+        ))
+    })
 }
 
 pub(crate) fn check_mailto_in_button(html: &str, config: &Config) -> Vec<Diagnostic> {
-    let tag = &config.components.button;
-    let doc = Html::parse_fragment(html);
-    let mut diags = Vec::new();
-    if let Ok(sel) = Selector::parse(tag) {
-        for (i, el) in doc.select(&sel).enumerate() {
-            if let Some(href) = el.value().attr("href") {
-                if href.trim().to_lowercase().starts_with("mailto:") {
-                    diags.push(Diagnostic::warning(
-                        "mailto-in-button",
-                        format!(
-                            "Button #{} uses a mailto: link — this may not work well as a button in all email clients",
-                            i + 1
-                        ),
-                    ));
-                }
-            }
-        }
-    }
-    diags
+    each_element(html, &config.components.button, |i, el| {
+        let href = el.value().attr("href")?;
+        href.trim().to_lowercase().starts_with("mailto:").then(|| {
+            Diagnostic::warning(
+                "mailto-in-button",
+                format!(
+                    "Button #{} uses a mailto: link — this may not work well as a button in all email clients",
+                    i + 1
+                ),
+            )
+        })
+    })
 }
 
 pub(crate) fn check_generic_alt(html: &str) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
-    let sel = Selector::parse("img[alt]").unwrap();
     let generic_terms = [
         "image",
         "img",
@@ -320,49 +622,31 @@ pub(crate) fn check_generic_alt(html: &str) -> Vec<Diagnostic> {
         "graphic",
         "screenshot",
     ];
-    let mut count = 0;
-    for el in doc.select(&sel) {
-        if let Some(alt) = el.value().attr("alt") {
-            let trimmed = alt.trim();
-            let lower = trimmed.to_lowercase();
-            if generic_terms.contains(&lower.as_str()) || trimmed.len() == 1 {
-                count += 1;
-            }
-        }
-    }
-    if count > 0 {
-        vec![Diagnostic::warning(
-            "generic-alt",
-            format!(
-                "{} image(s) have generic or single-character alt text — use descriptive alt text for accessibility",
-                count
-            ),
-        )]
-    } else {
-        vec![]
-    }
+    each_element(html, "img", |_, el| {
+        let alt = el.value().attr("alt")?;
+        let trimmed = alt.trim();
+        let lower = trimmed.to_lowercase();
+        (generic_terms.contains(&lower.as_str()) || trimmed.len() == 1).then(|| {
+            Diagnostic::warning(
+                "generic-alt",
+                format!(
+                    "Image alt text \"{}\" is generic or a single character — use descriptive alt text for accessibility",
+                    trimmed
+                ),
+            )
+        })
+    })
 }
 
 pub(crate) fn check_img_no_width(html: &str) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
-    let sel = Selector::parse("img").unwrap();
-    let mut count = 0;
-    for el in doc.select(&sel) {
-        if el.value().attr("width").is_none() {
-            count += 1;
-        }
-    }
-    if count > 0 {
-        vec![Diagnostic::warning(
-            "img-no-width",
-            format!(
-                "{} image(s) missing width attribute — may break layout in Outlook",
-                count
-            ),
-        )]
-    } else {
-        vec![]
-    }
+    each_element(html, "img", |_, el| {
+        el.value().attr("width").is_none().then(|| {
+            Diagnostic::warning(
+                "img-no-width",
+                "Image missing width attribute — may break layout in Outlook",
+            )
+        })
+    })
 }
 
 #[cfg(test)]
@@ -380,14 +664,14 @@ mod tests {
     #[test]
     fn test_v1_syntax_columns_plural() {
         let html = "<columns>content</columns>";
-        let diags = check_v1_syntax(html);
+        let diags = check_v1_syntax(&SourceIndex::new(html));
         assert!(diags.iter().any(|d| d.rule == "v1-syntax"));
     }
 
     #[test]
     fn test_v1_syntax_h_line() {
         let html = "<h-line></h-line>";
-        let diags = check_v1_syntax(html);
+        let diags = check_v1_syntax(&SourceIndex::new(html));
         assert!(diags
             .iter()
             .any(|d| d.rule == "v1-syntax" && d.message.contains("h-line")));
@@ -396,7 +680,7 @@ mod tests {
     #[test]
     fn test_v1_syntax_large_attr() {
         let html = r#"<column large="8">content</column>"#;
-        let diags = check_v1_syntax(html);
+        let diags = check_v1_syntax(&SourceIndex::new(html));
         assert!(diags
             .iter()
             .any(|d| d.rule == "v1-syntax" && d.message.contains("large")));
@@ -405,7 +689,7 @@ mod tests {
     #[test]
     fn test_v1_syntax_small_attr() {
         let html = r#"<column small="6">content</column>"#;
-        let diags = check_v1_syntax(html);
+        let diags = check_v1_syntax(&SourceIndex::new(html));
         assert!(diags
             .iter()
             .any(|d| d.rule == "v1-syntax" && d.message.contains("small")));
@@ -414,7 +698,7 @@ mod tests {
     #[test]
     fn test_v1_syntax_spacer_size() {
         let html = r#"<spacer size="20"></spacer>"#;
-        let diags = check_v1_syntax(html);
+        let diags = check_v1_syntax(&SourceIndex::new(html));
         assert!(diags
             .iter()
             .any(|d| d.rule == "v1-syntax" && d.message.contains("size")));
@@ -423,7 +707,7 @@ mod tests {
     #[test]
     fn test_v2_syntax_no_warnings() {
         let html = r#"<column sm="6" lg="8">content</column>"#;
-        let diags = check_v1_syntax(html);
+        let diags = check_v1_syntax(&SourceIndex::new(html));
         assert!(diags.is_empty());
     }
 

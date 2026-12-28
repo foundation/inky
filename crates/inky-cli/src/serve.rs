@@ -45,7 +45,8 @@ pub fn cmd_serve(
     };
 
     // Dev server serves HTML only.
-    let builder = crate::builder::Builder::new(config, build_ctx.pipeline_options(), false);
+    let builder = crate::builder::Builder::new(config, build_ctx.pipeline_options(), false)
+        .with_validate_options(build_ctx.validate.clone());
 
     // Build all templates into memory
     let templates: Arc<RwLock<HashMap<String, RenderedTemplate>>> =

@@ -11,6 +11,8 @@ pub struct BuildContext {
     pub bulletproof_buttons: bool,
     pub plain_text: bool,
     pub json: bool,
+    /// Validation rules to leave out, and the fragment profile.
+    pub validate: inky_core::validate::ValidateOptions,
 }
 
 impl BuildContext {

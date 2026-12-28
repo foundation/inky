@@ -10,7 +10,7 @@ mod watch;
 use builder::{Builder, DataSource};
 use clap::{Parser, Subcommand};
 use colored::Colorize;
-use inky_core::validate::{self, Diagnostic, Severity};
+use inky_core::validate::{self, Diagnostic, Severity, ValidateOptions};
 use inky_core::{Config, OutputMode};
 use serde::Serialize;
 use std::ffi::OsStr;
@@ -95,6 +95,15 @@ enum Commands {
         /// Output results as JSON (for machine consumption)
         #[arg(long)]
         json: bool,
+
+        /// Turn a validation rule off (repeat, or separate ids with commas; see `inky rules`)
+        #[arg(long, value_name = "RULE", value_delimiter = ',')]
+        disable: Vec<String>,
+
+        /// The template is a part of an email: the output gets no <html>,
+        /// <head> or <body>, and the rules for a whole email are skipped
+        #[arg(long)]
+        fragment: bool,
     },
 
     /// Validate Inky templates for common issues
@@ -103,6 +112,28 @@ enum Commands {
         input: Option<PathBuf>,
 
         /// Output results as JSON (for machine consumption)
+        #[arg(long)]
+        json: bool,
+
+        /// Exit with non-zero code on warnings too (by default only errors fail)
+        #[arg(long)]
+        strict: bool,
+
+        /// Turn a validation rule off (repeat, or separate ids with commas; see `inky rules`)
+        #[arg(long, value_name = "RULE", value_delimiter = ',')]
+        disable: Vec<String>,
+
+        /// The template is a part of an email: skip the rules for a whole email
+        #[arg(long)]
+        fragment: bool,
+    },
+
+    /// List the validation rules: what each checks and how to fix it
+    Rules {
+        /// Show one rule only
+        rule: Option<String>,
+
+        /// Output as JSON (for machine consumption)
         #[arg(long)]
         json: bool,
     },
@@ -230,8 +261,11 @@ fn main() {
             plain_text,
             bulletproof_buttons,
             json,
+            disable,
+            fragment,
         } => {
             let cfg = resolve_config(input, output, columns);
+            let validate = cfg.validate_options(disable, fragment);
             let output_mode = cfg.output_mode(hybrid);
             let columns = cfg.columns;
             let bp = bulletproof_buttons || cfg.bulletproof_buttons;
@@ -247,10 +281,18 @@ fn main() {
                 bulletproof_buttons: bp,
                 plain_text: pt,
                 json,
+                validate,
             };
             cmd_build(cfg.input, cfg.output, strict, &build_ctx, &data_source)
         }
-        Commands::Validate { input, json } => cmd_validate(input, json),
+        Commands::Validate {
+            input,
+            json,
+            strict,
+            disable,
+            fragment,
+        } => cmd_validate(input, json, strict, disable, fragment),
+        Commands::Rules { rule, json } => cmd_rules(rule, json),
         Commands::Migrate {
             input,
             output,
@@ -273,6 +315,7 @@ fn main() {
             let columns = cfg.columns;
             let bp = bulletproof_buttons || cfg.bulletproof_buttons;
             let pt = plain_text || cfg.plain_text;
+            let cfg_validate = cfg.validate_options(Vec::new(), false);
             let data_path = data.or(cfg.data);
             let data_source = resolve_data_source(data_path.as_deref());
             let input = cfg.input.unwrap_or_else(|| {
@@ -292,6 +335,7 @@ fn main() {
                 bulletproof_buttons: bp,
                 plain_text: pt,
                 json: false,
+                validate: cfg_validate,
             };
             watch::cmd_watch(input, output, watch_ctx, data_path, data_source)
         }
@@ -310,6 +354,7 @@ fn main() {
             let output_mode = cfg.output_mode(hybrid);
             let columns = cfg.columns;
             let bp = bulletproof_buttons || cfg.bulletproof_buttons;
+            let cfg_validate = cfg.validate_options(Vec::new(), false);
             let data_path = data.or(cfg.data);
             let data_source = resolve_data_source(data_path.as_deref());
             let input = cfg.input.unwrap_or_else(|| {
@@ -325,6 +370,7 @@ fn main() {
                 bulletproof_buttons: bp,
                 plain_text: false,
                 json: false,
+                validate: cfg_validate,
             };
             serve::cmd_serve(input, serve_ctx, data_path, data_source, host, port)
         }
@@ -365,9 +411,33 @@ struct ResolvedConfig {
     hybrid: bool,
     plain_text: bool,
     bulletproof_buttons: bool,
+    disable_rules: Vec<String>,
+    fragment: bool,
 }
 
 impl ResolvedConfig {
+    /// Merge the CLI's validation flags with the config file values.
+    /// An unknown rule id is reported and stops the command: a typo must
+    /// not silently leave a rule on.
+    fn validate_options(&self, cli_disable: Vec<String>, cli_fragment: bool) -> ValidateOptions {
+        let mut disabled = self.disable_rules.clone();
+        disabled.extend(cli_disable);
+        for id in &disabled {
+            if validate::rule(id).is_none() {
+                eprintln!(
+                    "{} Unknown validation rule '{}'. Run `inky rules` for the list",
+                    "error:".red().bold(),
+                    id
+                );
+                process::exit(1);
+            }
+        }
+        ValidateOptions {
+            disabled,
+            fragment: cli_fragment || self.fragment,
+        }
+    }
+
     /// Merge a CLI --hybrid flag with the config file value.
     fn output_mode(&self, cli_hybrid: bool) -> OutputMode {
         if cli_hybrid || self.hybrid {
@@ -398,6 +468,8 @@ fn resolve_config(
         cfg_hybrid,
         cfg_plain_text,
         cfg_bulletproof,
+        cfg_disable_rules,
+        cfg_fragment,
     ) = match &project_config {
         Some((cfg, base_dir)) => (
             cfg.src.as_ref().map(|s| base_dir.join(s)),
@@ -414,8 +486,21 @@ fn resolve_config(
             cfg.hybrid.unwrap_or(false),
             cfg.plain_text.unwrap_or(false),
             cfg.bulletproof_buttons.unwrap_or(false),
+            cfg.disable_rules.clone().unwrap_or_default(),
+            cfg.fragment.unwrap_or(false),
         ),
-        None => (None, None, None, None, None, false, false, false),
+        None => (
+            None,
+            None,
+            None,
+            None,
+            None,
+            false,
+            false,
+            false,
+            Vec::new(),
+            false,
+        ),
     };
 
     // If input points to a project root (has config), use config's src
@@ -439,6 +524,8 @@ fn resolve_config(
         hybrid: cfg_hybrid,
         plain_text: cfg_plain_text,
         bulletproof_buttons: cfg_bulletproof,
+        disable_rules: cfg_disable_rules,
+        fragment: cfg_fragment,
     }
 }
 
@@ -509,7 +596,8 @@ fn cmd_build(
         bulletproof_buttons: build_ctx.bulletproof_buttons,
         ..Config::default()
     };
-    let builder = Builder::new(config, build_ctx.pipeline_options(), build_ctx.plain_text);
+    let builder = Builder::new(config, build_ctx.pipeline_options(), build_ctx.plain_text)
+        .with_validate_options(build_ctx.validate.clone());
 
     let has_warnings = match input {
         Some(path) => {
@@ -629,12 +717,69 @@ fn print_json_output(results: &[JsonFileResult]) {
 
 /// Print diagnostics to stderr with colored severity labels.
 fn print_diagnostics(diagnostics: &[Diagnostic], path: &str) {
+    let mut shown: Vec<&str> = Vec::new();
     for d in diagnostics {
         let label = match d.severity {
             Severity::Warning => "warn".yellow().bold(),
             Severity::Error => "error".red().bold(),
         };
-        eprintln!("  {} {} [{}] {}", label, path, d.rule, d.message);
+        let place = match (d.line, d.column) {
+            (Some(line), Some(column)) => format!("{}:{}:{}", path, line, column),
+            _ => path.to_string(),
+        };
+        eprintln!("  {} {} [{}] {}", label, place, d.rule, d.message);
+        // Say how to fix it, once for each fix in a file
+        if let Some(fix) = d.fix.as_deref() {
+            if !shown.contains(&fix) {
+                shown.push(fix);
+                eprintln!("       {} {}", "fix:".dimmed(), fix.dimmed());
+            }
+        }
+    }
+}
+
+/// True when a set of findings fails the command: any error, or any finding
+/// at all in strict mode.
+fn fails(diagnostics: &[Diagnostic], strict: bool) -> bool {
+    diagnostics
+        .iter()
+        .any(|d| strict || d.severity == Severity::Error)
+}
+
+/// `inky rules`: list the validation rules, or show one.
+fn cmd_rules(rule: Option<String>, json: bool) {
+    let rules: Vec<&validate::RuleInfo> = match &rule {
+        Some(id) => match validate::rule(id) {
+            Some(info) => vec![info],
+            None => {
+                eprintln!(
+                    "{} Unknown validation rule '{}'. Run `inky rules` for the list",
+                    "error:".red().bold(),
+                    id
+                );
+                process::exit(1);
+            }
+        },
+        None => validate::rules().iter().collect(),
+    };
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&rules).unwrap());
+        return;
+    }
+    for info in rules {
+        let severity = match info.severity {
+            Severity::Warning => "warning".yellow(),
+            Severity::Error => "error".red(),
+        };
+        println!("{} ({})", info.id.bold(), severity);
+        println!("  {}", info.summary);
+        if !info.fix.is_empty() {
+            println!("  Fix: {}", info.fix);
+        }
+        if info.whole_email {
+            println!("  Skipped with --fragment.");
+        }
     }
 }
 
@@ -711,7 +856,8 @@ fn build_directory(
                         );
                         process::exit(1);
                     });
-                    print_diagnostics(&built.diagnostics, &dest.display().to_string());
+                    // A finding's line and column are in the template.
+                    print_diagnostics(&built.diagnostics, &file.display().to_string());
                     if !built.diagnostics.is_empty() {
                         has_warnings = true;
                     }
@@ -736,6 +882,10 @@ fn build_directory(
                     }
                 }
                 None => {
+                    print_diagnostics(&built.diagnostics, &file.display().to_string());
+                    if !built.diagnostics.is_empty() {
+                        has_warnings = true;
+                    }
                     println!("<!-- {} -->\n{}\n", file.display(), built.html);
                 }
             }
@@ -755,8 +905,15 @@ fn build_directory(
     has_warnings
 }
 
-fn cmd_validate(input: Option<PathBuf>, json: bool) {
+fn cmd_validate(
+    input: Option<PathBuf>,
+    json: bool,
+    strict: bool,
+    disable: Vec<String>,
+    fragment: bool,
+) {
     let cfg = resolve_config(input.clone(), None, None);
+    let validate = cfg.validate_options(disable, fragment);
     let data_source = resolve_data_source(cfg.data.as_deref());
     let output_mode = if cfg.hybrid {
         OutputMode::Hybrid
@@ -778,8 +935,10 @@ fn cmd_validate(input: Option<PathBuf>, json: bool) {
         bulletproof_buttons: cfg.bulletproof_buttons,
         plain_text: false,
         json,
+        validate: validate.clone(),
     };
-    let builder = Builder::new(config, validate_ctx.pipeline_options(), false);
+    let builder = Builder::new(config, validate_ctx.pipeline_options(), false)
+        .with_validate_options(validate);
 
     match input {
         Some(input) => {
@@ -813,17 +972,16 @@ fn cmd_validate(input: Option<PathBuf>, json: bool) {
                 match builder.build_file(file, input_dir, &data_source) {
                     Ok(built) => {
                         print_warnings(&built.warnings);
+                        if fails(&built.diagnostics, strict) {
+                            has_errors = true;
+                        }
                         if json {
-                            if !built.diagnostics.is_empty() {
-                                has_errors = true;
-                            }
                             json_results.push(JsonFileResult {
                                 path: file.display().to_string(),
                                 html: None,
                                 diagnostics: built.diagnostics,
                             });
                         } else if !built.diagnostics.is_empty() {
-                            has_errors = true;
                             print_diagnostics(&built.diagnostics, &file.display().to_string());
                         } else {
                             eprintln!("  {} {}", "ok".green().bold(), file.display());
@@ -856,7 +1014,7 @@ fn cmd_validate(input: Option<PathBuf>, json: bool) {
             match builder.build_source(&html, cwd.as_deref(), None) {
                 Ok(built) => {
                     print_warnings(&built.warnings);
-                    has_errors = !built.diagnostics.is_empty();
+                    has_errors = fails(&built.diagnostics, strict);
                     if json {
                         json_results.push(JsonFileResult {
                             path: "stdin".to_string(),
@@ -865,7 +1023,7 @@ fn cmd_validate(input: Option<PathBuf>, json: bool) {
                         });
                     } else {
                         print_diagnostics(&built.diagnostics, "stdin");
-                        if !has_errors {
+                        if built.diagnostics.is_empty() {
                             eprintln!("  {} stdin", "ok".green().bold());
                         }
                     }

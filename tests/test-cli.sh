@@ -354,6 +354,73 @@ assert_contains "spam-check stdin: path shows stdin" "$OUTPUT" "stdin"
 OUTPUT=$(echo '<p>FREE!!! BUY NOW!!!</p>' | $INKY spam-check --json 2>/dev/null) || true
 assert_contains "spam-check stdin --json: path is stdin" "$OUTPUT" '"stdin"'
 
+assert_exit() {
+  local label="$1" actual="$2" expected="$3"
+  if [[ "$actual" == "$expected" ]]; then
+    echo "  PASS  $label"
+    PASSED=$((PASSED + 1))
+  else
+    echo "  FAIL  $label"
+    echo "        expected exit code $expected, got $actual"
+    FAILED=$((FAILED + 1))
+  fi
+}
+
+# --------------------------------------------------------------------------
+echo ""
+echo "=== Validate Options Tests ==="
+# --------------------------------------------------------------------------
+
+# Warnings alone do not fail; errors do; --strict fails on warnings too
+echo '<container><img src="a.png" width="10"></container>' | $INKY validate >/dev/null 2>&1
+assert_exit "validate: warnings only exit 0" "$?" 0
+echo '<container><img src="a.png" width="10"></container>' | $INKY validate --strict >/dev/null 2>&1
+assert_exit "validate --strict: warnings exit 1" "$?" 1
+echo '<container><button>Go</button></container>' | $INKY validate >/dev/null 2>&1
+assert_exit "validate: an error exits 1" "$?" 1
+
+# A fragment has no container and no preheader
+OUTPUT=$(echo '<callout>Hi</callout>' | $INKY validate --fragment 2>&1)
+assert_exit "validate --fragment: a clean fragment exits 0" "$?" 0
+assert_not_contains "validate --fragment: no missing-container" "$OUTPUT" "missing-container"
+assert_not_contains "validate --fragment: no missing-preheader" "$OUTPUT" "missing-preheader"
+
+# Rules can be turned off, and an unknown rule id is refused
+OUTPUT=$(echo '<container><img src="a.png" width="10"></container>' | $INKY validate --disable missing-alt,missing-preheader 2>&1)
+assert_not_contains "validate --disable: rule is off" "$OUTPUT" "missing-alt"
+OUTPUT=$(echo '<p>x</p>' | $INKY validate --disable nope 2>&1)
+assert_exit "validate --disable: unknown rule exits 1" "$?" 1
+assert_contains "validate --disable: unknown rule is named" "$OUTPUT" "nope"
+
+# Diagnostics say where and how to fix
+OUTPUT=$(printf '<container>\n<calout>Hi</calout>\n</container>\n' | $INKY validate 2>&1)
+assert_contains "validate: gives line and column" "$OUTPUT" "stdin:2:1"
+assert_contains "validate: suggests the nearest tag" "$OUTPUT" "Did you mean <callout>"
+OUTPUT=$(printf '<container>\n<img src="a.png" width="10">\n</container>\n' | $INKY validate --json 2>/dev/null)
+assert_contains "validate --json: has line" "$OUTPUT" '"line": 2'
+assert_contains "validate --json: has element" "$OUTPUT" '"element"'
+assert_contains "validate --json: has fix" "$OUTPUT" '"fix"'
+
+# A preheader under either name satisfies the rule
+OUTPUT=$(echo '<container><preheader>Hi</preheader></container>' | $INKY validate 2>&1)
+assert_not_contains "validate: <preheader> counts" "$OUTPUT" "missing-preheader"
+OUTPUT=$(echo '<container><preview>Hi</preview></container>' | $INKY validate 2>&1)
+assert_not_contains "validate: <preview> counts" "$OUTPUT" "missing-preheader"
+
+# --------------------------------------------------------------------------
+echo ""
+echo "=== Rules and Components Tests ==="
+# --------------------------------------------------------------------------
+
+OUTPUT=$($INKY rules 2>&1)
+assert_contains "rules: lists a rule" "$OUTPUT" "missing-alt"
+OUTPUT=$($INKY rules missing-alt 2>&1)
+assert_contains "rules <id>: explains the fix" "$OUTPUT" "alt"
+OUTPUT=$($INKY rules --json 2>/dev/null)
+assert_contains "rules --json: has whole_email" "$OUTPUT" '"whole_email"'
+$INKY rules nope >/dev/null 2>&1
+assert_exit "rules: unknown rule exits 1" "$?" 1
+
 # --------------------------------------------------------------------------
 echo ""
 echo "=== Results ==="

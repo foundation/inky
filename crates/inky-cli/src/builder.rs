@@ -53,6 +53,7 @@ pub struct BuiltFile {
 pub struct Builder {
     pipeline: Pipeline,
     plain_text: bool,
+    validate: validate::ValidateOptions,
 }
 
 impl Builder {
@@ -60,7 +61,14 @@ impl Builder {
         Self {
             pipeline: Pipeline::new(config, options),
             plain_text,
+            validate: validate::ValidateOptions::default(),
         }
+    }
+
+    /// Turn validation rules off, or validate templates as fragments.
+    pub fn with_validate_options(mut self, options: validate::ValidateOptions) -> Self {
+        self.validate = options;
+        self
     }
 
     pub fn config(&self) -> &Config {
@@ -76,8 +84,11 @@ impl Builder {
     ) -> Result<BuiltFile, PipelineError> {
         let processed = self.pipeline.process(html, base_path, data)?;
 
-        let mut diagnostics = validate::validate_source(html, self.config());
-        diagnostics.extend(validate::validate_output(&processed.html));
+        let mut diagnostics = validate::validate_source_with(html, self.config(), &self.validate);
+        diagnostics.extend(validate::validate_output_with(
+            &processed.html,
+            &self.validate,
+        ));
 
         let plain_text = self
             .plain_text
