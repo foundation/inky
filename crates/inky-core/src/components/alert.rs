@@ -15,7 +15,7 @@ const ALERT_TYPES: &[(&str, &str)] = &[
 pub fn make_alert(el: &El) -> String {
     let attrs = el.attrs();
     let alert_type = el.attr("type").unwrap_or_else(|| "info".to_string());
-    let color = el.attr("color");
+    let color = el.css_attr("color");
     let inner = el.inner();
 
     let mut classes = vec!["alert".to_string(), format!("alert-{}", alert_type)];

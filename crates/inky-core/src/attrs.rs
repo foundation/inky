@@ -32,6 +32,7 @@ const IGNORED_ATTRIBUTES: &[&str] = &[
     "image",
     "title",
     "cite",
+    "author",
     "text-color",
     "type",
     // bulletproof button attributes
@@ -54,25 +55,85 @@ pub fn get_attrs(element: &ElementRef) -> String {
             result.push(' ');
             result.push_str(key);
             result.push_str("=\"");
-            result.push_str(value);
+            result.push_str(&escape_html(value));
             result.push('"');
         }
     }
     result
 }
 
-/// Get the value of a specific attribute from an element.
+/// Get the value of a specific attribute from an element, encoded for HTML.
+///
+/// The parser decodes attribute values, and components write them back into
+/// markup, so the value is encoded again here. It is safe in a quoted
+/// attribute and as text.
 pub fn get_attr(element: &ElementRef, name: &str) -> Option<String> {
-    element.value().attr(name).map(|s| s.to_string())
+    element.value().attr(name).map(escape_html)
+}
+
+/// Encode a decoded value so that it adds no markup where it is written.
+pub fn escape_html(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '"' => out.push_str("&quot;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '\u{a0}' => out.push_str("&nbsp;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+/// Keep one CSS value: everything before the first `;`, without braces.
+///
+/// A value written into a `style` attribute must not add a declaration.
+pub fn css_value(value: &str) -> String {
+    value
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .replace(['{', '}'], "")
+        .trim()
+        .to_string()
+}
+
+/// Encode a URL for use inside `url('...')` in a `style` attribute.
+pub fn css_url(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '\'' => out.push_str("%27"),
+            '(' => out.push_str("%28"),
+            ')' => out.push_str("%29"),
+            '\\' => out.push_str("%5C"),
+            '\n' | '\r' => {}
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+/// Write a `target` attribute. A plain token keeps the unquoted v1 form
+/// (`target=_blank`); any other value is quoted.
+pub fn target_attr(value: &str) -> String {
+    let is_token = !value.is_empty()
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if is_token {
+        format!(" target={}", value)
+    } else {
+        format!(" target=\"{}\"", value)
+    }
 }
 
 /// Get class list from an element.
 pub fn get_classes(element: &ElementRef) -> Vec<String> {
     match element.value().attr("class") {
-        Some(class_str) => class_str
-            .split_whitespace()
-            .map(|s| s.to_string())
-            .collect(),
+        Some(class_str) => class_str.split_whitespace().map(escape_html).collect(),
         None => vec![],
     }
 }

@@ -49,8 +49,20 @@ impl<'a> El<'a> {
         }
     }
 
+    /// The attribute's value, encoded for HTML (see [`crate::attrs::get_attr`]).
     pub fn attr(&self, name: &str) -> Option<String> {
         crate::attrs::get_attr(&self.element, name)
+    }
+
+    /// The attribute's value for use inside a `style` attribute: one CSS
+    /// value, so it cannot add a declaration.
+    pub fn css_attr(&self, name: &str) -> Option<String> {
+        // Cut first, then encode: cutting an encoded value at `;` would cut
+        // through an entity.
+        self.element
+            .value()
+            .attr(name)
+            .map(|value| crate::attrs::escape_html(&crate::attrs::css_value(value)))
     }
 
     pub fn has_attr(&self, name: &str) -> bool {

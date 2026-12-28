@@ -8,8 +8,8 @@ pub fn make_spacer(el: &El) -> String {
     let class_str = classes.join(" ");
 
     // Accept both v2 (height, sm, lg) and v1 (size, size-sm, size-lg) attribute names
-    let size_sm = el.attr("sm").or_else(|| el.attr("size-sm"));
-    let size_lg = el.attr("lg").or_else(|| el.attr("size-lg"));
+    let size_sm = el.css_attr("sm").or_else(|| el.css_attr("size-sm"));
+    let size_lg = el.css_attr("lg").or_else(|| el.css_attr("size-lg"));
 
     if size_sm.is_some() || size_lg.is_some() {
         let mut html = String::new();
@@ -29,8 +29,8 @@ pub fn make_spacer(el: &El) -> String {
     } else {
         // Accept both v2 (height) and v1 (size) attribute names
         let size = el
-            .attr("height")
-            .or_else(|| el.attr("size"))
+            .css_attr("height")
+            .or_else(|| el.css_attr("size"))
             .unwrap_or_else(|| "16".to_string());
         format!(
             r#"<table role="presentation"{} class="{}" aria-hidden="true"><tbody><tr><td height="{}" style="font-size:{}px;line-height:{}px;">&nbsp;</td></tr></tbody></table>"#,

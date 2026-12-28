@@ -8,7 +8,9 @@ use super::El;
 pub fn make_blockquote(el: &El) -> String {
     let attrs = el.attrs();
     let cite = el.attr("cite");
-    let color = el.attr("color").unwrap_or_else(|| "#cccccc".to_string());
+    let color = el
+        .css_attr("color")
+        .unwrap_or_else(|| "#cccccc".to_string());
     let inner = el.inner();
 
     let mut classes = vec!["blockquote".to_string()];

@@ -11,7 +11,7 @@ pub fn make_button(el: &El, config: &Config) -> String {
     let href = el.attr("href").unwrap_or_default();
 
     let target = match el.attr("target") {
-        Some(t) => format!(" target={}", t),
+        Some(t) => crate::attrs::target_attr(&t),
         None => String::new(),
     };
 
@@ -105,16 +105,18 @@ fn make_bulletproof_button(
     el: &El,
 ) -> String {
     // Read optional VML-specific attributes with sensible defaults
-    let width = el.attr("width").unwrap_or_else(|| "200".to_string());
-    let height = el.attr("height").unwrap_or_else(|| "40".to_string());
+    let width = el.css_attr("width").unwrap_or_else(|| "200".to_string());
+    let height = el.css_attr("height").unwrap_or_else(|| "40".to_string());
     // A bare `radius` is the style flag, not a pixel value — use the default.
     let radius = el
         .attr("radius")
         .filter(|r| !r.is_empty())
         .unwrap_or_else(|| "3".to_string());
-    let bg_color = el.attr("bg-color").unwrap_or_else(|| "#1a73b5".to_string());
+    let bg_color = el
+        .css_attr("bg-color")
+        .unwrap_or_else(|| "#1a73b5".to_string());
     let text_color = el
-        .attr("text-color")
+        .css_attr("text-color")
         .unwrap_or_else(|| "#ffffff".to_string());
 
     // Convert radius px to arcsize percentage (arcsize = radius / (height/2) * 100)

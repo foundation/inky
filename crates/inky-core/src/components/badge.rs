@@ -5,9 +5,11 @@ use super::El;
 /// Renders a small inline badge/pill label, useful for status indicators or tags.
 pub fn make_badge(el: &El) -> String {
     let attrs = el.attrs();
-    let color = el.attr("color").unwrap_or_else(|| "#333333".to_string());
+    let color = el
+        .css_attr("color")
+        .unwrap_or_else(|| "#333333".to_string());
     let text_color = el
-        .attr("text-color")
+        .css_attr("text-color")
         .unwrap_or_else(|| "#ffffff".to_string());
     let inner = el.inner();
 

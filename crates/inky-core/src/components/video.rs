@@ -8,7 +8,7 @@ pub fn make_video(el: &El) -> String {
     let src = el.attr("src").unwrap_or_default();
     let poster = el.attr("poster").unwrap_or_default();
     let href = el.attr("href").unwrap_or_else(|| src.clone());
-    let width = el.attr("width").unwrap_or_else(|| "600".to_string());
+    let width = el.css_attr("width").unwrap_or_else(|| "600".to_string());
     let alt = el.attr("alt").unwrap_or_else(|| "Video".to_string());
 
     let mut html = String::new();

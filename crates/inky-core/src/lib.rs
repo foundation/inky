@@ -22,7 +22,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 static RE_MERGE_TAGS: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(<%[=#-]?.*?%>|\{%-?.*?-?%\})").unwrap());
+    LazyLock::new(|| Regex::new(r"(<%[=#-]?.*?%>|\{%-?.*?-?%\}|\{\{.*?\}\})").unwrap());
 static RE_RAW_BLOCKS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?s)(?:\n *)?< *raw *>(.*?)</ *raw *>(?: *\n)?").unwrap());
 
@@ -174,7 +174,24 @@ fn restore_block_grid_tds(html: &str) -> String {
 /// html5ever converts `<image>` to `<img>` per the HTML5 spec,
 /// so we handle this before parsing.
 fn preprocess_image_tags(html: &str) -> String {
-    let re = Regex::new(r#"(?i)<image\s+([^>]*?)(/?\s*)>"#).unwrap();
+    // A quoted value may hold `>`.
+    let re = Regex::new(r#"(?i)<image\s+((?:"[^"]*"|'[^']*'|[^>"'])*?)(/?\s*)>"#).unwrap();
+    // The values are source text, not decoded: only the characters that
+    // could end the attribute they are written into are encoded.
+    let encode = |value: &str| {
+        value
+            .replace('"', "&quot;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    };
+    // A width goes into `style`, where an entity would be decoded: keep
+    // letters, digits, `.` and `#` (a template placeholder) only.
+    let plain = |value: &str| -> String {
+        value
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '#')
+            .collect()
+    };
     let attr_re =
         Regex::new(r#"(\w[\w-]*)(?:\s*=\s*"([^"]*)"|\s*=\s*'([^']*)'|\s*=\s*(\S+))?"#).unwrap();
 
@@ -195,13 +212,13 @@ fn preprocess_image_tags(html: &str) -> String {
                 .map(|m| m.as_str().to_string());
 
             match name.to_lowercase().as_str() {
-                "src" => src = value.unwrap_or_default(),
-                "alt" => alt = value.unwrap_or_default(),
-                "width" => width = value,
+                "src" => src = encode(&value.unwrap_or_default()),
+                "alt" => alt = encode(&value.unwrap_or_default()),
+                "width" => width = value.map(|v| plain(&v)),
                 "retina" => retina = true,
                 "class" => {
                     if let Some(v) = value {
-                        classes.push(v);
+                        classes.push(encode(&v));
                     }
                 }
                 _ => {}
@@ -291,7 +308,9 @@ fn restore_placeholders(html: &str, saved: &[String], prefix: &str, comment: boo
     result
 }
 
-/// Protect template merge tags that look like HTML (ERB/EJS/ASP tags) from html5ever.
+/// Protect template tags (`<% %>`, `{% %}`, `{{ }}`) from the HTML parser and
+/// from the encoding of attribute values. A tag is written back exactly as
+/// it was, so the output is what the template engine of the next step reads.
 fn protect_merge_tags(html: &str) -> (Vec<String>, String) {
     // Merge tags can appear in attribute-value position, where a comment form
     // would be invalid, so they stay as bare-text placeholders.
@@ -311,7 +330,18 @@ fn extract_raws(html: &str) -> (Vec<String>, String) {
 
 /// Re-inject raw block content back into placeholders.
 fn re_inject_raws(html: &str, raws: &[String]) -> String {
-    restore_placeholders(html, raws, "raw", true)
+    // A raw block inside an attribute value comes back from a component
+    // with its placeholder encoded.
+    let mut result = html.to_string();
+    if result.contains("&lt;!--###raw") {
+        for i in 0..raws.len() {
+            result = result.replace(
+                &format!("&lt;!--###raw{i}###--&gt;"),
+                &make_placeholder("raw", i, true),
+            );
+        }
+    }
+    restore_placeholders(&result, raws, "raw", true)
 }
 
 /// Convenience function to transform HTML with default settings.

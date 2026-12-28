@@ -50,7 +50,7 @@ pub fn make_social_link(el: &El) -> String {
     let platform = el.attr("platform").unwrap_or_default();
     let icon = el.attr("icon");
     let inner = el.inner().to_string();
-    let color = el.attr("color");
+    let color = el.css_attr("color");
 
     let bg_color = color.unwrap_or_else(|| {
         SOCIAL_PLATFORMS

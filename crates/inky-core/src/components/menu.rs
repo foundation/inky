@@ -23,7 +23,7 @@ pub fn make_menu_item(el: &El, ctx: &RenderCtx) -> String {
     let attrs = el.attrs();
     let href = el.attr("href").unwrap_or_default();
     let target = match el.attr("target") {
-        Some(t) => format!(" target={}", t),
+        Some(t) => crate::attrs::target_attr(&t),
         None => String::new(),
     };
     let mut classes = build_classes("menu-item", el);

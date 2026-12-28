@@ -6,8 +6,9 @@ use super::El;
 /// Uses VML for Outlook support, CSS background-image for modern clients.
 pub fn make_hero(el: &El) -> String {
     let background = el.attr("background").unwrap_or_default();
-    let width = el.attr("width").unwrap_or_else(|| "600".to_string());
-    let height = el.attr("height").unwrap_or_else(|| "400".to_string());
+    let css_background = crate::attrs::css_url(&background);
+    let width = el.css_attr("width").unwrap_or_else(|| "600".to_string());
+    let height = el.css_attr("height").unwrap_or_else(|| "400".to_string());
     let inner = el.inner();
 
     let mut classes = vec!["hero".to_string()];
@@ -25,7 +26,7 @@ pub fn make_hero(el: &El) -> String {
     // Modern clients: CSS background-image
     html.push_str(&format!(
         r#"<table role="presentation" class="{}" width="{}" cellpadding="0" cellspacing="0" style="background-image: url('{}'); background-size: cover; background-position: center center; background-repeat: no-repeat; width: {}px;"><tbody><tr><td style="padding: 0;">{}</td></tr></tbody></table>"#,
-        class_str, width, background, width, inner
+        class_str, width, css_background, width, inner
     ));
 
     // Close Outlook VML
