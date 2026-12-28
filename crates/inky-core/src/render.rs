@@ -151,6 +151,20 @@ fn render_element(node: NodeRef<Node>, walk: Walk, out: &mut String) {
     // component wrap the finished inner HTML. Output is emitted verbatim
     // and never re-scanned.
     if is_component_tag(name, walk.config) {
+        // `<menu align="center">` is the v2 form of `<center><menu>` (what
+        // `inky migrate` writes), so it renders as if wrapped in <center>.
+        let centered_menu = name == walk.config.components.menu
+            && !walk.center_child
+            && element.value().attr("align") == Some("center");
+        let walk = if centered_menu {
+            Walk {
+                inside_center: true,
+                center_child: true,
+                ..walk
+            }
+        } else {
+            walk
+        };
         let inner = render_children_to_string(node, walk);
         let mut el = El::new(element, inner);
         if walk.center_child {
@@ -161,7 +175,12 @@ fn render_element(node: NodeRef<Node>, walk: Walk, out: &mut String) {
             inside_center: walk.inside_center,
         };
         if let Some(output) = components::transform_component(&el, &ctx) {
-            out.push_str(&output);
+            if centered_menu {
+                let center = &walk.config.components.center;
+                out.push_str(&format!("<{center}>{output}</{center}>"));
+            } else {
+                out.push_str(&output);
+            }
             return;
         }
     }
