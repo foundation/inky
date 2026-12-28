@@ -10,14 +10,16 @@
   padding: 0;
 }
 
-body {
-  width: 100%!important;
-  min-width: 100%;
-  -webkit-text-size-adjust: 100%;
-  margin: 0;
-  Margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+@if $inky-page-styles {
+  body {
+    width: 100%!important;
+    min-width: 100%;
+    -webkit-text-size-adjust: 100%;
+    margin: 0;
+    Margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
 }
 
 .ExternalClass {

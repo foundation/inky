@@ -4,7 +4,9 @@ use inky_core::pipeline::PipelineOptions;
 #[derive(Clone)]
 pub struct BuildContext {
     pub inline_css: bool,
-    pub framework_css: bool,
+    pub framework_css: inky_core::pipeline::FrameworkCss,
+    /// Theme variables for the stylesheet.
+    pub variables: Vec<(String, String)>,
     pub components_dir: Option<String>,
     pub output_mode: inky_core::OutputMode,
     pub columns: u32,
@@ -20,6 +22,8 @@ impl BuildContext {
         PipelineOptions {
             inline_css: self.inline_css,
             framework_css: self.framework_css,
+            variables: self.variables.clone(),
+            fragment: self.validate.fragment,
             components_dir: self
                 .components_dir
                 .clone()

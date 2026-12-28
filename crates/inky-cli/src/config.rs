@@ -1,4 +1,5 @@
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 const CONFIG_FILENAME: &str = "inky.config.json";
@@ -25,6 +26,52 @@ pub struct ProjectConfig {
     pub disable_rules: Option<Vec<String>>,
     /// Templates are parts of an email, not whole emails
     pub fragment: Option<bool>,
+    /// Which Inky styles to use: "full" (default, or true), "components",
+    /// or "none" (or false)
+    #[serde(default, deserialize_with = "css_mode")]
+    pub framework_css: Option<String>,
+    /// Theme variables for the stylesheet, e.g. {"primary-color": "#F97318"}.
+    /// A value is a string or a number.
+    #[serde(default, deserialize_with = "variables")]
+    pub variables: Option<BTreeMap<String, String>>,
+}
+
+/// Read `framework_css`: the name of a mode, or true (full) or false (none).
+fn css_mode<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    match Option::<serde_json::Value>::deserialize(deserializer)? {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Bool(true)) => Ok(Some("full".to_string())),
+        Some(serde_json::Value::Bool(false)) => Ok(Some("none".to_string())),
+        Some(serde_json::Value::String(name)) => Ok(Some(name)),
+        Some(_) => Err(serde::de::Error::custom(
+            "framework_css must be \"full\", \"components\", \"none\", true or false",
+        )),
+    }
+}
+
+/// Read `variables`: each value is a string or a number.
+fn variables<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<BTreeMap<String, String>>, D::Error> {
+    let Some(map) = Option::<BTreeMap<String, serde_json::Value>>::deserialize(deserializer)?
+    else {
+        return Ok(None);
+    };
+    let mut variables = BTreeMap::new();
+    for (name, value) in map {
+        let value = match value {
+            serde_json::Value::String(text) => text,
+            serde_json::Value::Number(number) => number.to_string(),
+            _ => {
+                return Err(serde::de::Error::custom(format!(
+                    "the value of variable \"{}\" must be a string or a number",
+                    name
+                )))
+            }
+        };
+        variables.insert(name, value);
+    }
+    Ok(Some(variables))
 }
 
 /// Parse the text of an `inky.config.json`.

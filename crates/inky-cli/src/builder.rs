@@ -157,7 +157,7 @@ mod tests {
             Config::default(),
             PipelineOptions {
                 inline_css: false,
-                framework_css: false,
+                framework_css: inky_core::pipeline::FrameworkCss::None,
                 ..Default::default()
             },
             plain_text,
@@ -249,7 +249,7 @@ mod tests {
             Config::default(),
             PipelineOptions {
                 inline_css: false,
-                framework_css: true,
+                framework_css: inky_core::pipeline::FrameworkCss::Full,
                 ..Default::default()
             },
             false,

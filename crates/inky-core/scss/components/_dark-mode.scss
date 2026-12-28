@@ -22,9 +22,11 @@ $dark-link-color: #5ab5f7 !default;
 
 @media (prefers-color-scheme: dark) {
   // Body and container backgrounds
-  .body,
-  body {
-    background-color: $dark-body-background!important;
+  @if $inky-page-styles {
+    .body,
+    body {
+      background-color: $dark-body-background!important;
+    }
   }
 
   .container {
@@ -32,12 +34,14 @@ $dark-link-color: #5ab5f7 !default;
   }
 
   // Text colors
-  h1, h2, h3, h4, h5, h6 {
-    color: $dark-font-color!important;
-  }
+  @if $inky-page-styles {
+    h1, h2, h3, h4, h5, h6 {
+      color: $dark-font-color!important;
+    }
 
-  p, td, th, li, span {
-    color: $dark-font-color!important;
+    p, td, th, li, span {
+      color: $dark-font-color!important;
+    }
   }
 
   .subheader {
@@ -45,8 +49,10 @@ $dark-link-color: #5ab5f7 !default;
   }
 
   // Links
-  a {
-    color: $dark-link-color!important;
+  @if $inky-page-styles {
+    a {
+      color: $dark-link-color!important;
+    }
   }
 
   // Dividers

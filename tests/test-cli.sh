@@ -437,6 +437,91 @@ assert_exit "components: unknown tag exits 1" "$?" 1
 
 # --------------------------------------------------------------------------
 echo ""
+echo "=== Fragment and Theme Build Tests ==="
+# --------------------------------------------------------------------------
+
+FRAGMENT='<p>Hi</p><button href="https://example.com">Go</button>'
+
+OUTPUT=$(echo "$FRAGMENT" | $INKY build --fragment --components-css 2>/dev/null)
+assert_not_contains "build --fragment: no html element" "$OUTPUT" "<html"
+assert_not_contains "build --fragment: no body element" "$OUTPUT" "<body"
+assert_contains "build --fragment: plain HTML stays as written" "$OUTPUT" "^<p>Hi</p>"
+assert_contains "build --fragment: the button is styled" "$OUTPUT" "background:"
+
+OUTPUT=$(echo "$FRAGMENT" | $INKY build --fragment --components-css --var primary-color=#F97318 2>/dev/null)
+assert_contains "build --var: the theme color is used" "$OUTPUT" "background:#f97318"
+
+OUTPUT=$(echo "$FRAGMENT" | $INKY build --var "primary-color=red; @import 'x'" 2>&1)
+assert_exit "build --var: a value that is not plain exits 1" "$?" 1
+assert_contains "build --var: the variable is named" "$OUTPUT" "primary-color"
+
+OUTPUT=$(echo "$FRAGMENT" | $INKY build --var 'body-font-family="</style><script>x</script>"' 2>&1)
+assert_exit "build --var: a value cannot close the style block" "$?" 1
+assert_not_contains "build --var: nothing is built from it" "$OUTPUT" "<script>"
+
+OUTPUT=$(echo "$FRAGMENT" | $INKY build --var 'body-background=unquote("ur" + "l(x)")' 2>&1)
+assert_exit "build --var: a value cannot call a function" "$?" 1
+
+DATA_DIR=$(mktemp -d)
+echo '<p>Hi {{ name }}</p><a href="{{ url }}">Go</a><div>{{ body | safe }}</div>' > "$DATA_DIR/t.html"
+echo '{"name": "Ada <b>L</b>", "url": "https://example.com/a\" onclick=\"x", "body": "<i>ok</i>"}' > "$DATA_DIR/t.json"
+OUTPUT=$($INKY build "$DATA_DIR/t.html" --data "$DATA_DIR/t.json" --fragment --no-framework-css --no-inline-css 2>/dev/null)
+assert_contains "build --data: a value is escaped in text" "$OUTPUT" "Ada &lt;b&gt;L&lt;/b&gt;"
+assert_not_contains "build --data: a value cannot leave its attribute" "$OUTPUT" 'onclick="x"'
+assert_contains "build --data: a link keeps its slashes" "$OUTPUT" "https://example.com/a"
+assert_contains "build --data: safe inserts HTML" "$OUTPUT" "<i>ok</i>"
+rm -rf "$DATA_DIR"
+
+OUTPUT=$(echo "$FRAGMENT" | $INKY build --var 'primary-colour=#f00' 2>&1)
+assert_exit "build --var: a name the stylesheet does not have exits 1" "$?" 1
+assert_contains "build --var: the nearest name is suggested" "$OUTPUT" "primary-color'"
+
+OUTPUT=$(echo '<callout>A</callout><callout>B</callout><blockquote>Q</blockquote>' | $INKY build --json --fragment 2>/dev/null)
+assert_contains "build --json: lists the components used" "$OUTPUT" '"components"'
+assert_contains "build --json: counts them" "$OUTPUT" '"count": 2'
+
+# Settings from inky.config.json: a boolean stylesheet mode and a numeric variable
+mkdir -p "$TMPDIR/cfg-ok"
+cat > "$TMPDIR/cfg-ok/inky.config.json" <<'JSON'
+{ "framework_css": "components", "fragment": true, "variables": { "primary-color": "#F97318", "global-radius": 0 }, "disable_rules": ["missing-alt"] }
+JSON
+echo "$FRAGMENT" > "$TMPDIR/cfg-ok/part.inky"
+OUTPUT=$($INKY build "$TMPDIR/cfg-ok/part.inky" -o "$TMPDIR/cfg-ok/part.html" 2>&1)
+assert_exit "config: build with the new keys exits 0" "$?" 0
+CONTENT=$(cat "$TMPDIR/cfg-ok/part.html")
+assert_contains "config: variables are used" "$CONTENT" "background:#f97318"
+assert_not_contains "config: fragment gives no page" "$CONTENT" "<body"
+
+mkdir -p "$TMPDIR/cfg-off"
+echo '{ "framework_css": false }' > "$TMPDIR/cfg-off/inky.config.json"
+echo "$FRAGMENT" > "$TMPDIR/cfg-off/part.inky"
+$INKY build "$TMPDIR/cfg-off/part.inky" -o "$TMPDIR/cfg-off/part.html" >/dev/null 2>&1
+assert_exit "config: framework_css false exits 0" "$?" 0
+assert_not_contains "config: framework_css false gives no styles" "$(cat "$TMPDIR/cfg-off/part.html")" "background:"
+
+# A config file that cannot be read is an error, not a silent fall back to the defaults
+mkdir -p "$TMPDIR/cfg-bad"
+echo '{ "columns": "twelve" }' > "$TMPDIR/cfg-bad/inky.config.json"
+echo "$FRAGMENT" > "$TMPDIR/cfg-bad/part.inky"
+OUTPUT=$($INKY build "$TMPDIR/cfg-bad/part.inky" -o "$TMPDIR/cfg-bad/part.html" 2>&1)
+assert_exit "config: a bad config file exits 1" "$?" 1
+assert_contains "config: the bad file is named" "$OUTPUT" "inky.config.json"
+
+# The preheader goes first in the body under either name
+OUTPUT=$(echo '<html><body><container><p>Body</p><preheader>Order shipped</preheader></container></body></html>' | $INKY build --no-inline-css --no-framework-css 2>/dev/null)
+assert_contains "build: <preheader> is hidden text" "$OUTPUT" 'class="preheader"'
+assert_contains "build: <preheader> text is kept" "$OUTPUT" "Order shipped"
+
+# migrate notes a plain tag that v2 takes over
+cat > "$TMPDIR/taken-over.html" <<'HTML'
+<row><columns><blockquote>Quote</blockquote></columns></row>
+HTML
+OUTPUT=$($INKY migrate "$TMPDIR/taken-over.html" 2>&1)
+assert_contains "migrate: notes the blockquote" "$OUTPUT" "<blockquote> is an Inky component in v2"
+assert_contains "migrate: leaves the blockquote alone" "$OUTPUT" "<blockquote>Quote</blockquote>"
+
+# --------------------------------------------------------------------------
+echo ""
 echo "=== Results ==="
 echo "$PASSED passed, $FAILED failed"
 echo ""

@@ -13,18 +13,29 @@ use crate::{scss, Config, Inky, InkyError};
 
 pub use crate::error::PipelineError;
 
+pub use crate::scss::FrameworkCss;
+
 pub struct PipelineOptions {
     pub inline_css: bool,
-    pub framework_css: bool,
+    /// Which part of the Inky stylesheet to use.
+    pub framework_css: FrameworkCss,
     pub components_dir: String,
+    /// Theme variables for the stylesheet, such as
+    /// `("primary-color", "#F97318")`. See [`crate::scss::variables_scss`].
+    pub variables: Vec<(String, String)>,
+    /// The template is a part of an email, not a whole email: the output
+    /// gets no `<html>`, `<head>` or `<body>` around it.
+    pub fragment: bool,
 }
 
 impl Default for PipelineOptions {
     fn default() -> Self {
         Self {
             inline_css: true,
-            framework_css: true,
+            framework_css: FrameworkCss::Full,
             components_dir: "components".to_string(),
+            variables: Vec::new(),
+            fragment: false,
         }
     }
 }
@@ -89,13 +100,17 @@ impl Pipeline {
                 .map_err(|e| fail(e, &mut warnings))?;
         }
 
-        if self.options.framework_css {
+        if self.options.framework_css != FrameworkCss::None {
             let (cleaned, user_scss, scss_warnings) = scss::extract_scss_sources(&html, base_path);
             warnings.extend(scss_warnings);
             html = cleaned;
 
-            let css =
-                scss::compile_framework_scss(&user_scss).map_err(|e| fail(e, &mut warnings))?;
+            let css = scss::compile_css(
+                &user_scss,
+                self.options.framework_css,
+                &self.options.variables,
+            )
+            .map_err(|e| fail(e, &mut warnings))?;
 
             html = scss::inject_css_into_html(&html, &css);
             html = inject_color_scheme_meta(&html);
@@ -113,6 +128,12 @@ impl Pipeline {
             self.inky.transform(&html)
         };
 
+        let result = if self.options.fragment {
+            unwrap_page(&result)
+        } else {
+            result
+        };
+
         let result = strip_comments(&result);
         let result = break_at_rules(&result);
         let result = break_long_lines(&result);
@@ -122,6 +143,25 @@ impl Pipeline {
 
         Ok(Processed { html, warnings })
     }
+}
+
+/// Take away the page that CSS inlining puts around a fragment: keep what
+/// is inside `<body>`. A `<style>` block that the inliner left in the head
+/// (media queries, dark mode) stays with the content.
+fn unwrap_page(html: &str) -> String {
+    let Some(body) = RE_BODY_OPEN.find(html) else {
+        return html.to_string();
+    };
+    let head = &html[..body.start()];
+    let end = html.rfind("</body>").unwrap_or(html.len());
+    // A style block inside a conditional comment keeps the comment: the
+    // rules are for one client only.
+    let styles: String = RE_HEAD_STYLE
+        .find_iter(head)
+        .map(|m| m.as_str())
+        .filter(|block| block.to_ascii_lowercase().contains("<style"))
+        .collect();
+    format!("{}{}", html[body.end()..end].trim(), styles)
 }
 
 /// Build a [`PipelineError`], moving the warnings collected so far onto it
@@ -136,6 +176,11 @@ static RE_TABLE_TAGS: LazyLock<Regex> =
 static RE_CLOSING_TAGS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)(^</(?:table|tbody|tr|td|th)>\n){2,}").unwrap());
 static RE_LEADING_WS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\s+<").unwrap());
+static RE_BODY_OPEN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)<body(?:\s[^>]*)?>").unwrap());
+static RE_HEAD_STYLE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?si)<!--\[if[^\]]*\]>.*?<!\[endif\]-->|<style[^>]*>.*?</style>").unwrap()
+});
 static RE_HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<head[^>]*>").unwrap());
 static RE_PRE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?si)<pre[^>]*>.*?</pre>").unwrap());
 static RE_BLANK_LINES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n\s*\n(\s*\n)*").unwrap());
@@ -290,7 +335,7 @@ mod tests {
         let p = Pipeline::new(
             Config::default(),
             PipelineOptions {
-                framework_css: false,
+                framework_css: FrameworkCss::None,
                 inline_css: false,
                 ..Default::default()
             },
@@ -304,7 +349,7 @@ mod tests {
         let p = Pipeline::new(
             Config::default(),
             PipelineOptions {
-                framework_css: false,
+                framework_css: FrameworkCss::None,
                 inline_css: false,
                 ..Default::default()
             },
@@ -321,7 +366,7 @@ mod tests {
         let p = Pipeline::new(
             Config::default(),
             PipelineOptions {
-                framework_css: false,
+                framework_css: FrameworkCss::None,
                 inline_css: false,
                 ..Default::default()
             },
@@ -354,7 +399,7 @@ mod tests {
         let p = Pipeline::new(
             Config::default(),
             PipelineOptions {
-                framework_css: false,
+                framework_css: FrameworkCss::None,
                 inline_css: false,
                 ..Default::default()
             },
@@ -401,7 +446,7 @@ mod tests {
         let p = Pipeline::new(
             Config::default(),
             PipelineOptions {
-                framework_css: false,
+                framework_css: FrameworkCss::None,
                 inline_css: false,
                 ..Default::default()
             },

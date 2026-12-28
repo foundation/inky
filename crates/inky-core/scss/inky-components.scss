@@ -1,0 +1,35 @@
+// Inky Email Framework
+// foundation.get.foundation
+// Licensed under MIT Open Source
+
+// The styles of the Inky components, for content that is placed in an email
+// that has its own look. It leaves out the typography and every rule for
+// the page (html, body) and for plain text elements, so the text keeps the
+// fonts and colors of the email around it.
+
+$inky-page-styles: false;
+
+@import 'settings';
+@import 'util';
+@import 'global';
+@import 'components/normalize';
+@import 'grid/grid';
+@import 'grid/block-grid';
+@import 'components/alignment';
+@import 'components/visibility';
+@import 'components/button';
+@import 'components/callout';
+@import 'components/thumbnail';
+@import 'components/menu';
+@import 'components/divider';
+@import 'components/blockquote';
+@import 'components/alert';
+@import 'components/card';
+@import 'components/badge';
+@import 'components/media-query';
+@import 'components/dark-mode';
+
+// Without the typography, a header cell would show its content in bold.
+th {
+  font-weight: $global-font-weight;
+}

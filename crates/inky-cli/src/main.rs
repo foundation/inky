@@ -11,6 +11,7 @@ use builder::{Builder, DataSource};
 use clap::{Parser, Subcommand};
 use colored::Colorize;
 use inky_core::catalog::{self, ComponentUse};
+use inky_core::pipeline::FrameworkCss;
 use inky_core::validate::{self, Diagnostic, Severity, ValidateOptions};
 use inky_core::{Config, OutputMode};
 use serde::Serialize;
@@ -76,6 +77,15 @@ enum Commands {
         /// Skip injecting framework CSS (Inky styles are included by default)
         #[arg(long)]
         no_framework_css: bool,
+
+        /// Use only the styles of the grid and the components: no typography
+        /// and no page styles, so text keeps the look of the email around it
+        #[arg(long, conflicts_with = "no_framework_css")]
+        components_css: bool,
+
+        /// Set a theme variable of the stylesheet (repeat for more)
+        #[arg(long = "var", value_name = "NAME=VALUE")]
+        vars: Vec<String>,
 
         /// Exit with non-zero code if validation finds any warnings or errors
         #[arg(long)]
@@ -270,6 +280,8 @@ fn main() {
             columns,
             no_inline_css,
             no_framework_css,
+            components_css,
+            vars,
             strict,
             data,
             hybrid,
@@ -281,6 +293,7 @@ fn main() {
         } => {
             let cfg = resolve_config(input, output, columns);
             let validate = cfg.validate_options(disable, fragment);
+            let (framework_css, variables) = cfg.css(no_framework_css, components_css, vars);
             let output_mode = cfg.output_mode(hybrid);
             let columns = cfg.columns;
             let bp = bulletproof_buttons || cfg.bulletproof_buttons;
@@ -289,7 +302,8 @@ fn main() {
             let data_source = resolve_data_source(data_path.as_deref());
             let build_ctx = build::BuildContext {
                 inline_css: !no_inline_css,
-                framework_css: !no_framework_css,
+                framework_css,
+                variables,
                 components_dir: cfg.components,
                 output_mode,
                 columns,
@@ -332,6 +346,7 @@ fn main() {
             let bp = bulletproof_buttons || cfg.bulletproof_buttons;
             let pt = plain_text || cfg.plain_text;
             let cfg_validate = cfg.validate_options(Vec::new(), false);
+            let (framework_css, variables) = cfg.css(no_framework_css, false, Vec::new());
             let data_path = data.or(cfg.data);
             let data_source = resolve_data_source(data_path.as_deref());
             let input = cfg.input.unwrap_or_else(|| {
@@ -344,7 +359,8 @@ fn main() {
             });
             let watch_ctx = build::BuildContext {
                 inline_css: !no_inline_css,
-                framework_css: !no_framework_css,
+                framework_css,
+                variables,
                 components_dir: cfg.components,
                 output_mode,
                 columns,
@@ -371,6 +387,7 @@ fn main() {
             let columns = cfg.columns;
             let bp = bulletproof_buttons || cfg.bulletproof_buttons;
             let cfg_validate = cfg.validate_options(Vec::new(), false);
+            let (framework_css, variables) = cfg.css(no_framework_css, false, Vec::new());
             let data_path = data.or(cfg.data);
             let data_source = resolve_data_source(data_path.as_deref());
             let input = cfg.input.unwrap_or_else(|| {
@@ -379,7 +396,8 @@ fn main() {
             });
             let serve_ctx = build::BuildContext {
                 inline_css: !no_inline_css,
-                framework_css: !no_framework_css,
+                framework_css,
+                variables,
                 components_dir: cfg.components,
                 output_mode,
                 columns,
@@ -429,9 +447,58 @@ struct ResolvedConfig {
     bulletproof_buttons: bool,
     disable_rules: Vec<String>,
     fragment: bool,
+    framework_css: Option<String>,
+    variables: Vec<(String, String)>,
 }
 
 impl ResolvedConfig {
+    /// Merge the CLI's stylesheet flags with the config file values: which
+    /// part of the Inky stylesheet to use, and the theme variables (config
+    /// first, then `--var`, so a flag wins).
+    fn css(
+        &self,
+        no_framework_css: bool,
+        components_css: bool,
+        vars: Vec<String>,
+    ) -> (FrameworkCss, Vec<(String, String)>) {
+        let mode = if no_framework_css {
+            FrameworkCss::None
+        } else if components_css {
+            FrameworkCss::Components
+        } else {
+            match self.framework_css.as_deref().map(str::parse) {
+                Some(Ok(mode)) => mode,
+                Some(Err(message)) => {
+                    eprintln!("{} inky.config.json: {}", "error:".red().bold(), message);
+                    process::exit(1);
+                }
+                None => FrameworkCss::Full,
+            }
+        };
+        let mut variables = self.variables.clone();
+        for var in vars {
+            match var.split_once('=') {
+                Some((name, value)) => variables.push((
+                    name.trim().trim_start_matches('$').to_string(),
+                    value.to_string(),
+                )),
+                None => {
+                    eprintln!(
+                        "{} --var takes NAME=VALUE, for example --var primary-color=#F97318 (got '{}')",
+                        "error:".red().bold(),
+                        var
+                    );
+                    process::exit(1);
+                }
+            }
+        }
+        if let Err(e) = inky_core::scss::variables_scss(&variables) {
+            eprintln!("{} {}", "error:".red().bold(), e);
+            process::exit(1);
+        }
+        (mode, variables)
+    }
+
     /// Merge the CLI's validation flags with the config file values.
     /// An unknown rule id is reported and stops the command: a typo must
     /// not silently leave a rule on.
@@ -486,6 +553,8 @@ fn resolve_config(
         cfg_bulletproof,
         cfg_disable_rules,
         cfg_fragment,
+        cfg_framework_css,
+        cfg_variables,
     ) = match &project_config {
         Some((cfg, base_dir)) => (
             cfg.src.as_ref().map(|s| base_dir.join(s)),
@@ -504,6 +573,12 @@ fn resolve_config(
             cfg.bulletproof_buttons.unwrap_or(false),
             cfg.disable_rules.clone().unwrap_or_default(),
             cfg.fragment.unwrap_or(false),
+            cfg.framework_css.clone(),
+            cfg.variables
+                .clone()
+                .unwrap_or_default()
+                .into_iter()
+                .collect::<Vec<_>>(),
         ),
         None => (
             None,
@@ -516,6 +591,8 @@ fn resolve_config(
             false,
             Vec::new(),
             false,
+            None,
+            Vec::new(),
         ),
     };
 
@@ -542,6 +619,8 @@ fn resolve_config(
         bulletproof_buttons: cfg_bulletproof,
         disable_rules: cfg_disable_rules,
         fragment: cfg_fragment,
+        framework_css: cfg_framework_css,
+        variables: cfg_variables,
     }
 }
 
@@ -1010,6 +1089,7 @@ fn cmd_validate(
 ) {
     let cfg = resolve_config(input.clone(), None, None);
     let validate = cfg.validate_options(disable, fragment);
+    let (framework_css, variables) = cfg.css(false, false, Vec::new());
     let data_source = resolve_data_source(cfg.data.as_deref());
     let output_mode = if cfg.hybrid {
         OutputMode::Hybrid
@@ -1024,7 +1104,8 @@ fn cmd_validate(
     };
     let validate_ctx = build::BuildContext {
         inline_css: true,
-        framework_css: true,
+        framework_css,
+        variables,
         components_dir: cfg.components.clone(),
         output_mode,
         columns: cfg.columns,

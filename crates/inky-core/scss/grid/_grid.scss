@@ -8,10 +8,12 @@
 ////
 
 //For viewing email in browser
-@media only screen {
-  html {
-    min-height: 100%;
-    background: $body-background;
+@if $inky-page-styles {
+  @media only screen {
+    html {
+      min-height: 100%;
+      background: $body-background;
+    }
   }
 }
 

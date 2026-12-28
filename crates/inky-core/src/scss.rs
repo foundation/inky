@@ -5,12 +5,17 @@ use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use crate::InkyError;
 
 // Embed all SCSS files into the binary
 const SCSS_FILES: &[(&str, &str)] = &[
     ("inky.scss", include_str!("../scss/inky.scss")),
+    (
+        "inky-components.scss",
+        include_str!("../scss/inky-components.scss"),
+    ),
     (
         "settings/_index.scss",
         include_str!("../scss/settings/_index.scss"),
@@ -106,7 +111,7 @@ struct EmbeddedFs {
 impl EmbeddedFs {
     /// Build the embedded FS with a synthetic entry file that prepends
     /// the user's SCSS and then imports the framework.
-    fn with_entry(user_scss: &str) -> Self {
+    fn with_entry(user_scss: &str, stylesheet: &str) -> Self {
         let mut files = HashMap::new();
         let mut dirs = HashSet::new();
 
@@ -127,7 +132,7 @@ impl EmbeddedFs {
             files.insert(full_path, content.as_bytes().to_vec());
         }
 
-        let entry_contents = format!("{}\n@import 'inky';\n", user_scss);
+        let entry_contents = format!("{}\n@import '{}';\n", user_scss, stylesheet);
         files.insert(root.join(ENTRY_FILENAME), entry_contents.into_bytes());
 
         EmbeddedFs { files, dirs }
@@ -229,13 +234,73 @@ pub fn extract_scss_sources(html: &str, base_path: Option<&Path>) -> (String, St
     (cleaned, combined, warnings)
 }
 
+/// Which part of the Inky stylesheet a build uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FrameworkCss {
+    /// The whole framework: resets, typography, grid and components.
+    #[default]
+    Full,
+    /// The grid and the components only. No typography and no rule for the
+    /// page or for plain text elements, so content that is placed in another
+    /// email keeps that email's fonts and colors.
+    Components,
+    /// No framework styles.
+    None,
+}
+
+impl From<bool> for FrameworkCss {
+    fn from(on: bool) -> Self {
+        if on {
+            Self::Full
+        } else {
+            Self::None
+        }
+    }
+}
+
+impl std::str::FromStr for FrameworkCss {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "full" => Ok(Self::Full),
+            "components" => Ok(Self::Components),
+            "none" => Ok(Self::None),
+            other => Err(format!(
+                "unknown framework CSS mode '{other}' (use full, components or none)"
+            )),
+        }
+    }
+}
+
 /// Compile the embedded Inky framework SCSS together with user SCSS.
 ///
 /// The user SCSS is prepended before `@import 'inky';`, so user variable
 /// definitions (without `!default`) override the framework's `!default` values.
 /// Arbitrary SCSS — maps, `@each` loops, custom selectors — is supported.
 pub fn compile_framework_scss(user_scss: &str) -> Result<String, InkyError> {
-    let embedded_fs = EmbeddedFs::with_entry(user_scss);
+    compile_css(user_scss, FrameworkCss::Full, &[])
+}
+
+/// Compile the Inky stylesheet for a build.
+///
+/// `variables` are theme settings such as `("primary-color", "#F97318")`.
+/// They are written before the user SCSS, so a `<style type="text/scss">`
+/// block in the template still wins. Each value must be one plain SCSS value
+/// (see [`variables_scss`]). [`FrameworkCss::None`] compiles to no CSS.
+pub fn compile_css(
+    user_scss: &str,
+    mode: FrameworkCss,
+    variables: &[(String, String)],
+) -> Result<String, InkyError> {
+    let stylesheet = match mode {
+        FrameworkCss::Full => "inky",
+        FrameworkCss::Components => "inky-components",
+        FrameworkCss::None => return Ok(String::new()),
+    };
+    check_variable_names(variables, user_scss)?;
+    let source = format!("{}{}", variables_scss(variables)?, user_scss);
+    let embedded_fs = EmbeddedFs::with_entry(&source, stylesheet);
     let entry_path = format!("{}/{}", EMBEDDED_ROOT, ENTRY_FILENAME);
     let options = grass::Options::default()
         .style(grass::OutputStyle::Compressed)
@@ -244,6 +309,133 @@ pub fn compile_framework_scss(user_scss: &str) -> Result<String, InkyError> {
     let css =
         grass::from_path(&entry_path, &options).map_err(|e| InkyError::Scss(e.to_string()))?;
     Ok(css.replace(" !important", "!important"))
+}
+
+/// Turn theme variables into SCSS assignments (`$name: value;`).
+///
+/// The values become SCSS source, and they may come from a settings screen
+/// or a database, so each one must be a single plain value: a name of
+/// lowercase letters, digits and hyphens, and a value made of letters,
+/// digits, spaces and `# , . % ' " ( ) - _` only. The only functions a
+/// value may call are the color functions `rgb`, `rgba`, `hsl` and `hsla`.
+pub fn variables_scss(variables: &[(String, String)]) -> Result<String, InkyError> {
+    let mut scss = String::new();
+    for (name, value) in variables {
+        let name_ok = name
+            .chars()
+            .next()
+            .is_some_and(|first| first.is_ascii_lowercase())
+            && name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+        if !name_ok {
+            return Err(InkyError::Scss(format!(
+                "Variable name '{name}' is not valid: use lowercase letters, digits and hyphens, without the $"
+            )));
+        }
+        let value = value.trim();
+        if let Some(problem) = value_problem(value) {
+            return Err(InkyError::Scss(format!(
+                "Value of variable '{name}' {problem}. A variable takes one plain value such as a color, a size or a font list"
+            )));
+        }
+        scss.push_str(&format!("${name}: {value};\n"));
+    }
+    Ok(scss)
+}
+
+/// Functions a variable value may call.
+const VALUE_FUNCTIONS: &[&str] = &["rgb", "rgba", "hsl", "hsla"];
+
+/// Why a variable value is refused, or `None` when it is one plain value.
+fn value_problem(value: &str) -> Option<String> {
+    static RE_CALL: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"([A-Za-z_][A-Za-z0-9_-]*)\s*\(").unwrap());
+    if value.is_empty() {
+        return Some("is empty".to_string());
+    }
+    if value.chars().count() > 200 {
+        return Some("is longer than 200 characters".to_string());
+    }
+    let allowed = |c: char| c.is_alphanumeric() || " #,.%'\"()-_".contains(c);
+    if let Some(bad) = value.chars().find(|c| !allowed(*c)) {
+        let shown = if bad.is_control() {
+            "a line break or control character".to_string()
+        } else {
+            format!("'{bad}'")
+        };
+        return Some(format!(
+            "has {shown}, which is not allowed (letters, digits, spaces and # , . % ' \" ( ) - _ are)"
+        ));
+    }
+    for call in RE_CALL.captures_iter(value) {
+        let function = &call[1];
+        if !VALUE_FUNCTIONS.contains(&function) {
+            return Some(format!(
+                "calls {function}(), which is not allowed (rgb, rgba, hsl and hsla are)"
+            ));
+        }
+    }
+    None
+}
+
+/// The variables the framework stylesheet reads: every `$name` assigned at
+/// the top level of its files.
+pub fn variable_names() -> Vec<&'static str> {
+    static NAMES: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+        let re = Regex::new(r"(?m)^\$([a-z][a-z0-9-]*)\s*:").unwrap();
+        let mut names: Vec<&'static str> = SCSS_FILES
+            .iter()
+            .flat_map(|(_, source)| re.captures_iter(source))
+            .map(|caps| caps.get(1).unwrap().as_str())
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    });
+    NAMES.clone()
+}
+
+/// Refuse a variable the stylesheet does not have: a misspelled name would
+/// otherwise change nothing, without a word. A name the template's own SCSS
+/// assigns is accepted too.
+fn check_variable_names(variables: &[(String, String)], user_scss: &str) -> Result<(), InkyError> {
+    let known = variable_names();
+    for (name, _) in variables {
+        if known.contains(&name.as_str()) || user_scss.contains(&format!("${name}:")) {
+            continue;
+        }
+        let nearest = known
+            .iter()
+            .map(|candidate| (edit_distance(name, candidate), *candidate))
+            .filter(|(distance, _)| *distance <= 3)
+            .min_by_key(|(distance, _)| *distance)
+            .map(|(_, candidate)| format!(" Did you mean '{candidate}'?"))
+            .unwrap_or_default();
+        return Err(InkyError::Scss(format!(
+            "The stylesheet has no variable '{name}'.{nearest} The variables are listed in docs/styles.md"
+        )));
+    }
+    Ok(())
+}
+
+/// Levenshtein distance between two short names.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut previous = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let current = row[j + 1];
+            row[j + 1] = (previous + usize::from(ca != cb))
+                .min(row[j] + 1)
+                .min(current + 1);
+            previous = current;
+        }
+    }
+    row[b.len()]
 }
 
 /// Inject compiled CSS into HTML as a `<style>` block.

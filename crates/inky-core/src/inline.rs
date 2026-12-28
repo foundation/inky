@@ -74,7 +74,11 @@ fn resolve_link_tags(html: &str, base_path: Option<&std::path::Path>) -> String 
 
 /// Move `<style>` blocks from `<head>` to just before `</body>`.
 fn move_styles_to_body_end(html: &str) -> String {
-    let style_re = Regex::new(r"(?si)<style[^>]*>.*?</style>").unwrap();
+    // A style block inside a conditional comment moves with its comment:
+    // its rules are for one client only. Other comments stay in the head.
+    let block_re =
+        Regex::new(r"(?si)<!--\[if[^\]]*\]>.*?<!\[endif\]-->|<style[^>]*>.*?</style>").unwrap();
+    let is_style = |block: &str| block.to_ascii_lowercase().contains("<style");
 
     // Find <head>...</head> region
     let head_start = match html.find("<head") {
@@ -89,9 +93,10 @@ fn move_styles_to_body_end(html: &str) -> String {
     let head_content = &html[head_start..head_end];
 
     // Extract style blocks from head
-    let styles: Vec<String> = style_re
+    let styles: Vec<String> = block_re
         .find_iter(head_content)
         .map(|m| m.as_str().to_string())
+        .filter(|block| is_style(block))
         .collect();
 
     if styles.is_empty() {
@@ -99,7 +104,15 @@ fn move_styles_to_body_end(html: &str) -> String {
     }
 
     // Remove style blocks from head
-    let new_head = style_re.replace_all(head_content, "").to_string();
+    let new_head = block_re
+        .replace_all(head_content, |caps: &regex::Captures| {
+            if is_style(&caps[0]) {
+                String::new()
+            } else {
+                caps[0].to_string()
+            }
+        })
+        .to_string();
 
     // Insert styles before </body>
     let style_block = styles.join("\n");

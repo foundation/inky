@@ -1,5 +1,5 @@
 use inky_core::migrate;
-use inky_core::pipeline::{Pipeline, PipelineOptions};
+use inky_core::pipeline::{FrameworkCss, Pipeline, PipelineOptions};
 use inky_core::validate::{self, Severity};
 use inky_core::{Config, Inky, OutputMode};
 use std::ffi::{CStr, CString};
@@ -215,7 +215,12 @@ pub unsafe extern "C" fn inky_to_plain_text(input: *const c_char) -> *mut c_char
 #[serde(default)]
 struct BuildOptions {
     inline_css: Option<bool>,
-    framework_css: Option<bool>,
+    /// true or "full", "components", false or "none".
+    framework_css: Option<serde_json::Value>,
+    /// Theme variables for the stylesheet: an object of name → value.
+    variables: Option<serde_json::Value>,
+    /// The template is a part of an email: no page around the output.
+    fragment: bool,
     components_dir: Option<String>,
     columns: Option<u32>,
     hybrid: bool,
@@ -277,9 +282,51 @@ pub unsafe extern "C" fn inky_build(
             bulletproof_buttons: opts.bulletproof_buttons,
             ..Config::default()
         };
+        let framework_css = match &opts.framework_css {
+            None | Some(serde_json::Value::Null) => FrameworkCss::Full,
+            Some(serde_json::Value::Bool(on)) => FrameworkCss::from(*on),
+            Some(serde_json::Value::String(name)) => match name.parse::<FrameworkCss>() {
+                Ok(mode) => mode,
+                Err(message) => return error_envelope(&message, &[]),
+            },
+            Some(_) => {
+                return error_envelope(
+                    "framework_css must be true, false, \"full\", \"components\" or \"none\"",
+                    &[],
+                )
+            }
+        };
+        let variables = match &opts.variables {
+            None | Some(serde_json::Value::Null) => Vec::new(),
+            // A language with one array type sends an empty list for "none"
+            Some(serde_json::Value::Array(list)) if list.is_empty() => Vec::new(),
+            Some(serde_json::Value::Object(map)) => {
+                let mut variables = Vec::with_capacity(map.len());
+                for (name, value) in map {
+                    let value = match value {
+                        serde_json::Value::String(text) => text.clone(),
+                        serde_json::Value::Number(number) => number.to_string(),
+                        _ => {
+                            return error_envelope(
+                                &format!(
+                                    "Value of variable '{}' must be a string or a number",
+                                    name
+                                ),
+                                &[],
+                            )
+                        }
+                    };
+                    variables.push((name.clone(), value));
+                }
+                variables
+            }
+            Some(_) => return error_envelope("variables must be an object of name: value", &[]),
+        };
         let pipeline_options = PipelineOptions {
             inline_css: opts.inline_css.unwrap_or(true),
-            framework_css: opts.framework_css.unwrap_or(true),
+            framework_css,
+            variables,
+            fragment: opts.fragment,
             components_dir: opts
                 .components_dir
                 .unwrap_or_else(|| "components".to_string()),
