@@ -14,7 +14,7 @@ Inky v2 is a ground-up rewrite in Rust with significant improvements:
 
 - **10-100x faster** -- Rust core compiles to native binary, WASM, or shared library
 - **Cleaner syntax** -- attributes over classes, singular `<column>`, `sm`/`lg` shorthand
-- **New components** -- video, hero, social, card, alert, badge, accordion, blockquote, preview
+- **New components** -- video, hero, social, card, alert, badge, accordion, blockquote, preheader
 - **CLI toolchain** -- `inky build`, `inky watch`, `inky validate`, `inky init`
 - **CSS inlining** -- built-in, enabled by default
 - **Framework CSS** -- SCSS framework with variable overrides, injected automatically
@@ -73,6 +73,29 @@ console.log(result.changes);   // ["<columns> -> <column>", ...]
 | `<callout class="primary">` | `<callout color="primary">` | Class to attribute |
 | `<menu class="vertical">` | `<menu direction="vertical">` | Class to attribute |
 | `<center><menu>...</menu></center>` | `<menu align="center">...</menu>` | Wrapping to attribute |
+
+### Tags that v2 takes over
+
+Two standard HTML tags were plain HTML in v1 and are components in v2:
+
+| Tag | In v1 | In v2 |
+|-----|-------|-------|
+| `<blockquote>` | Passed through as written | The [blockquote component](components.md#blockquote): a table with a rule on its left |
+| `<video>` | Passed through as written | The [video component](components.md#video): a poster image with a play link as fallback |
+
+The migrator does not change these tags, because it cannot know which one you want. It prints a note for each one it finds, and `migrateWithDetails()` returns the notes in `notes`:
+
+```
+  note email.html <blockquote> is an Inky component in v2 (2 found): it is no longer plain HTML. Wrap it in <raw> to keep it as written.
+```
+
+To keep the plain tag, wrap it in `<raw>`:
+
+```html
+<raw><blockquote>Left as written.</blockquote></raw>
+```
+
+`inky components` marks every tag that is also standard HTML, and the JSON output of `inky build` and `inky validate` lists the components a template uses.
 
 ### Button size values
 
@@ -196,7 +219,11 @@ Custom CSS classes that aren't migration targets are preserved in the `class` at
 
 4. **Framework CSS is injected by default** -- The built-in SCSS framework is compiled and injected into each email. Disable with `--no-framework-css` if you use your own CSS.
 
-5. **`role="presentation"` on all layout tables** -- v2 adds accessibility attributes to all generated tables. This is a non-breaking output change but may affect CSS selectors or snapshot tests.
+5. **`<blockquote>` and `<video>` are components.** A v1 template that uses them as plain HTML gets Inky's markup in v2. See [Tags that v2 takes over](#tags-that-v2-takes-over).
+
+6. **Merge data is escaped.** With `--data` (or `transformWithData` and the `data` build option), `{{ value }}` is escaped for HTML. The 2.0 betas before beta.12 inserted it as written. If a value is HTML you made yourself, write `{{ value | safe }}`. See [Escaping](data-merging.md#escaping).
+
+7. **`role="presentation"` on all layout tables** -- v2 adds accessibility attributes to all generated tables. This is a non-breaking output change but may affect CSS selectors or snapshot tests.
 
 ## How the Migrator Works
 
@@ -212,4 +239,4 @@ Custom CSS classes that aren't migration targets are preserved in the `class` at
 - Run `inky validate` after migration to catch any remaining issues.
 - The migrator is safe to run multiple times -- already-migrated syntax is left unchanged.
 - Use `inky migrate --in-place` with version control so you can review the diff.
-- The `migrateWithDetails()` API returns a list of changes made, useful for logging or reports.
+- The `migrateWithDetails()` API returns a list of changes made, useful for logging or reports, and a list of notes for the things it left for you.

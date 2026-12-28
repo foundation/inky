@@ -1,0 +1,22 @@
+# Inky
+
+> Inky turns short HTML tags such as `<row>`, `<column>` and `<button>` into the table markup that email clients need. One engine, written in Rust, with a command line tool and libraries for PHP, Node, Python and Ruby.
+
+Start with the guide for AI agents: it says how to validate a template, which tags Inky takes over, and how to build a part of an email.
+
+## Docs
+
+- [Guide for AI agents](https://raw.githubusercontent.com/foundation/inky/develop/docs/agents.md): the rules to follow when you write or edit a template
+- [Getting started](https://raw.githubusercontent.com/foundation/inky/develop/docs/getting-started.md): install, first template, the commands
+- [Components](https://raw.githubusercontent.com/foundation/inky/develop/docs/components.md): every tag with its attributes
+- [Styles](https://raw.githubusercontent.com/foundation/inky/develop/docs/styles.md): the stylesheet, its variables and themes
+- [Data merging](https://raw.githubusercontent.com/foundation/inky/develop/docs/data-merging.md): variables, loops and conditions in a template
+- [Libraries](https://raw.githubusercontent.com/foundation/inky/develop/docs/bindings.md): the functions of the PHP, Node, Python and Ruby packages
+- [Migration](https://raw.githubusercontent.com/foundation/inky/develop/docs/migration.md): moving a v1 template to v2
+
+## Optional
+
+- [Email guide](https://raw.githubusercontent.com/foundation/inky/develop/docs/email-guide.md): what works in which email client
+- [Compatibility](https://raw.githubusercontent.com/foundation/inky/develop/docs/compatibility.md): client support for each component
+- [Hybrid output](https://raw.githubusercontent.com/foundation/inky/develop/docs/hybrid-output.md): divs with Outlook ghost tables in place of pure tables
+- [Troubleshooting](https://raw.githubusercontent.com/foundation/inky/develop/docs/troubleshooting.md): common problems and their causes

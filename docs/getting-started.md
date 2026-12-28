@@ -135,11 +135,23 @@ inky build email.inky --no-inline-css
 # Skip framework CSS injection
 inky build email.inky --no-framework-css
 
+# Component styles only: no typography and no page styles
+inky build email.inky --components-css
+
+# Set theme variables without a stylesheet
+inky build email.inky --var primary-color=#ff6600 --var global-radius=6px
+
+# Build a part of an email: no <html>, <head> or <body> in the output
+inky build part.inky --fragment --components-css
+
 # Custom column count (default: 12)
 inky build email.inky --columns 16
 
 # Strict mode -- exit 1 on warnings
 inky build src/ -o dist/ --strict
+
+# Turn validation rules off for this build
+inky build src/ -o dist/ --disable spam-missing-unsubscribe,insecure-link
 
 # Hybrid output (div + MSO ghost tables)
 inky build email.inky --hybrid
@@ -185,11 +197,35 @@ echo '<img src="photo.jpg">' | inky validate
 # JSON output
 inky validate src/ --json
 echo '<img src="photo.jpg">' | inky validate --json
+
+# Fail on warnings too
+inky validate src/ --strict
+
+# Turn rules off (repeat the flag, or separate ids with commas)
+inky validate src/ --disable spam-missing-unsubscribe
+
+# Validate a part of an email: skips the rules for a whole email
+inky validate part.inky --fragment
 ```
+
+Each finding gives the file, line and column, the rule, and how to fix it:
+
+```
+  warn email.inky:12:5 [missing-alt] Image missing alt text — hurts accessibility and shows broken icon when images are blocked
+       fix: Add an alt attribute. Use alt="" for a decorative image.
+```
+
+There is one finding for each element, so three images without `alt` give three findings with three positions. The fix is printed once for each file.
 
 | Rule | Severity | What it checks |
 |------|----------|----------------|
 | `v1-syntax` | warning | Deprecated v1 syntax |
+| `unknown-tag` | warning | A tag that is neither HTML nor an Inky component, usually a misspelled one. The fix names the nearest tag |
+| `column-size` | warning | A column size that is not a whole number between 1 and the number of grid columns |
+| `video-no-src` | error | `<video>` without `src` |
+| `hero-no-background` | warning | `<hero>` without `background` |
+| `social-link-no-platform` | warning | `<social-link>` without `platform` |
+| `generic-link-text` | warning | Link text such as "click here" |
 | `missing-alt` | warning | Images without `alt` text |
 | `generic-alt` | warning | Generic alt text like "image", "logo", or single character |
 | `button-no-href` | error | Buttons without `href` |
@@ -197,22 +233,46 @@ echo '<img src="photo.jpg">' | inky validate --json
 | `insecure-link` | warning | Links using `http://` instead of `https://` |
 | `bad-shortlink` | warning | URL shorteners that get blocked (bit.ly, youtu.be, t.co, etc.) |
 | `mailto-in-button` | warning | `mailto:` href on a `<button>` component |
-| `missing-container` | warning | No `<container>` element |
-| `missing-preheader` | warning | No preheader/preview text |
+| `missing-container` | warning | No `<container>` element (skipped with `--fragment`) |
+| `missing-preheader` | warning | No preheader text (skipped with `--fragment`) |
 | `gmail-clipping` | warning/error | HTML approaching or exceeding Gmail's 102KB clip limit |
 | `style-block-too-large` | warning | `<style>` > 8KB (Gmail strips entire block) |
 | `img-no-width` | warning | Images without `width` (breaks Outlook) |
-| `deep-nesting` | warning | Tables nested > 5 levels |
+| `deep-nesting` | warning | Tables nested > 8 levels |
 | `low-contrast` | warning | Text/background color fails WCAG AA contrast ratio |
 | `outlook-unsupported-css` | warning | CSS grid, flexbox, or border-radius (Outlook ignores) |
 | `gmail-strips-class` | warning | Class names with `.` or `:` that Gmail strips |
 | `spam-all-caps` | warning | Over 20% of text is ALL CAPS |
 | `spam-exclamation` | warning | Three or more consecutive exclamation marks |
-| `spam-image-heavy` | warning | High image-to-text ratio |
-| `spam-missing-unsubscribe` | warning | No unsubscribe link found |
+| `spam-image-heavy` | warning | High image-to-text ratio (skipped with `--fragment`) |
+| `spam-missing-unsubscribe` | warning | No unsubscribe link found (skipped with `--fragment`) |
 | `spam-suspicious-phrases` | warning | 3+ common spam trigger phrases detected |
 
-Exit code: `0` if no file has any diagnostic (warning or error); `1` if any file has a diagnostic, or fails to process. `inky validate` has no `--strict` flag — every diagnostic already affects the exit code. (`inky build --strict` is different: it exits `1` if any diagnostic was found during that build, `0` otherwise.)
+Exit code: `0` when no file has an error; `1` when a file has an error or fails to process. Warnings do not change the exit code unless you add `--strict`, which makes any finding exit `1`. `inky build --strict` works the same way for the findings of a build.
+
+To turn rules off for a whole project, or to treat every template as a fragment, use `disable_rules` and `fragment` in the [configuration file](#configuration-file).
+
+### `inky rules`
+
+List the validation rules, or explain one.
+
+```bash
+inky rules                 # every rule with its severity
+inky rules missing-alt     # what the rule checks and how to fix it
+inky rules --json          # the list for a program
+```
+
+### `inky components`
+
+List the components, or show one with its attributes and an example. This is the [Component Reference](components.md), built into the command.
+
+```bash
+inky components              # every tag, one line each
+inky components blockquote   # attributes, defaults and an example
+inky components --json       # the list for a program
+```
+
+Each entry says whether the tag is new in v2 (`since`), whether it is also a standard HTML tag that Inky takes over (`html_element`), and which other names it has (`aliases`).
 
 ### `inky serve`
 
@@ -251,7 +311,7 @@ Checks for ALL CAPS text, excessive exclamation marks, high image-to-text ratio,
 
 ### `inky migrate`
 
-Convert v1 syntax to v2. See the [Migration Guide](migration.md).
+Convert v1 syntax to v2. See the [Migration Guide](migration.md). Migrate also prints a note for each standard HTML tag that became a component in v2 (`<blockquote>`, `<video>`), because it cannot know whether you want the component or the plain tag.
 
 ```bash
 inky migrate email.inky             # preview to stdout
@@ -266,6 +326,8 @@ Scaffold a new project.
 ```bash
 inky init my-project
 ```
+
+The project gets an `AGENT.md` with the rules for an AI agent that edits the templates, linked as `AGENTS.md`, `CLAUDE.md`, `.cursorrules` and `.github/copilot-instructions.md`. The same rules are in the [guide for AI agents](agents.md).
 
 ## CSS
 
@@ -284,7 +346,7 @@ $global-font-family: Georgia, serif;
 <link rel="stylesheet" href="theme.scss">
 ```
 
-Disable with `--no-framework-css`.
+Disable with `--no-framework-css`. Use `--components-css` for the component styles without the page and typography rules, and `--var name=value` to set a variable from the command line (see [Style Reference](styles.md#variables-without-a-stylesheet)).
 
 ### CSS Inlining
 
@@ -448,8 +510,16 @@ inky validate src/ --json
         {
           "severity": "warning",
           "rule": "missing-alt",
-          "message": "1 image(s) missing alt text"
+          "message": "Image missing alt text — hurts accessibility and shows broken icon when images are blocked",
+          "line": 12,
+          "column": 5,
+          "element": "<img src=\"photo.jpg\" width=\"200\">",
+          "fix": "Add an alt attribute. Use alt=\"\" for a decorative image."
         }
+      ],
+      "components": [
+        { "tag": "container", "count": 1, "html_element": false },
+        { "tag": "button", "count": 2, "html_element": true }
       ]
     }
   ],
@@ -461,7 +531,13 @@ inky validate src/ --json
 }
 ```
 
+`line`, `column`, `element` and `fix` are left out when they are not known: a finding about the whole email has no position.
+
+`components` lists the components the template uses, in the order they first appear. `html_element` is `true` for a tag that is also standard HTML (`<button>`, `<menu>`, `<center>`, `<video>`, `<blockquote>`), which Inky replaced with its own markup.
+
 For `build --json`, each file entry also includes an `html` field with the transformed output.
+
+`inky rules --json` and `inky components --json` give the rules and the component reference in the same way.
 
 ## Configuration File
 
@@ -475,7 +551,11 @@ Place `inky.config.json` in your project root:
   "data": "data.json",
   "hybrid": false,
   "plain_text": false,
-  "bulletproof_buttons": false
+  "bulletproof_buttons": false,
+  "framework_css": "full",
+  "variables": { "primary-color": "#ff6600" },
+  "fragment": false,
+  "disable_rules": ["spam-missing-unsubscribe"]
 }
 ```
 
@@ -484,6 +564,10 @@ Optional fields:
 - `hybrid` — use hybrid `<div>` + MSO ghost table output (see [Hybrid Output](hybrid-output.md))
 - `plain_text` — generate `.txt` plain text version alongside each HTML file
 - `bulletproof_buttons` — generate VML bulletproof buttons for Outlook on all `<button>` components
+- `framework_css` — `"full"` (default), `"components"` (the grid and the components, no page or typography rules) or `"none"`. See [Component styles only](styles.md#component-styles-only)
+- `variables` — theme variables for the stylesheet, as plain values. See [Variables without a stylesheet](styles.md#variables-without-a-stylesheet)
+- `fragment` — `true` when the templates are parts of an email: the output has no `<html>`, `<head>` or `<body>`, and the rules for a whole email are skipped
+- `disable_rules` — validation rules to turn off, by id (`inky rules` lists them)
 
 With this in place, just run `inky build` or `inky watch` with no arguments.
 

@@ -1,7 +1,7 @@
 ---
 raw: true
 title: "Component Reference"
-description: "Reference for all 27 Inky components — container, row, column, button, callout, card, hero, social, and more."
+description: "Reference for all 28 Inky components — container, row, column, button, callout, card, hero, social, and more."
 nav_group: "Features"
 nav_order: 1
 ---
@@ -9,6 +9,10 @@ nav_order: 1
 # Component Reference
 
 Every Inky component transforms simple HTML into email-safe table markup. All layout tables include `role="presentation"` for accessibility.
+
+The same reference is built into Inky: `inky components` lists every tag, `inky components <tag>` shows its attributes with an example, and `inky components --json` (or `components()` in a library) gives the list to a program.
+
+Five of the tags are also standard HTML: `<button>`, `<menu>`, `<center>`, `<video>` and `<blockquote>`. Inky replaces them with its own markup. To keep one as plain HTML, wrap it in [`<raw>`](#raw).
 
 ---
 
@@ -42,13 +46,12 @@ Creates a horizontal row of columns.
 
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `collapse` | -- | Remove gutters between columns (bare attribute) |
-| `class` | -- | Additional CSS classes |
+| `class` | -- | Additional CSS classes. `collapse` removes the gutters between columns |
 
-Use `collapse` when you need columns to touch edge-to-edge (e.g., side-by-side images with no gap):
+Use `class="collapse"` when you need columns to touch edge-to-edge (e.g., side-by-side images with no gap):
 
 ```html
-<row collapse>
+<row class="collapse">
   <column lg="6"><image src="left.jpg" alt="Left" width="290" /></column>
   <column lg="6"><image src="right.jpg" alt="Right" width="290" /></column>
 </row>
@@ -88,10 +91,9 @@ A grid column inside a `<row>`. Based on a 12-column grid (configurable).
 |-----------|---------|-------------|
 | `sm` | `12` | Small screen column span |
 | `lg` | auto | Large screen column span (auto-calculated from sibling count) |
-| `offset` | -- | Number of columns to offset from left (e.g., `offset="2"`) |
 | `valign` | `top` | Vertical alignment: `top`, `middle`, `bottom` |
 | `no-expander` | -- | Suppress the expander element on full-width columns |
-| `class` | -- | Additional CSS classes |
+| `class` | -- | Additional CSS classes. `large-offset-N` pushes the column N grid columns to the right |
 
 ```html
 <!-- Explicit sizing -->
@@ -110,15 +112,15 @@ A grid column inside a `<row>`. Based on a 12-column grid (configurable).
 
 #### Column Offsets
 
-Push a column to the right by a number of grid columns:
+Push a column to the right by a number of grid columns with the `large-offset-N` class:
 
 ```html
 <row>
-  <column lg="8" offset="2">Centered 8-column content</column>
+  <column lg="8" class="large-offset-2">Centered 8-column content</column>
 </row>
 ```
 
-This adds a `large-offset-2` class to the column, shifting it 2 columns from the left.
+The column starts 2 grid columns from the left. Offsets are a class, not an attribute: `offset="2"` does nothing.
 
 ---
 
@@ -438,7 +440,13 @@ Prevents Inky from transforming the contents.
 </raw>
 ```
 
-The `<raw>` wrapper is stripped from the output. Most template syntaxes (`{{ }}`, `<%= %>`, etc.) are auto-detected and don't need `<raw>`.
+The `<raw>` wrapper is stripped from the output. Use it also to keep a standard HTML tag that Inky would take over, such as a plain `<blockquote>` or `<video>`:
+
+```html
+<raw><blockquote>Left as written, with no Inky markup.</blockquote></raw>
+```
+
+Most template syntaxes (`{{ }}`, `<%= %>`, etc.) are auto-detected and don't need `<raw>`.
 
 Content outside `<raw>` passes through Inky's HTML5 parser and gets re-serialized: entity escaping is normalized (a literal `&` becomes `&amp;`), attribute quotes are normalized to double quotes, tag/attribute names are lowercased, and invalid table markup is corrected per the HTML5 spec. `<raw>` is the escape hatch when content must survive byte-for-byte -- including `<image>` tags, and template merge tags sitting directly between table rows (see [Data Merging](data-merging.md#loops)).
 
@@ -562,7 +570,9 @@ A card with optional image, title, and body.
 </card>
 ```
 
-Output: a bordered table with separate rows for image, title, and body. The image is wrapped in a link when `href` is provided.
+Output: a table with the class `card` and separate rows for the image (`card-image`), title (`card-title`), and body (`card-body`). The image is wrapped in a link when `href` is provided.
+
+The border, padding and title size come from the stylesheet. Change them with the [card variables](styles.md#cards).
 
 ---
 
@@ -578,18 +588,21 @@ A notification/alert banner.
 | `color` | type default | Override background color |
 | `class` | -- | Additional CSS classes |
 
-**Default colors by type:**
-
-| Type | Color |
-|------|-------|
-| `success` | `#dff0d8` |
-| `warning` | `#fcf8e3` |
-| `error` | `#f2dede` |
-| `info` | `#d9edf7` |
+Each type takes its color from the theme: `info` from `$primary-color`, `success` from `$success-color`, `warning` from `$warning-color` and `error` from `$alert-color`. The background is a light tint of that color, so an alert follows your theme. Change the colors and spacing with the [alert variables](styles.md#alerts).
 
 ```html
 <alert type="success">Operation completed!</alert>
 <alert type="warning" color="#fff3cd">Custom color warning</alert>
+```
+
+Output:
+
+```html
+<table role="presentation" class="alert alert-warning" width="100%" cellpadding="0" cellspacing="0">
+  <tbody>
+    <tr><td class="alert-inner" style="background-color: #fff3cd;">Custom color warning</td></tr>
+  </tbody>
+</table>
 ```
 
 ---
@@ -602,8 +615,8 @@ An inline pill/label element.
 
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `color` | `#333333` | Background color |
-| `text-color` | `#ffffff` | Text color |
+| `color` | `$badge-background` (`#333333`) | Background color |
+| `text-color` | `$badge-color` (`#ffffff`) | Text color |
 | `class` | -- | Additional CSS classes |
 
 ```html
@@ -614,8 +627,11 @@ An inline pill/label element.
 Output:
 
 ```html
-<span class="badge" style="display: inline-block; padding: 2px 8px; background-color: #e74c3c; color: #ffffff; border-radius: 12px; font-size: 12px; font-weight: bold; line-height: 1.4;">New</span>
+<span class="badge" style="background-color: #e74c3c; color: #ffffff;">New</span>
+<span class="badge">Default</span>
 ```
+
+The shape and size come from the stylesheet. Change them with the [badge variables](styles.md#badges).
 
 ---
 
@@ -649,18 +665,22 @@ Each item renders as a table row with a title bar and content area.
 
 ### `<blockquote>`
 
-A styled quotation with left border.
+A quotation with a rule on its left and an optional author line.
+
+`<blockquote>` is also a standard HTML tag. Inky takes it over; wrap a plain one in [`<raw>`](#raw).
 
 **Attributes:**
 
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `cite` | -- | Attribution text |
-| `color` | `#cccccc` | Left border color |
+| `author` | -- | The name shown under the quote |
+| `cite` | -- | The address of the source. It makes the author a link. A `cite` that is not an address is used as the author |
+| `color` | `$blockquote-border` | Color of the rule |
+| `background` | -- | Background color. The quote then gets padding on every side |
 | `class` | -- | Additional CSS classes |
 
 ```html
-<blockquote cite="Jane Doe" color="#3498db">
+<blockquote author="Jane Doe" cite="https://example.com/post" color="#3498db">
   This is a quoted passage.
 </blockquote>
 ```
@@ -668,13 +688,15 @@ A styled quotation with left border.
 Output:
 
 ```html
-<table role="presentation" class="blockquote" width="100%" cellpadding="0" cellspacing="0" style="border-left: 4px solid #3498db;">
+<table role="presentation" class="blockquote" width="100%" cellpadding="0" cellspacing="0" style="border-left-color: #3498db;">
   <tbody>
-    <tr><td style="padding: 0 0 0 16px; font-style: italic;">This is a quoted passage.</td></tr>
-    <tr><td style="padding: 8px 0 0 16px; font-size: 14px; color: #999999;">&mdash; Jane Doe</td></tr>
+    <tr><td class="blockquote-inner">This is a quoted passage.</td></tr>
+    <tr><td class="blockquote-cite">&mdash; <a href="https://example.com/post">Jane Doe</a></td></tr>
   </tbody>
 </table>
 ```
+
+The text is upright by default. Set `$blockquote-font-style: italic` for an italic quote, and see the other [blockquote variables](styles.md#blockquotes) for the rule, padding and author line. The last paragraph of a quote has no bottom margin.
 
 ---
 
@@ -720,12 +742,17 @@ Output:
 
 ---
 
-### `<preview>`
+### `<preheader>`
 
-Hidden preheader text visible in inbox preview but invisible in the email body.
+The preview line an inbox shows next to the subject. It is hidden in the email itself.
 
 ```html
-<preview>Check out our latest sale!</preview>
+<preheader>Check out our latest sale!</preheader>
 ```
 
-Output: a hidden `<div>` with the text, followed by zero-width space padding to prevent body content from leaking into the inbox preview.
+- Put it anywhere in the template. Inky moves it to the start of the `<body>`, where an email client looks for it.
+- It holds plain text. Tags inside it are removed.
+- Only the first one is used.
+- `<preview>` is another name for the same tag.
+
+Output: a hidden `<div class="preheader">` with the text, followed by a second hidden `<div>` of invisible padding. The padding fills the rest of the preview line, so the first words of the email body do not show after your text.

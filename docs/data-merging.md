@@ -164,6 +164,29 @@ Whether `<raw>` is load-bearing here depends on when the merge happens:
 
 See the [MiniJinja documentation](https://docs.rs/minijinja/latest/minijinja/syntax/index.html) for the full syntax reference.
 
+### Escaping
+
+Inky escapes every value for HTML where it is inserted, in text and in attributes. A value with `<`, `&` or `"` is shown as text and cannot add markup. You do not need a filter for this.
+
+```html
+<h1>Hello, {{ user.name }}!</h1>
+<button href="{{ cta_url }}">Open</button>
+```
+
+When a value is HTML that you made yourself, such as a rendered Markdown body, mark it with the `safe` filter. Use `safe` only for HTML you trust: it inserts the value as written.
+
+```html
+<callout>{{ body_html | safe }}</callout>
+```
+
+| Data | Template | Output |
+|------|----------|--------|
+| `"Ada <b>L</b>"` | `{{ name }}` | `Ada &lt;b&gt;L&lt;/b&gt;` (shown as text) |
+| `"Ada <b>L</b>"` | `{{ name \| safe }}` | `Ada <b>L</b>` (the tag is live) |
+| `"A & B"` | `{{ name }}` | `A &amp; B` |
+
+The `e` filter still works and does not escape a second time.
+
 ## How It Works
 
 Data merging runs **after** layout, include, and custom component resolution, but **before** Inky transforms components into table markup. This means you can use template logic around Inky components:

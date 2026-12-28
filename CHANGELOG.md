@@ -4,8 +4,32 @@ All notable changes to the Inky project will be documented in this file.
 
 ## Unreleased
 
+### Security
+
+- **Merge data is escaped for HTML. Breaking.** With `--data`, `transformWithData()` or the `data` build option, `{{ name }}` inserted the value as written, so a `<` or a `"` in a name became markup or left its attribute. A value is now escaped in text and in attributes. For a value that is HTML you made yourself, write `{{ body | safe }}`. The `e` filter still works. Links keep their slashes: Inky does not write `/` as `&#x2f;`.
+- **Components now encode attribute values when they write them into the output.** The HTML parser decodes an attribute value, and several components wrote it back as it was. A value with a `"`, a space, a `<` or a `;` could then add an attribute, an element or a CSS declaration to the email: a blockquote `cite`, a card `title`, a hero `background`, a button `target`, colors and sizes on alert, badge, spacer, video and social. If you put values from users into component attributes, update.
+- `<image>` encodes its `src`, `alt`, `class` and `width` too. A value in single quotes with a `"` in it could add an attribute to the `<img>`, and a `>` inside a quoted value ended the tag early.
+- Theme variables passed with `--var` or the `variables` option are checked before they reach the SCSS compiler. A value may hold letters, digits, spaces and `# , . % ' " ( ) - _`, and may call `rgb()`, `rgba()`, `hsl()` and `hsla()` only. Anything else is refused, and so is a name the stylesheet does not have.
+
 ### Added
 
+- **`<preheader>`** is the tag for the inbox preview text. `<preview>` still works as another name for it.
+- **Build a part of an email.** `inky build --fragment` (config `fragment`, library option `fragment`) gives output with no `<html>`, `<head>` or `<body>`, for a system that wraps the result in its own layout. Before, a build with CSS inlining always wrapped a fragment in a page.
+- **Component styles only.** `--components-css` (config and library `framework_css: "components"`) uses the styles of the grid and the components, with their responsive and dark mode rules, and leaves out the typography and the rules for bare elements such as `body`, `h1` and `p`.
+- **Theme variables without a stylesheet.** `--var primary-color=#ff6600` (config `variables`, library option `variables`) sets stylesheet variables from plain values.
+- **`inky components`** lists the components. `inky components <tag>` shows the attributes with their defaults and an example, and `--json` gives the list to a program. Each entry says whether the tag is new in v2 (`since`), whether it is also a standard HTML tag (`html_element`) and its other names (`aliases`). In the libraries: `components()`.
+- **`inky rules`** lists the validation rules. `inky rules <id>` explains one, and `--json` gives the list to a program. In the libraries: `rules()`.
+- **Validation says where and how to fix.** A finding has the `line`, `column`, the `element` as written and a `fix`, in the terminal and in `--json`. There is now one finding for each element: three images without `alt` give three findings, where there was one with a count.
+- Validation: `--disable <rule>` (config `disable_rules`, library option `disable`) turns rules off, and `--fragment` skips the rules that only make sense for a whole email (`missing-container`, `missing-preheader`, `spam-missing-unsubscribe`). `inky validate --strict` fails on warnings.
+- Validation: new rule `unknown-tag` for a tag that is neither HTML nor an Inky component, with the nearest name as the fix (`<calout>`: "Did you mean `<callout>`?"), and new rule `column-size` for a column size outside the grid.
+- `build --json` and `validate --json` list the components each template uses, with counts, and mark the standard HTML tags that Inky took over. In the libraries, a build result has `components`; Node has `componentsUsed(html)`.
+- `<blockquote>`: an `author` attribute, a `background` attribute, and a `cite` that is an address makes the author a link.
+- Stylesheet variables for blockquote, alert, card and badge (`$blockquote-*`, `$alert-box-*`, `$card-*`, `$badge-*`), with dark mode rules. See the [Style Reference](docs/styles.md).
+- `inky migrate` prints a note for each `<blockquote>` and `<video>` it finds: they were plain HTML in v1 and are components in v2. `migrateWithDetails()` returns the notes in `notes`.
+- A guide for AI agents, [docs/agents.md](docs/agents.md). Every package ships it as `AGENTS.md`, and `inky init` writes it into the project's `AGENT.md`, which is now also linked as `AGENTS.md`.
+- PHP, Python and Ruby: `validate` takes options, and `components()` and `rules()` are new. PHP's `DriverInterface` gains `validateWithOptions()`, `components()` and `rules()`, which custom drivers must add.
+- Go (`inky-go`): `ValidateWithOptions()`, `Components()` and `Rules()`; `BuildOptions` has `Fragment`, `Variables` and `FrameworkCSSMode`; a `Diagnostic` has `Line`, `Column`, `Element` and `Fix`; a `BuildResult` has `Components`.
+- `libinky`: `inky_validate_with_options`, `inky_components` and `inky_rules`. `inky_build` accepts `framework_css` as a string, `variables` and `fragment`, and returns `components`.
 - **The PHP package now includes the Inky engine.** `composer require foundation/inky` brings `libinky` with it for macOS (Apple silicon and Intel), Linux with glibc (x86-64 and ARM64), Alpine Linux (x86-64 and ARM64) and Windows (x86-64), so there is nothing to build or download. Before, the package looked for the library only in the Inky source tree, `/usr/local/lib` and `/usr/lib`. On other systems, set the new `INKY_LIB_PATH` environment variable to a library you built.
 - **PHP: support for `ffi.enable=preload`, PHP's default.** The package ships a `preload.php` for `opcache.preload`, for servers that do not want to set `ffi.enable=true`.
 - PHP: `Inky::transformWithData()`, `Inky::transformHybrid()` and `Inky::toPlainText()`. The documentation listed them, but the package did not have them. `DriverInterface` gains the matching methods, which custom drivers must add.
@@ -14,12 +38,27 @@ All notable changes to the Inky project will be documented in this file.
 
 ### Changed
 
+- **Blockquote, alert, card and badge get their look from the stylesheet.** They had it in inline styles, which a theme could not change. `transform()` alone now gives these four components with classes and no look of their own, as it does for the grid and the button. Use `build`, `transformInline` with the Inky stylesheet, or your own CSS for the classes `blockquote`, `alert`, `card` and `badge`.
+- **Blockquote text is upright.** It was italic. Set `$blockquote-font-style: italic` to get the italic back.
+- **Alert colors follow the theme.** `info`, `success`, `warning` and `error` are a light tint of `$primary-color`, `$success-color`, `$warning-color` and `$alert-color`. They were four fixed colors.
+- **The preheader goes to the start of the `<body>`** wherever it is in the template, holds plain text only, and only the first one is used. It is hidden in more ways (`display: none`, `opacity: 0`, `max-width: 0`, `color: transparent`, `mso-hide: all`) and padded to the length of an inbox preview line, so the first words of the body do not show after it.
+- **`inky validate` exits with 1 only when there is an error.** It exited with 1 on any finding, so a warning failed a script. Add `--strict` for the old behavior.
+- `inky validate` prints `file:line:column` and the fix for each finding.
+- **An `inky.config.json` that cannot be parsed is now an error.** Inky ignored the whole file without a word and built with the defaults.
+- `inky init`: the layout uses `<preheader>`.
+- PHP, Python and Ruby: `migrateWithDetails()` has a `notes` list. Node: `validate()` throws on an option that is not valid.
 - **The `libinky` downloads for Linux now need glibc 2.17 or newer.** The x86-64 build needed glibc 2.34, so it failed to load on AlmaLinux 8, Debian 11, Ubuntu 20.04 and Amazon Linux 2.
 - The `libinky` downloads are about half the size (5 to 6 MB each): they are built with link-time optimization and for size, and without debug symbols. A render of a 40-row email took 2.5 ms, against 2.2 ms before.
 - PHP: `FfiDriver::isAvailable()` no longer returns `true` when `ffi.enable=preload` and the code runs in a web request without the preload script. It did, and the first Inky call then failed with an `FFI\Exception`. The exception Inky throws in that case now says which `php.ini` setting to change.
 
 ### Fixed
 
+- `<menu align="center">` gives the same output as `<center><menu>`, which is what `inky migrate` turns it into. Before, the migrated menu lost its centering.
+- A `{{ ... }}` expression is written back exactly as it was, in text and in attributes, like `<% %>` and `{% %}` already were. Before, `{{ a < b }}` in text could be read as a tag.
+- A `<raw>` block inside a component attribute (`<button href="<raw>...</raw>">`) is restored.
+- A `<style>` block inside a conditional comment in the `<head>` keeps its comment when CSS inlining moves it. Before, an Outlook-only style applied to every client.
+- `inky build <directory>` names the template, not the output file, next to a finding's line and column.
+- The plain-text version has the preheader text without its invisible padding.
 - PHP: the "no driver available" error and the documentation no longer mention an `inky` PHP extension. There is none.
 
 ## 2.0.0-beta.11

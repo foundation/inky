@@ -28,11 +28,54 @@ $body-font-family: Georgia, serif;
 
 Only variables you override are changed — everything else keeps its default value.
 
+### Variables without a stylesheet
+
+You can also set variables from outside the template. This is the way for a program that has a theme as plain values, such as a brand color from a settings screen.
+
+```bash
+inky build email.inky --var primary-color=#ff6600 --var global-radius=6px
+```
+
+In `inky.config.json`:
+
+```json
+{
+  "variables": {
+    "primary-color": "#ff6600",
+    "global-radius": "6px"
+  }
+}
+```
+
+In a library, pass them to `build` as the `variables` option (see [Language Bindings](bindings.md#build-pipeline)).
+
+Write the name without the `$`. A value is one plain CSS value: a color, a size, a font list. It may hold letters, digits, spaces and `# , . % ' " ( ) - _`, and the only functions it may call are `rgb()`, `rgba()`, `hsl()` and `hsla()`. Inky refuses anything else, so a value from a user cannot add CSS or markup of its own.
+
+Inky also refuses a name the stylesheet does not have, and suggests the nearest one: `primary-colour` gives "Did you mean 'primary-color'?". A variable that your own `<style type="text/scss">` block assigns is accepted.
+
+A `<style type="text/scss">` block in the template still wins over these variables.
+
+### Component styles only
+
+The full stylesheet also styles the page: the `<body>`, headings, paragraphs and links. That is right for a whole email. It is wrong when Inky builds a part of an email that another system wraps, because those rules would restyle the text around your part.
+
+```bash
+inky build part.inky --fragment --components-css
+```
+
+`--components-css` (config key `"framework_css": "components"`, library option `framework_css: "components"`) keeps the grid, the buttons and every other component, with their responsive and dark mode rules. It leaves out the typography and the rules for bare elements such as `body`, `h1` and `p`. Plain text keeps the look of the email around it.
+
+| Mode | CLI | Config / library | What you get |
+|------|-----|------------------|--------------|
+| Full (default) | -- | `true` or `"full"` | Everything |
+| Components | `--components-css` | `"components"` | Grid and components, no page or typography rules |
+| None | `--no-framework-css` | `false` or `"none"` | No Inky styles |
+
 ## Global
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `$primary-color` | `#2199e8` | Primary brand color (buttons, links, accents) |
+| `$primary-color` | `#1a73b5` | Primary brand color (buttons, links, accents) |
 | `$secondary-color` | `#777777` | Secondary color |
 | `$success-color` | `#3adb76` | Success state color |
 | `$warning-color` | `#ffae00` | Warning state color |
@@ -217,9 +260,63 @@ $button-font-size: (
 | `$thumbnail-transition` | `box-shadow 200ms ease-out` | Thumbnail hover transition |
 | `$thumbnail-radius` | `$global-radius` | Thumbnail border radius |
 
+## Blockquotes
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `$blockquote-border` | `4px solid $medium-gray` | The rule on the left |
+| `$blockquote-padding` | `0 0 0 $global-padding` | Padding of the quote |
+| `$blockquote-background` | `transparent` | Background of every quote |
+| `$blockquote-padding-filled` | `$global-padding` | Padding of a quote that has a background |
+| `$blockquote-font-style` | `normal` | Set to `italic` for an italic quote |
+| `$blockquote-margin-bottom` | `$global-margin` | Space below the quote |
+| `$blockquote-cite-color` | `$dark-gray` | Color of the author line |
+| `$blockquote-cite-font-size` | `14px` | Size of the author line |
+| `$blockquote-cite-gap` | `8px` | Space between the quote and the author line |
+
+## Alerts
+
+The names start with `$alert-box` because `$alert-color` is already the theme's color for errors.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `$alert-box-padding` | `12px $global-padding` | Padding |
+| `$alert-box-radius` | `$global-radius` | Corner radius |
+| `$alert-box-margin-bottom` | `$global-margin` | Space below the alert |
+| `$alert-box-color` | `$global-font-color` | Text color |
+| `$alert-box-background-fade` | `85%` | How much to lighten the type color for the background |
+| `$alert-box-info` | `$primary-color` | Color of an `info` alert |
+| `$alert-box-success` | `$success-color` | Color of a `success` alert |
+| `$alert-box-warning` | `$warning-color` | Color of a `warning` alert |
+| `$alert-box-error` | `$alert-color` | Color of an `error` alert |
+
+## Cards
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `$card-background` | `transparent` | Background |
+| `$card-border` | `1px solid #e0e0e0` | Border |
+| `$card-radius` | `$global-radius` | Corner radius |
+| `$card-padding` | `$global-padding` | Padding of the title and the body |
+| `$card-margin-bottom` | `$global-margin` | Space below the card |
+| `$card-title-font-size` | `18px` | Title size |
+| `$card-title-font-weight` | `bold` | Title weight |
+
+## Badges
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `$badge-background` | `#333333` | Background |
+| `$badge-color` | `$white` | Text color |
+| `$badge-padding` | `2px 8px` | Padding |
+| `$badge-radius` | `12px` | Corner radius |
+| `$badge-font-size` | `12px` | Text size |
+| `$badge-font-weight` | `bold` | Text weight |
+| `$badge-line-height` | `1.4` | Line height |
+
 ## Dark Mode
 
-Dark mode styles are included automatically when you override any of these variables. The build pipeline injects `<meta name="color-scheme">` tags when dark mode styles are detected.
+Dark mode styles are included automatically when you override any of these variables. They cover blockquotes, alerts, cards and badges too. The build pipeline injects `<meta name="color-scheme">` tags when dark mode styles are detected.
 
 | Variable | Default | Description |
 |----------|---------|-------------|

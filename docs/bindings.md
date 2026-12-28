@@ -29,13 +29,64 @@ Every binding provides these functions:
 | `transformHybrid(html)` | Transform using hybrid output (div + MSO ghost tables) |
 | `toPlainText(html)` | Convert HTML to plain text for multipart email |
 | `migrate(html)` | Migrate v1 syntax to v2 (returns HTML string) |
-| `migrateWithDetails(html)` | Migrate v1 syntax, returns `{html, changes[]}` |
-| `validate(html)` | Validate template, returns array of diagnostics |
+| `migrateWithDetails(html)` | Migrate v1 syntax, returns `{html, changes[], notes[]}` |
+| `validate(html, options?)` | Validate template, returns array of diagnostics |
+| `components()` | The component reference: every tag with its attributes and an example |
+| `rules()` | The validation rules: what each checks and how to fix it |
 | `version()` | Get the Inky engine version |
 
-Diagnostics from `validate()` are objects/dicts with `severity` (`"warning"` or `"error"`), `rule`, and `message` fields.
-
 PHP, Python, Ruby, and Go also provide `build`, described below.
+
+An AI agent that writes templates should read the [guide for AI agents](agents.md). Each package ships it as `AGENTS.md`.
+
+### Diagnostics
+
+Diagnostics from `validate()` are objects/dicts with these fields:
+
+| Field | Description |
+|-------|-------------|
+| `severity` | `"warning"` or `"error"` |
+| `rule` | The rule id, such as `missing-alt` |
+| `message` | What is wrong |
+| `line`, `column` | Where the element starts in the template, counted from 1. Left out for a finding about the whole email |
+| `element` | The tag as written in the template |
+| `fix` | What to change |
+
+There is one diagnostic for each element, so three images without `alt` give three diagnostics.
+
+### Validate options
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `disable` | list of strings | none | Rule ids to turn off. An unknown id is an error |
+| `fragment` | bool | `false` | The template is a part of an email: the rules for a whole email (`missing-container`, `missing-preheader`, `spam-image-heavy`, `spam-missing-unsubscribe`) are skipped |
+| `columns` | int | `12` | Number of grid columns |
+
+```php
+$diagnostics = Inky::validate($html, ['fragment' => true, 'disable' => ['insecure-link']]);
+```
+
+```js
+const diagnostics = inky.validate(html, { fragment: true, disable: ["insecure-link"] });
+```
+
+```python
+diagnostics = inky.validate(html, fragment=True, disable=["insecure-link"])
+```
+
+```ruby
+diagnostics = Inky.validate(html, fragment: true, disable: ["insecure-link"])
+```
+
+An option that is not valid raises `InvalidArgumentException` (PHP), `Error` (Node), `ValueError` (Python) or `ArgumentError` (Ruby).
+
+### Components and rules
+
+`components()` returns one entry for each tag: `tag`, `summary`, `since` (`"v1"`, or `"v2"` for a tag Inky v1 does not have), `aliases` (other names Inky accepts, such as `columns` for `column`), `html_element` (`true` when the tag is also standard HTML, which Inky takes over), `attributes` (each with `name`, `description` and where it has one a `default`) and an `example`.
+
+`rules()` returns one entry for each validation rule: `id`, `severity`, `stage` (`"source"` or `"output"`), `summary`, `fix` and `whole_email` (`true` for a rule that `fragment` skips).
+
+Use them to show a reference in your own tool, to check a tag name before you write it, or to give an AI agent the facts in place of a guess.
 
 ## Build Pipeline
 
@@ -46,7 +97,9 @@ Every language's `build` takes the same three inputs — `html`, an optional `ba
 | Option | Type | Default | Same as CLI flag |
 |--------|------|---------|-------------------|
 | `inline_css` | bool | `true` | `--no-inline-css` (inverted) |
-| `framework_css` | bool | `true` | `--no-framework-css` (inverted) |
+| `framework_css` | bool or string | `true` | `true`/`"full"`, `"components"` (`--components-css`), `false`/`"none"` (`--no-framework-css`) |
+| `variables` | object/map | none | `--var name=value`: theme variables for the stylesheet, as plain values |
+| `fragment` | bool | `false` | `--fragment`: the template is a part of an email, so the result has no `<html>`, `<head>` or `<body>` |
 | `components_dir` | string | `"components"` | n/a (config `components`) |
 | `columns` | int | `12` | `--columns` |
 | `hybrid` | bool | `false` | `--hybrid` |
@@ -54,11 +107,25 @@ Every language's `build` takes the same three inputs — `html`, an optional `ba
 | `plain_text` | bool | `false` | `--plain-text` |
 | `data` | object/map | none | `--data` (as parsed JSON, not a file path) |
 
+The result has `html`, `text` (when `plain_text` is on), `warnings`, and `components`: the components the template used, in the order they first appear, each with `tag`, `count` and `html_element`. `html_element` is `true` for a standard HTML tag that Inky replaced with its own markup (`<button>`, `<menu>`, `<center>`, `<video>`, `<blockquote>`).
+
+**Building a part of an email.** When another system wraps the result in its own layout, build a fragment with the component styles only:
+
+```php
+$result = Inky::build($html, null, [
+    'fragment' => true,
+    'framework_css' => 'components',
+    'variables' => ['primary-color' => '#F97318'],
+]);
+```
+
+`"components"` keeps the grid and every component, with their responsive and dark mode rules, and leaves out the typography and the rules for bare elements such as `body`, `h1` and `p`. Text that is not an Inky component keeps the look of the email around it. `variables` takes plain values such as a color or a size. Inky refuses a value that could add CSS of its own, so a value from a settings screen is safe to pass. See [Style Reference](styles.md#component-styles-only).
+
 **`basePath` resolution:** `basePath` is a single directory. Every `src`/`href` the pipeline resolves — the layout, includes, custom components, and linked SCSS/CSS files — resolves relative to `basePath`, regardless of which file references it. A partial included from a layout, and a `<link>` inside that partial, both resolve against `basePath`, not against the layout's or partial's own directory. Pass `null`/`nil`/`None`/`""` to disable filesystem resolution entirely (stdin-style input with no layouts/includes/components).
 
 On failure, `build` raises a language-specific typed exception carrying the non-fatal warnings collected before the failure (e.g. an unreadable linked SCSS file) — the same warnings a successful build would report. See each language's section for the exact exception type.
 
-**Node.js/WASM does not expose `build`** — it has no filesystem access, so it can't resolve layouts, includes, or linked SCSS/CSS. Use the `inky` CLI for the full pipeline from a Node project (e.g. shell out to `inky build`), or the Node/WASM binding directly for `transform`/`transformInline`/`transformWithData`/`transformHybrid`/`toPlainText`/`migrate`/`validate`, which remain available in-process. A resolver-callback design for in-process pipeline support in Node is planned but not yet implemented.
+**Node.js/WASM does not expose `build`** — it has no filesystem access, so it can't resolve layouts, includes, or linked SCSS/CSS. Use the `inky` CLI for the full pipeline from a Node project (e.g. shell out to `inky build`), or the Node/WASM binding directly for `transform`/`transformInline`/`transformWithData`/`transformHybrid`/`toPlainText`/`migrate`/`validate`, which remain available in-process. Node has `componentsUsed(html)` in place of the `components` field of a build result. A resolver-callback design for in-process pipeline support in Node is planned but not yet implemented.
 
 ---
 
@@ -109,9 +176,18 @@ const result = inky.migrateWithDetails('<columns large="6">Content</columns>');
 
 // Validate
 const diagnostics = inky.validate('<button>No href</button>');
-// [{ severity: "error", rule: "button-no-href", message: "..." }]
+// [{ severity: "error", rule: "button-no-href", message: "...", line: 1, column: 1,
+//    element: "<button>", fix: "..." }]
 
 const diagnostics16 = inky.validate(html, { columns: 16 });
+const partial = inky.validate(html, { fragment: true, disable: ["insecure-link"] });
+
+// The component reference, the rules, and the components a template uses
+const components = inky.components();
+const rules = inky.rules();
+const used = inky.componentsUsed('<callout>Hi</callout><blockquote>Q</blockquote>');
+// [{ tag: "callout", count: 1, html_element: false },
+//  { tag: "blockquote", count: 1, html_element: true }]
 
 // Version
 console.log(inky.version()); // "2.0.0"
@@ -123,9 +199,17 @@ Type definitions are included. Key types:
 
 ```ts
 interface TransformOptions { columns?: number; }
-interface ValidateOptions { columns?: number; }
-interface Diagnostic { severity: "warning" | "error"; rule: string; message: string; }
-interface MigrateResult { html: string; changes: string[]; }
+interface ValidateOptions { columns?: number; disable?: string[]; fragment?: boolean; }
+interface Diagnostic {
+  severity: "warning" | "error"; rule: string; message: string;
+  line?: number; column?: number; element?: string; fix?: string;
+}
+interface MigrateResult { html: string; changes: string[]; notes: string[]; }
+interface ComponentInfo { tag: string; summary: string; since: "v1" | "v2"; aliases: string[];
+  html_element: boolean; attributes: ComponentAttribute[]; example: string; }
+interface ComponentUse { tag: string; count: number; html_element: boolean; }
+interface RuleInfo { id: string; severity: "warning" | "error"; stage: "source" | "output";
+  summary: string; fix: string; whole_email: boolean; }
 ```
 
 ---
@@ -220,10 +304,19 @@ $html = Inky::migrate('<columns large="6">Content</columns>');
 $result = Inky::migrateWithDetails('<columns large="6">Content</columns>');
 // $result['html']    => '<column lg="6">Content</column>'
 // $result['changes'] => ['<columns> -> <column>', ...]
+// $result['notes']   => things migrate left for you to look at, such as a plain
+//                       <blockquote>, which is a component in v2
 
 // Validate
 $diagnostics = Inky::validate('<button>No href</button>');
-// [['severity' => 'error', 'rule' => 'button-no-href', 'message' => '...']]
+// [['severity' => 'error', 'rule' => 'button-no-href', 'message' => '...',
+//   'line' => 1, 'column' => 1, 'element' => '<button>', 'fix' => '...']]
+
+$diagnostics = Inky::validate($html, ['fragment' => true, 'disable' => ['insecure-link']]);
+
+// The component reference and the rules
+$components = Inky::components();
+$rules = Inky::rules();
 
 // Version
 echo Inky::version(); // "2.0.0"
@@ -244,6 +337,7 @@ try {
     echo $result->html;
     echo $result->text;      // null unless 'plain_text' => true was passed
     print_r($result->warnings);
+    print_r($result->components); // [['tag' => 'button', 'count' => 2, 'html_element' => true], ...]
 } catch (BuildException $e) {
     echo $e->getMessage();
     print_r($e->warnings);   // non-fatal notes collected before the failure
@@ -310,7 +404,14 @@ result = inky.migrate_with_details('<columns large="6">Content</columns>')
 
 # Validate
 diagnostics = inky.validate('<button>No href</button>')
-# [{'severity': 'error', 'rule': 'button-no-href', 'message': '...'}]
+# [{'severity': 'error', 'rule': 'button-no-href', 'message': '...',
+#   'line': 1, 'column': 1, 'element': '<button>', 'fix': '...'}]
+
+diagnostics = inky.validate(html, fragment=True, disable=["insecure-link"])
+
+# The component reference and the rules
+components = inky.components()
+rules = inky.rules()
 
 # Version
 print(inky.version())  # "2.0.0"
@@ -339,7 +440,7 @@ except InkyBuildError as e:
     print(e.warnings)       # non-fatal notes collected before the failure
 ```
 
-`inky.build(html, base_path=None, **options)` returns a `BuildResult` dataclass (`html`, `text`, `warnings`) and raises `InkyBuildError` on pipeline failure. See [Build Pipeline](#build-pipeline) for the option keys and `base_path` resolution rule.
+`inky.build(html, base_path=None, **options)` returns a `BuildResult` dataclass (`html`, `text`, `warnings`, `components`) and raises `InkyBuildError` on pipeline failure. See [Build Pipeline](#build-pipeline) for the option keys and `base_path` resolution rule.
 
 ### Errors
 
@@ -405,7 +506,14 @@ result = Inky.migrate_with_details('<columns large="6">Content</columns>')
 
 # Validate
 diagnostics = Inky.validate('<button>No href</button>')
-# [{severity: "error", rule: "button-no-href", message: "..."}]
+# [{severity: "error", rule: "button-no-href", message: "...",
+#   line: 1, column: 1, element: "<button>", fix: "..."}]
+
+diagnostics = Inky.validate(html, fragment: true, disable: ["insecure-link"])
+
+# The component reference and the rules
+components = Inky.components
+rules = Inky.rules
 
 # Version
 puts Inky.version  # "2.0.0"
@@ -434,7 +542,7 @@ rescue Inky::BuildError => e
 end
 ```
 
-`Inky.build(html, base_path: nil, **options)` returns a `BuildResult` struct (`html`, `text`, `warnings`) and raises `Inky::BuildError` on pipeline failure. See [Build Pipeline](#build-pipeline) for the option keys and `base_path` resolution rule.
+`Inky.build(html, base_path: nil, **options)` returns a `BuildResult` struct (`html`, `text`, `warnings`, `components`) and raises `Inky::BuildError` on pipeline failure. See [Build Pipeline](#build-pipeline) for the option keys and `base_path` resolution rule.
 
 ### Errors
 
@@ -447,6 +555,8 @@ General functions raise `Inky::Error` (a `StandardError` subclass) if the native
 **Package:** `github.com/foundation/inky-go`
 **Engine:** Native shared library via cgo
 **Requires:** Go with cgo enabled; a C toolchain
+
+The Go package is in its own repository. It needs a `libinky` of the same release: the functions for validate options, components and rules are in the library from 2.0.0-beta.12.
 
 ### Install
 
@@ -493,7 +603,19 @@ result, err := inky.MigrateWithDetails(`<columns large="6">Content</columns>`)
 
 // Validate
 diagnostics, err := inky.Validate(`<button>No href</button>`)
-// []Diagnostic{{Severity: "error", Rule: "button-no-href", Message: "..."}}
+// []Diagnostic{{Severity: "error", Rule: "button-no-href", Message: "...",
+//   Line: 1, Column: 1, Element: "<button>", Fix: "..."}}
+
+// Validate a part of an email, with a rule turned off
+diagnostics, err = inky.ValidateWithOptions(html, &inky.ValidateOptions{
+    Fragment: true,
+    Disable:  []string{"insecure-link"},
+})
+// err is set for an option that is not valid, such as an unknown rule id
+
+// Reference lists
+components, err := inky.Components() // []ComponentInfo: Tag, Summary, Attributes, Example...
+rules, err := inky.Rules()           // []RuleInfo: ID, Severity, Summary, Fix, WholeEmail
 
 // Version
 fmt.Println(inky.Version()) // "2.0.0"
@@ -522,13 +644,26 @@ if err != nil {
 fmt.Println(result.HTML)
 fmt.Println(result.Text) // "" unless PlainText: true was set
 fmt.Println(result.Warnings)
+fmt.Println(result.Components) // []ComponentUse: Tag, Count, HTMLElement
 ```
+
+A part of an email, with the component styles only and a theme:
+
+```go
+result, err := inky.Build(partHTML, "", &inky.BuildOptions{
+    Fragment:         true,
+    FrameworkCSSMode: inky.FrameworkCSSComponents,
+    Variables:        map[string]string{"primary-color": "#F97318"},
+})
+```
+
+`FrameworkCSSMode` is `FrameworkCSSFull`, `FrameworkCSSComponents` or `FrameworkCSSNone`. When it is set, the `FrameworkCSS` bool is not used.
 
 `Build(html, basePath string, options *BuildOptions) (BuildResult, error)` returns a `*BuildError` on pipeline failure (satisfies the `error` interface; carries `.Warnings`). `BuildOptions.InlineCSS` and `.FrameworkCSS` are `*bool` — `nil` means "use the engine default (`true`)"; a pointer to `false` disables the feature. See [Build Pipeline](#build-pipeline) for the remaining option keys and the `basePath` resolution rule.
 
 ### Errors
 
-`Transform`, `TransformInline`, `TransformWithData`, `TransformHybrid`, `ToPlainText`, `Migrate`, and `Version` return bare strings with no error (a native failure yields an empty string). `MigrateWithDetails` and `Validate` return `(T, error)` for JSON-decode failures. `Build` returns `(BuildResult, error)`, where the error is `*BuildError` on pipeline failure.
+`Transform`, `TransformInline`, `TransformWithData`, `TransformHybrid`, `ToPlainText`, `Migrate`, and `Version` return bare strings with no error (a native failure yields an empty string). `MigrateWithDetails`, `Validate`, `Components` and `Rules` return `(T, error)` for JSON-decode failures. `ValidateWithOptions` also returns an error for an option that is not valid. `Build` returns `(BuildResult, error)`, where the error is `*BuildError` on pipeline failure.
 
 ---
 

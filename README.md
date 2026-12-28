@@ -71,7 +71,7 @@ The full build pipeline (layouts, includes, data merge, framework CSS, component
 
 - **Rust rewrite** — fast, single binary, cross-platform
 - **Modern syntax** — attributes over classes (`size="small"` instead of `class="small"`)
-- **27 components** — layout, buttons, cards, alerts, hero sections, social links, video, and more
+- **28 components** — layout, buttons, cards, alerts, hero sections, social links, video, and more
 - **CSS inlining** — built-in, enabled by default
 - **SCSS framework** — responsive email styles with per-template variable overrides
 - **Layouts & includes** — `<layout>`, `<include>`, custom `<ink-*>` components, and template variables
@@ -83,7 +83,9 @@ The full build pipeline (layouts, includes, data merge, framework CSS, component
 - **Template friendly** — auto-preserves ERB, Jinja2, Handlebars, and other merge tag syntax
 - **Plain text generation** — auto-generate `.txt` multipart email version (`--plain-text`)
 - **Spam checker** — `inky spam-check` detects common spam triggers
-- **22 validation rules** — links, accessibility, rendering quirks, Gmail clipping, spam detection
+- **28 validation rules** — links, accessibility, rendering quirks, Gmail clipping, spam detection. Each finding has a line, a column and a fix
+- **Built for AI agents** — `inky components --json` and `inky rules --json` give the facts, every finding says how to fix it, and each package ships an `AGENTS.md`
+- **Parts of an email** — `--fragment` and `--components-css` build a block for a system that has its own layout
 - **Per-template data** — point `--data` at a directory to auto-pair JSON files with templates
 - **Migration tool** — `inky migrate` converts v1 syntax to v2 automatically
 - **Language bindings** — Node.js, PHP, Python, Ruby, Go
@@ -91,13 +93,14 @@ The full build pipeline (layouts, includes, data merge, framework CSS, component
 ## Documentation
 
 - **[Getting Started](docs/getting-started.md)** — Installation, CLI usage, first template
-- **[Component Reference](docs/components.md)** — All 27 components with examples
+- **[Component Reference](docs/components.md)** — All 28 components with examples
 - **[Style Reference](docs/styles.md)** — SCSS variables for colors, typography, layout, and more
 - **[Email Development Guide](docs/email-guide.md)** — CSS support, Outlook quirks, images, testing, and best practices
 - **[Email Client Compatibility](docs/compatibility.md)** — Support matrix across desktop, webmail, and mobile
 - **[Data Merging](docs/data-merging.md)** — Merge JSON data into templates
 - **[Hybrid Output](docs/hybrid-output.md)** — `<div>` layout with Outlook fallbacks
 - **[Migration Guide](docs/migration.md)** — Upgrading from v1 to v2
+- **[Guide for AI Agents](docs/agents.md)** — The rules for an agent that writes or edits templates
 - **[Language Bindings](docs/bindings.md)** — Node.js, PHP, Python, Ruby, Go
 - **[Troubleshooting](docs/troubleshooting.md)** — Common issues and how to fix them
 
