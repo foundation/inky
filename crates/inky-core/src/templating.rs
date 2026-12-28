@@ -1,10 +1,14 @@
 use minijinja::value::{Serde, Value};
-use minijinja::{Environment, UndefinedBehavior};
+use minijinja::{AutoEscape, Environment, Error, Output, State, UndefinedBehavior};
 use serde_json::Value as JsonValue;
 
 use crate::InkyError;
 
 /// Render a MiniJinja template string with the provided JSON data.
+///
+/// A value is escaped for HTML where it is inserted, in text and in
+/// attributes, so a value from a person cannot add markup. A template marks
+/// a value that is HTML with the `safe` filter: `{{ body | safe }}`.
 ///
 /// When `strict` is false (the default), missing variables render as empty strings.
 /// When `strict` is true, missing variables cause an error.
@@ -14,6 +18,12 @@ pub fn render_template(
     strict: bool,
 ) -> Result<String, InkyError> {
     let mut env = Environment::new();
+    // The template is an email: escape every value for HTML. Without this,
+    // the engine decides by file extension, and the template has no name.
+    env.set_auto_escape_callback(|_| AutoEscape::Html);
+    env.set_formatter(format_value);
+    env.add_filter("e", escape_filter);
+    env.add_filter("escape", escape_filter);
     if strict {
         env.set_undefined_behavior(UndefinedBehavior::Strict);
     } else {
@@ -30,6 +40,49 @@ pub fn render_template(
     let ctx = Value::from(Serde(data));
     tmpl.render(ctx)
         .map_err(|e| InkyError::Template(format!("Template render error: {}", e)))
+}
+
+/// Escape a string for HTML text and for a quoted attribute. The engine's
+/// own escape also encodes `/`, which would write every link of an email as
+/// `https:&#x2f;&#x2f;...`: valid, but a form that spam filters distrust.
+fn escape_html(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#x27;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+/// Write a value into the email: a string is escaped unless the template
+/// marked it as HTML. Other values are written by the engine.
+fn format_value(out: &mut Output, state: &mut State, value: &Value) -> Result<(), Error> {
+    match value.as_str() {
+        Some(text) if !value.is_safe() && matches!(state.auto_escape(), AutoEscape::Html) => {
+            out.write_str(&escape_html(text)).map_err(Error::from)
+        }
+        _ => minijinja::escape_formatter(out, state, value),
+    }
+}
+
+/// The `e` and `escape` filters, with the same escaping as a plain value.
+/// The result is marked as HTML, so it is not escaped a second time.
+fn escape_filter(value: Value) -> Value {
+    if value.is_safe() {
+        return value;
+    }
+    let text = match value.as_str() {
+        Some(text) => text.to_string(),
+        None if value.is_undefined() || value.is_none() => String::new(),
+        None => value.to_string(),
+    };
+    Value::from_safe_string(escape_html(&text))
 }
 
 #[cfg(test)]
