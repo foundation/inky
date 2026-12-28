@@ -1,0 +1,59 @@
+// Inky Email Framework
+// get.foundation/inky/
+// Licensed under MIT Open Source
+
+////
+/// @group blockquote
+////
+
+table.blockquote {
+  border-left: $blockquote-border;
+  margin-bottom: $blockquote-margin-bottom;
+  Margin-bottom: $blockquote-margin-bottom;
+
+  @if $blockquote-background != transparent {
+    background: $blockquote-background;
+  }
+}
+
+td.blockquote-inner {
+  padding: $blockquote-padding;
+  font-style: $blockquote-font-style;
+
+  // The quote ends where its last paragraph ends
+  p:last-child {
+    margin-bottom: 0;
+    Margin-bottom: 0;
+  }
+}
+
+td.blockquote-cite {
+  padding: $blockquote-padding;
+  padding-top: $blockquote-cite-gap;
+  font-size: $blockquote-cite-font-size;
+  color: $blockquote-cite-color;
+
+  a {
+    color: $blockquote-cite-color;
+  }
+}
+
+@mixin blockquote-filled {
+  td.blockquote-inner {
+    padding: $blockquote-padding-filled;
+  }
+
+  td.blockquote-cite {
+    padding: 0 $blockquote-padding-filled $blockquote-padding-filled;
+  }
+}
+
+@if $blockquote-background != transparent {
+  table.blockquote {
+    @include blockquote-filled;
+  }
+} @else {
+  table.blockquote.has-background {
+    @include blockquote-filled;
+  }
+}

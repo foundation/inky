@@ -67,6 +67,22 @@ const SCSS_FILES: &[(&str, &str)] = &[
         include_str!("../scss/components/_divider.scss"),
     ),
     (
+        "components/_blockquote.scss",
+        include_str!("../scss/components/_blockquote.scss"),
+    ),
+    (
+        "components/_alert.scss",
+        include_str!("../scss/components/_alert.scss"),
+    ),
+    (
+        "components/_card.scss",
+        include_str!("../scss/components/_card.scss"),
+    ),
+    (
+        "components/_badge.scss",
+        include_str!("../scss/components/_badge.scss"),
+    ),
+    (
         "components/_dark-mode.scss",
         include_str!("../scss/components/_dark-mode.scss"),
     ),

@@ -2,7 +2,8 @@ use super::El;
 
 /// `<card image="photo.jpg" title="Card Title" href="...">Card body text</card>`
 ///
-/// Renders a card component with optional image, title, and body content.
+/// A card with an optional image, title and body. The look comes from the
+/// stylesheet (`$card-*` variables).
 pub fn make_card(el: &El) -> String {
     let attrs = el.attrs();
     let image = el.attr("image");
@@ -36,21 +37,18 @@ pub fn make_card(el: &El) -> String {
     // Optional title row
     if let Some(title_text) = title {
         content.push_str(&format!(
-            r#"<tr><td class="card-title" style="padding: 16px 16px 0 16px; font-weight: bold; font-size: 18px;">{}</td></tr>"#,
+            r#"<tr><td class="card-title">{}</td></tr>"#,
             title_text
         ));
     }
 
     // Body content row
     if !inner.trim().is_empty() {
-        content.push_str(&format!(
-            r#"<tr><td class="card-body" style="padding: 16px;">{}</td></tr>"#,
-            inner
-        ));
+        content.push_str(&format!(r#"<tr><td class="card-body">{}</td></tr>"#, inner));
     }
 
     format!(
-        r#"<table role="presentation"{} class="{}" width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e0e0e0; border-radius: 4px; overflow: hidden;"><tbody>{}</tbody></table>"#,
+        r#"<table role="presentation"{} class="{}" width="100%" cellpadding="0" cellspacing="0"><tbody>{}</tbody></table>"#,
         attrs, class_str, content
     )
 }

@@ -1,0 +1,18 @@
+// Inky Email Framework
+// get.foundation/inky/
+// Licensed under MIT Open Source
+
+////
+/// @group badge
+////
+
+.badge {
+  display: inline-block;
+  padding: $badge-padding;
+  background: $badge-background;
+  color: $badge-color;
+  border-radius: $badge-radius;
+  font-size: $badge-font-size;
+  font-weight: $badge-font-weight;
+  line-height: $badge-line-height;
+}

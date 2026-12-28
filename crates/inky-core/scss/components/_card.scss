@@ -1,0 +1,34 @@
+// Inky Email Framework
+// get.foundation/inky/
+// Licensed under MIT Open Source
+
+////
+/// @group card
+////
+
+table.card {
+  border: $card-border;
+  border-radius: $card-radius;
+  overflow: hidden;
+  margin-bottom: $card-margin-bottom;
+  Margin-bottom: $card-margin-bottom;
+
+  @if $card-background != transparent {
+    background: $card-background;
+  }
+}
+
+td.card-title {
+  padding: $card-padding $card-padding 0 $card-padding;
+  font-weight: $card-title-font-weight;
+  font-size: $card-title-font-size;
+}
+
+td.card-body {
+  padding: $card-padding;
+
+  p:last-child {
+    margin-bottom: 0;
+    Margin-bottom: 0;
+  }
+}

@@ -248,57 +248,57 @@
     {
       "name": "badge: basic badge",
       "input": "<badge color=\"#e74c3c\">New</badge>",
-      "expected": "<span class=\"badge\" style=\"display: inline-block; padding: 2px 8px; background-color: #e74c3c; color: #ffffff; border-radius: 12px; font-size: 12px; font-weight: bold; line-height: 1.4;\">New</span>"
+      "expected": "<span class=\"badge\" style=\"background-color: #e74c3c;\">New</span>"
     },
     {
       "name": "badge: with custom text color",
       "input": "<badge color=\"#f0f0f0\" text-color=\"#333333\">Sale</badge>",
-      "expected": "<span class=\"badge\" style=\"display: inline-block; padding: 2px 8px; background-color: #f0f0f0; color: #333333; border-radius: 12px; font-size: 12px; font-weight: bold; line-height: 1.4;\">Sale</span>"
+      "expected": "<span class=\"badge\" style=\"background-color: #f0f0f0; color: #333333;\">Sale</span>"
     },
     {
       "name": "alert: success alert",
       "input": "<alert type=\"success\">Done!</alert>",
-      "expected": "<table role=\"presentation\" class=\"alert alert-success\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td style=\"padding: 12px 16px; background-color: #dff0d8; border-radius: 4px;\">Done!</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"alert alert-success\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"alert-inner\">Done!</td></tr></tbody></table>"
     },
     {
       "name": "alert: warning alert",
       "input": "<alert type=\"warning\">Caution!</alert>",
-      "expected": "<table role=\"presentation\" class=\"alert alert-warning\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td style=\"padding: 12px 16px; background-color: #fcf8e3; border-radius: 4px;\">Caution!</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"alert alert-warning\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"alert-inner\">Caution!</td></tr></tbody></table>"
     },
     {
       "name": "alert: error alert",
       "input": "<alert type=\"error\">Failed!</alert>",
-      "expected": "<table role=\"presentation\" class=\"alert alert-error\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td style=\"padding: 12px 16px; background-color: #f2dede; border-radius: 4px;\">Failed!</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"alert alert-error\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"alert-inner\">Failed!</td></tr></tbody></table>"
     },
     {
       "name": "alert: info alert (default)",
       "input": "<alert type=\"info\">Note</alert>",
-      "expected": "<table role=\"presentation\" class=\"alert alert-info\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td style=\"padding: 12px 16px; background-color: #d9edf7; border-radius: 4px;\">Note</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"alert alert-info\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"alert-inner\">Note</td></tr></tbody></table>"
     },
     {
       "name": "blockquote: with citation",
       "input": "<blockquote cite=\"Author\">Some quote</blockquote>",
-      "expected": "<table role=\"presentation\" class=\"blockquote\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-left: 4px solid #cccccc;\"><tbody><tr><td style=\"padding: 0 0 0 16px; font-style: italic;\">Some quote</td></tr><tr><td style=\"padding: 8px 0 0 16px; font-size: 14px; color: #999999;\">&mdash; Author</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"blockquote\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"blockquote-inner\">Some quote</td></tr><tr><td class=\"blockquote-cite\">&mdash; Author</td></tr></tbody></table>"
     },
     {
       "name": "blockquote: without citation",
       "input": "<blockquote>Some quote</blockquote>",
-      "expected": "<table role=\"presentation\" class=\"blockquote\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-left: 4px solid #cccccc;\"><tbody><tr><td style=\"padding: 0 0 0 16px; font-style: italic;\">Some quote</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"blockquote\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"blockquote-inner\">Some quote</td></tr></tbody></table>"
     },
     {
       "name": "blockquote: with custom color",
       "input": "<blockquote color=\"#3498db\">Styled quote</blockquote>",
-      "expected": "<table role=\"presentation\" class=\"blockquote\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-left: 4px solid #3498db;\"><tbody><tr><td style=\"padding: 0 0 0 16px; font-style: italic;\">Styled quote</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"blockquote\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-left-color: #3498db;\"><tbody><tr><td class=\"blockquote-inner\">Styled quote</td></tr></tbody></table>"
     },
     {
       "name": "card: with image and title",
       "input": "<card title=\"My Card\" image=\"photo.jpg\">Body text</card>",
-      "expected": "<table role=\"presentation\" class=\"card\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border: 1px solid #e0e0e0; border-radius: 4px; overflow: hidden;\"><tbody><tr><td class=\"card-image\"><img src=\"photo.jpg\" alt=\"\" width=\"100%\" style=\"display: block; border: 0;\"></td></tr><tr><td class=\"card-title\" style=\"padding: 16px 16px 0 16px; font-weight: bold; font-size: 18px;\">My Card</td></tr><tr><td class=\"card-body\" style=\"padding: 16px;\">Body text</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"card\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"card-image\"><img src=\"photo.jpg\" alt=\"\" width=\"100%\" style=\"display: block; border: 0;\"></td></tr><tr><td class=\"card-title\">My Card</td></tr><tr><td class=\"card-body\">Body text</td></tr></tbody></table>"
     },
     {
       "name": "card: body only",
       "input": "<card>Body text</card>",
-      "expected": "<table role=\"presentation\" class=\"card\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border: 1px solid #e0e0e0; border-radius: 4px; overflow: hidden;\"><tbody><tr><td class=\"card-body\" style=\"padding: 16px;\">Body text</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"card\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"card-body\">Body text</td></tr></tbody></table>"
     },
     {
       "name": "accordion: with items",
@@ -333,37 +333,37 @@
     {
       "name": "card: with href links image",
       "input": "<card title=\"Click Me\" image=\"photo.jpg\" href=\"https://example.com\">Body</card>",
-      "expected": "<table role=\"presentation\" class=\"card\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border: 1px solid #e0e0e0; border-radius: 4px; overflow: hidden;\"><tbody><tr><td class=\"card-image\"><a href=\"https://example.com\" target=\"_blank\"><img src=\"photo.jpg\" alt=\"\" width=\"100%\" style=\"display: block; border: 0;\"></a></td></tr><tr><td class=\"card-title\" style=\"padding: 16px 16px 0 16px; font-weight: bold; font-size: 18px;\">Click Me</td></tr><tr><td class=\"card-body\" style=\"padding: 16px;\">Body</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"card\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"card-image\"><a href=\"https://example.com\" target=\"_blank\"><img src=\"photo.jpg\" alt=\"\" width=\"100%\" style=\"display: block; border: 0;\"></a></td></tr><tr><td class=\"card-title\">Click Me</td></tr><tr><td class=\"card-body\">Body</td></tr></tbody></table>"
     },
     {
       "name": "card: title only",
       "input": "<card title=\"Just a Title\"></card>",
-      "expected": "<table role=\"presentation\" class=\"card\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border: 1px solid #e0e0e0; border-radius: 4px; overflow: hidden;\"><tbody><tr><td class=\"card-title\" style=\"padding: 16px 16px 0 16px; font-weight: bold; font-size: 18px;\">Just a Title</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"card\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"card-title\">Just a Title</td></tr></tbody></table>"
     },
     {
       "name": "alert: with HTML content",
       "input": "<alert type=\"error\"><strong>Error:</strong> Something went wrong</alert>",
-      "expected": "<table role=\"presentation\" class=\"alert alert-error\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td style=\"padding: 12px 16px; background-color: #f2dede; border-radius: 4px;\"><strong>Error:</strong> Something went wrong</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"alert alert-error\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"alert-inner\"><strong>Error:</strong> Something went wrong</td></tr></tbody></table>"
     },
     {
       "name": "alert: with custom color override",
       "input": "<alert type=\"info\" color=\"#abcdef\">Custom colored</alert>",
-      "expected": "<table role=\"presentation\" class=\"alert alert-info\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td style=\"padding: 12px 16px; background-color: #abcdef; border-radius: 4px;\">Custom colored</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"alert alert-info\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"alert-inner\" style=\"background-color: #abcdef;\">Custom colored</td></tr></tbody></table>"
     },
     {
       "name": "badge: default color",
       "input": "<badge>Default</badge>",
-      "expected": "<span class=\"badge\" style=\"display: inline-block; padding: 2px 8px; background-color: #333333; color: #ffffff; border-radius: 12px; font-size: 12px; font-weight: bold; line-height: 1.4;\">Default</span>"
+      "expected": "<span class=\"badge\">Default</span>"
     },
     {
       "name": "badge: with class",
       "input": "<badge color=\"#27ae60\" class=\"status\">Active</badge>",
-      "expected": "<span class=\"badge status\" style=\"display: inline-block; padding: 2px 8px; background-color: #27ae60; color: #ffffff; border-radius: 12px; font-size: 12px; font-weight: bold; line-height: 1.4;\">Active</span>"
+      "expected": "<span class=\"badge status\" style=\"background-color: #27ae60;\">Active</span>"
     },
     {
       "name": "blockquote: with HTML content",
       "input": "<blockquote cite=\"Shakespeare\"><em>To be or not to be</em>, that is the question.</blockquote>",
-      "expected": "<table role=\"presentation\" class=\"blockquote\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-left: 4px solid #cccccc;\"><tbody><tr><td style=\"padding: 0 0 0 16px; font-style: italic;\"><em>To be or not to be</em>, that is the question.</td></tr><tr><td style=\"padding: 8px 0 0 16px; font-size: 14px; color: #999999;\">&mdash; Shakespeare</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"blockquote\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"blockquote-inner\"><em>To be or not to be</em>, that is the question.</td></tr><tr><td class=\"blockquote-cite\">&mdash; Shakespeare</td></tr></tbody></table>"
     },
     {
       "name": "preview: with HTML entities",
@@ -378,12 +378,12 @@
     {
       "name": "alert: data attribute passthrough",
       "input": "<alert type=\"info\" data-testid=\"my-alert\">Test</alert>",
-      "expected": "<table role=\"presentation\" data-testid=\"my-alert\" class=\"alert alert-info\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td style=\"padding: 12px 16px; background-color: #d9edf7; border-radius: 4px;\">Test</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" data-testid=\"my-alert\" class=\"alert alert-info\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"alert-inner\">Test</td></tr></tbody></table>"
     },
     {
       "name": "card: data attribute passthrough",
       "input": "<card data-id=\"123\" title=\"Test\">Content</card>",
-      "expected": "<table role=\"presentation\" data-id=\"123\" class=\"card\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border: 1px solid #e0e0e0; border-radius: 4px; overflow: hidden;\"><tbody><tr><td class=\"card-title\" style=\"padding: 16px 16px 0 16px; font-weight: bold; font-size: 18px;\">Test</td></tr><tr><td class=\"card-body\" style=\"padding: 16px;\">Content</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" data-id=\"123\" class=\"card\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"card-title\">Test</td></tr><tr><td class=\"card-body\">Content</td></tr></tbody></table>"
     }
   ]
 }

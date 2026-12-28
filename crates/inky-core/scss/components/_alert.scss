@@ -1,0 +1,39 @@
+// Inky Email Framework
+// get.foundation/inky/
+// Licensed under MIT Open Source
+@use "sass:color";
+
+////
+/// @group alert
+////
+
+$alert-box-types: (
+  info: $alert-box-info,
+  success: $alert-box-success,
+  warning: $alert-box-warning,
+  error: $alert-box-error,
+) !default;
+
+// A button with the alert color is `table.button.alert`: leave it alone.
+table.alert:not(.button) {
+  margin-bottom: $alert-box-margin-bottom;
+  Margin-bottom: $alert-box-margin-bottom;
+}
+
+td.alert-inner {
+  padding: $alert-box-padding;
+  border-radius: $alert-box-radius;
+  color: $alert-box-color;
+  background: color.scale($alert-box-info, $lightness: $alert-box-background-fade);
+
+  p:last-child {
+    margin-bottom: 0;
+    Margin-bottom: 0;
+  }
+}
+
+@each $type, $color in $alert-box-types {
+  table.alert-#{$type} td.alert-inner {
+    background: color.scale($color, $lightness: $alert-box-background-fade);
+  }
+}

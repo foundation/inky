@@ -2,23 +2,29 @@ use super::El;
 
 /// `<badge color="#e74c3c">New</badge>`
 ///
-/// Renders a small inline badge/pill label, useful for status indicators or tags.
+/// A small pill label for a status or a tag. The look comes from the
+/// stylesheet (`$badge-*` variables); the `color` (background) and
+/// `text-color` attributes are written inline.
 pub fn make_badge(el: &El) -> String {
     let attrs = el.attrs();
-    let color = el
-        .css_attr("color")
-        .unwrap_or_else(|| "#333333".to_string());
-    let text_color = el
-        .css_attr("text-color")
-        .unwrap_or_else(|| "#ffffff".to_string());
     let inner = el.inner();
 
     let mut classes = vec!["badge".to_string()];
     classes.extend(el.classes());
     let class_str = classes.join(" ");
 
-    format!(
-        r#"<span{} class="{}" style="display: inline-block; padding: 2px 8px; background-color: {}; color: {}; border-radius: 12px; font-size: 12px; font-weight: bold; line-height: 1.4;">{}</span>"#,
-        attrs, class_str, color, text_color, inner
-    )
+    let mut styles = Vec::new();
+    if let Some(color) = el.css_attr("color") {
+        styles.push(format!("background-color: {color};"));
+    }
+    if let Some(color) = el.css_attr("text-color") {
+        styles.push(format!("color: {color};"));
+    }
+    let style = if styles.is_empty() {
+        String::new()
+    } else {
+        format!(r#" style="{}""#, styles.join(" "))
+    };
+
+    format!(r#"<span{attrs} class="{class_str}"{style}>{inner}</span>"#)
 }

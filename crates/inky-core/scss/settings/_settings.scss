@@ -19,6 +19,9 @@
 // 1. Global
 // ---------
 
+// Rules for the page itself (html, body) and for plain text elements.
+// The components-only stylesheet turns them off.
+$inky-page-styles: true !default;
 $primary-color: #1a73b5 !default;
 $secondary-color: #777777 !default;
 $success-color: #3adb76 !default;
@@ -153,3 +156,54 @@ $thumbnail-shadow: 0 0 0 1px rgba($black, 0.2) !default;
 $thumbnail-shadow-hover: 0 0 6px 1px rgba($primary-color, 0.5) !default;
 $thumbnail-transition: box-shadow 200ms ease-out !default;
 $thumbnail-radius: $global-radius !default;
+
+// 9. Blockquote
+// -------------
+
+$blockquote-border: 4px solid $medium-gray !default;
+$blockquote-padding: 0 0 0 $global-padding !default;
+$blockquote-background: transparent !default;
+// Padding of a quote that has a background (the variable above, or the
+// `background` attribute): the text needs room on every side.
+$blockquote-padding-filled: $global-padding !default;
+$blockquote-font-style: normal !default;
+$blockquote-margin-bottom: $global-margin !default;
+$blockquote-cite-color: $dark-gray !default;
+$blockquote-cite-font-size: 14px !default;
+$blockquote-cite-gap: 8px !default;
+
+// 10. Alert
+// ---------
+// The component, not the alert color: the names start with $alert-box.
+
+$alert-box-padding: 12px $global-padding !default;
+$alert-box-radius: $global-radius !default;
+$alert-box-margin-bottom: $global-margin !default;
+$alert-box-color: $global-font-color !default;
+$alert-box-background-fade: 85% !default;
+$alert-box-info: $primary-color !default;
+$alert-box-success: $success-color !default;
+$alert-box-warning: $warning-color !default;
+$alert-box-error: $alert-color !default;
+
+// 11. Card
+// --------
+
+$card-background: transparent !default;
+$card-border: 1px solid #e0e0e0 !default;
+$card-radius: $global-radius !default;
+$card-padding: $global-padding !default;
+$card-margin-bottom: $global-margin !default;
+$card-title-font-size: 18px !default;
+$card-title-font-weight: bold !default;
+
+// 12. Badge
+// ---------
+
+$badge-background: #333333 !default;
+$badge-color: $white !default;
+$badge-padding: 2px 8px !default;
+$badge-radius: 12px !default;
+$badge-font-size: 12px !default;
+$badge-font-weight: bold !default;
+$badge-line-height: 1.4 !default;
