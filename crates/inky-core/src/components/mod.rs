@@ -14,7 +14,7 @@ mod hero;
 mod inky;
 mod menu;
 mod outlook;
-mod preview;
+pub(crate) mod preview;
 mod row;
 mod social;
 mod spacer;
@@ -133,6 +133,7 @@ fn component_table(config: &Config) -> Vec<(&str, ComponentFn)> {
             outlook::make_not_outlook(el)
         }),
         (c.video.as_str(), |el, _| video::make_video(el)),
+        (c.preheader.as_str(), |el, _| preview::make_preview(el)),
         (c.preview.as_str(), |el, _| preview::make_preview(el)),
         (c.hero.as_str(), |el, _| hero::make_hero(el)),
         (c.social.as_str(), |el, _| social::make_social(el)),

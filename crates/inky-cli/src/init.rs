@@ -196,7 +196,7 @@ const LAYOUT_DEFAULT: &str = r#"<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Tra
   -->
 </head>
 <body>
-  <span class="preheader">$preheader|$</span>
+  <preheader>$preheader|$</preheader>
   <table class="body" data-made-with-inky>
     <tr>
       <td class="center" align="center" valign="top">

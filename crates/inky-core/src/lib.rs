@@ -56,6 +56,16 @@ impl Inky {
         // content (including <image> tags) is truly untouched
         let (raws, html) = extract_raws(&html);
 
+        // Take <preview> out of the flow: it is placed first in the body
+        // after rendering, wherever the author wrote it
+        let (preview, html) = components::preview::take_previews(
+            &html,
+            &[
+                &self.config.components.preheader,
+                &self.config.components.preview,
+            ],
+        );
+
         // Pre-process <image> tags (html5ever converts <image> to <img>)
         let html = preprocess_image_tags(&html);
 
@@ -72,6 +82,13 @@ impl Inky {
 
         // Restore protected content
         let current = restore_block_grid_tds(&current);
+        let current = match preview {
+            Some(text) => components::preview::place_preheader(
+                &current,
+                &components::preview::preheader(&text),
+            ),
+            None => current,
+        };
         let current = re_inject_raws(&current, &raws);
         restore_merge_tags(&current, &merge_tags)
     }

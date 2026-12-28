@@ -39,6 +39,9 @@ pub struct ComponentNames {
     pub outlook: String,
     pub not_outlook: String,
     pub video: String,
+    /// The preview line of the inbox. `<preheader>` is the name in the
+    /// documentation; `preview` is the other name Inky accepts for it.
+    pub preheader: String,
     pub preview: String,
     pub hero: String,
     pub social: String,
@@ -84,6 +87,7 @@ impl ComponentNames {
             outlook: "outlook".into(),
             not_outlook: "not-outlook".into(),
             video: "video".into(),
+            preheader: "preheader".into(),
             preview: "preview".into(),
             hero: "hero".into(),
             social: "social".into(),
@@ -123,6 +127,7 @@ impl Default for ComponentNames {
             outlook: "outlook".into(),
             not_outlook: "not-outlook".into(),
             video: "video".into(),
+            preheader: "preheader".into(),
             preview: "preview".into(),
             hero: "hero".into(),
             social: "social".into(),
@@ -161,6 +166,7 @@ impl ComponentNames {
             &self.outlook as &str,
             &self.not_outlook as &str,
             &self.video as &str,
+            &self.preheader as &str,
             &self.preview as &str,
             &self.hero as &str,
             &self.social as &str,

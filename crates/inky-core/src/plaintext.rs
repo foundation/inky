@@ -50,8 +50,17 @@ fn process_node(node_id: ego_tree::NodeId, doc: &Html, ctx: &mut Context) {
             if ctx.in_pre {
                 ctx.push(text);
             } else {
-                // Collapse whitespace
-                let collapsed = collapse_whitespace(text);
+                // Collapse whitespace. The padding after a preheader is
+                // made of characters with no width: it is not text.
+                let visible = text.replace(['\u{34f}', '\u{200c}'], "");
+                let collapsed = if visible.chars().all(|c| c == '\u{a0}' || c.is_whitespace())
+                    && visible.contains('\u{a0}')
+                    && visible.len() != text.len()
+                {
+                    String::new()
+                } else {
+                    collapse_whitespace(&visible)
+                };
                 if !collapsed.is_empty() {
                     ctx.push(&collapsed);
                 }
