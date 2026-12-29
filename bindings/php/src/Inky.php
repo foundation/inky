@@ -45,6 +45,8 @@ class Inky
      * <style> blocks. For layouts, includes and the framework CSS, use build().
      *
      * @param array<string, mixed>|string $data Merge variables, or a JSON object as a string
+     *
+     * @throws \RuntimeException when the data is not valid JSON, or the template cannot be parsed or rendered
      */
     public static function transformWithData(string $html, array|string $data): string
     {

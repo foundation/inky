@@ -16,6 +16,8 @@ interface DriverInterface
 
     /**
      * @param string $dataJson Merge data as a JSON object
+     *
+     * @throws \RuntimeException when the data is not valid JSON, or the template cannot be parsed or rendered
      */
     public function transformWithData(string $html, string $dataJson): string;
 

@@ -109,6 +109,24 @@ assert_true('accepts data as a JSON string', str_contains($result, 'Hi Joe'));
 $result = Inky::transformWithData('<p>Hi there</p>', []);
 assert_true('accepts empty data', str_contains($result, 'Hi there'));
 
+// An email with its blanks not filled in must not come back as if it were finished.
+$message = null;
+try {
+    Inky::transformWithData('<p>Hi {{ name }}</p>', '{not json');
+} catch (\RuntimeException $e) {
+    $message = $e->getMessage();
+}
+assert_true('data that is not JSON throws', $message !== null);
+assert_true('the error names the data and the template', $message !== null && str_contains($message, 'JSON') && str_contains($message, 'template'), (string) $message);
+
+$message = null;
+try {
+    Inky::transformWithData('<p>{% if %}</p>', []);
+} catch (\RuntimeException $e) {
+    $message = $e->getMessage();
+}
+assert_true('a template that does not parse throws', $message !== null);
+
 // --- transformHybrid ---
 
 echo "transformHybrid:\n";

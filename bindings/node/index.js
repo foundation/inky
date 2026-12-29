@@ -45,6 +45,7 @@ function transformInline(html) {
  * @param {string} html - Inky template HTML with MiniJinja placeholders
  * @param {object|string} data - Merge variables, as an object or a JSON string
  * @returns {string} Transformed HTML with data merged and CSS inlined
+ * @throws {Error} When the data is not valid JSON, or the template cannot be parsed or rendered
  */
 function transformWithData(html, data) {
   const json = typeof data === "string" ? data : JSON.stringify(data);

@@ -274,7 +274,15 @@ class FfiDriver implements DriverInterface
 
     public function transformWithData(string $html, string $dataJson): string
     {
-        return $this->stringResult($this->ffi->inky_transform_with_data($html, $dataJson));
+        $ptr = $this->ffi->inky_transform_with_data($html, $dataJson);
+        // The library gives no result when it cannot merge, and no reason.
+        if ($ptr === null || FFI::isNull($ptr)) {
+            throw new RuntimeException(
+                'inky could not merge the data: the data is not valid JSON, or the template has a syntax error'
+            );
+        }
+
+        return $this->stringResult($ptr);
     }
 
     public function transformHybrid(string $html): string

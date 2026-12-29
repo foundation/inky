@@ -117,6 +117,26 @@ console.log("transformWithData:");
   assertEqual("accepts a plain object", fromObject, fromJson);
 }
 
+{
+  // An email with its blanks not filled in must not come back as if it
+  // were finished.
+  const thrown = (fn) => {
+    try {
+      fn();
+    } catch (e) {
+      return e;
+    }
+    return null;
+  };
+
+  const badData = thrown(() => transformWithData("<p>Hi {{ name }}</p>", "{not json"));
+  assert("data that is not JSON throws", badData instanceof Error, String(badData));
+  assert("the error says the data is not JSON", /Invalid data JSON/.test(String(badData && badData.message)));
+
+  const badTemplate = thrown(() => transformWithData("<p>{% if %}</p>", {}));
+  assert("a template that does not parse throws", badTemplate instanceof Error, String(badTemplate));
+}
+
 // --- transformHybrid ---
 
 console.log("transformHybrid:");

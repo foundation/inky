@@ -78,6 +78,8 @@ export function transformInline(html: string): string;
 /**
  * Merge data into a template, transform it, and inline CSS.
  * `data` is an object or a JSON string of merge variables.
+ * Throws when the data is not valid JSON, or when the template cannot be
+ * parsed or rendered.
  */
 export function transformWithData(
   html: string,
