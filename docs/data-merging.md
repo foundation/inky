@@ -68,7 +68,7 @@ inky build src/ -o dist/ --data data/
 echo '<p>Hello {{ name }}</p>' | inky build --data data.json
 ```
 
-`--data` accepts either a file or a directory. A **file** merges the same data into every template. A **directory** pairs each template with its own JSON file by name -- `data/welcome.json` merges into `src/welcome.inky`, `data/receipt.json` into `src/receipt.inky`, and so on. Templates with no matching file build without data merge.
+`--data` accepts either a file or a directory. A **file** merges the same data into every template. A **directory** pairs each template with its own JSON file by name -- `data/welcome.json` merges into `src/welcome.inky`, `data/receipt.json` into `src/receipt.inky`, and so on. Templates with no matching file build without data merge. A data file that is not valid JSON is an error for its template: the template is not built without its data.
 
 ### `inky watch` and `inky serve`
 
@@ -78,7 +78,7 @@ inky watch src/emails -o dist --data data/    # per-template data directory
 inky serve src/emails --data data/
 ```
 
-`watch` and `serve` accept `--data` the same way `build` does, including a directory of per-template files. In watch mode, Inky also watches the data file(s); when you edit `data.json` (or a file inside the data directory), the affected templates rebuild automatically. Both commands exit with an error at startup if `--data` points to a missing or unparseable path.
+`watch` and `serve` accept `--data` the same way `build` does, including a directory of per-template files. In watch mode, Inky also watches the data file(s); when you edit `data.json` (or a file inside the data directory), the affected templates rebuild automatically. Both commands exit with an error at startup if `--data` points to a missing or unparseable path. If the data stops being valid JSON while they run, they print the error and keep the last data that was read.
 
 ## Configuration
 
@@ -231,6 +231,8 @@ const html = inky.transformWithData(
 ### PHP / Python / Ruby / Go (FFI)
 
 All FFI bindings expose `inky_transform_with_data(html, data_json)` where `data_json` is a JSON string. This runs data merge and CSS inlining only -- no layouts, includes, or framework CSS.
+
+Data that is not valid JSON, and a template that MiniJinja cannot parse or render, are errors in every binding: Node throws an `Error` with the reason, and `inky_transform_with_data` returns null, which the PHP binding turns into a `RuntimeException`. An email with its blanks not filled in is never returned as the result.
 
 ```python
 import inky

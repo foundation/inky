@@ -181,7 +181,7 @@ inky watch src/emails -o dist
 inky watch src/emails -o dist --data data/
 ```
 
-Watches all `.inky` and `.html` files, plus any referenced partials and layouts. When a partial or layout changes, all templates rebuild. When a single template changes, only that file rebuilds. `watch` and `serve` accept the same `--data` (file or directory), `--hybrid`, and `--bulletproof-buttons` flags as `build`, print the same validation diagnostics, and exit with an error at startup if `--data` points to a missing or unparseable path. If a rebuild fails after a file change, the previous output is kept rather than replaced with an empty file.
+Watches all `.inky` and `.html` files, plus any referenced partials and layouts. When a partial or layout changes, all templates rebuild. When a single template changes, only that file rebuilds. `watch` and `serve` accept the same build flags as `build` (`--data`, `--columns`, `--hybrid`, `--bulletproof-buttons`, `--no-inline-css`, `--no-framework-css`, `--components-css`, `--var`, `--disable` and `--fragment`), print the same validation diagnostics, and exit with an error at startup if `--data` points to a missing or unparseable path. If a rebuild fails after a file change, the previous output is kept rather than replaced with an empty file. If the data cannot be read after a change, the error is printed and the templates keep the last data that was read.
 
 ### `inky validate`
 
@@ -552,6 +552,7 @@ Place `inky.config.json` in your project root:
   "hybrid": false,
   "plain_text": false,
   "bulletproof_buttons": false,
+  "inline_css": true,
   "framework_css": "full",
   "variables": { "primary-color": "#ff6600" },
   "fragment": false,
@@ -564,6 +565,7 @@ Optional fields:
 - `hybrid` — use hybrid `<div>` + MSO ghost table output (see [Hybrid Output](hybrid-output.md))
 - `plain_text` — generate `.txt` plain text version alongside each HTML file
 - `bulletproof_buttons` — generate VML bulletproof buttons for Outlook on all `<button>` components
+- `inline_css` — `false` leaves the CSS in its `<style>` blocks (the same as `--no-inline-css`)
 - `framework_css` — `"full"` (default), `"components"` (the grid and the components, no page or typography rules) or `"none"`. See [Component styles only](styles.md#component-styles-only)
 - `variables` — theme variables for the stylesheet, as plain values. See [Variables without a stylesheet](styles.md#variables-without-a-stylesheet)
 - `fragment` — `true` when the templates are parts of an email: the output has no `<html>`, `<head>` or `<body>`, and the rules for a whole email are skipped
@@ -571,4 +573,4 @@ Optional fields:
 
 With this in place, just run `inky build` or `inky watch` with no arguments.
 
-CLI flags always override config file values.
+CLI flags always override config file values. A value of the wrong kind, such as `"columns": "twelve"`, stops the command with an error that names the key.

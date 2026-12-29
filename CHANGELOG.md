@@ -2,6 +2,41 @@
 
 All notable changes to the Inky project will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- `inky watch` and `inky serve` take the build flags of `inky build`: `--components-css`, `--var`, `--disable` and `--fragment` are new for them. Before, these could only be set for them in `inky.config.json`.
+- `inline_css` in `inky.config.json`: `false` is the same as `--no-inline-css`.
+- Rust API: `inky_core::build` has `BuildOptions`, `Builder` and `Built`: one build of one template, with validation, the plain text version and the components used. `inky_core::api` has the functions that answer in JSON, as the language bindings give them.
+
+### Changed
+
+- **`transformWithData` is an error when the data is not valid JSON or the template cannot be parsed or rendered.** Node throws an `Error` with the reason. `inky_transform_with_data` in the C library returns null, which PHP turns into a `RuntimeException`. Before, the C library returned the email with nothing merged, and Node returned an HTML comment with the error as the whole email. An email with its blanks not filled in is not returned any more.
+- **A data file for one template that is not valid JSON fails the build of that template** (`--data` with a directory). Before, the template was built without its data and nothing was said.
+- The C library refuses a validation or build option of the wrong kind, as the Node package did: `"columns": 0`, `"fragment": "yes"` or `"disable": "missing-alt"` gives `{"ok": false, "error": "..."}` and the error names the key. Before, some of these were accepted or reported without the key.
+- An error in `inky.config.json` names the key: `columns takes a whole number, 1 or more`. An unknown `framework_css` mode is reported when the file is read.
+- `inky watch` and `inky serve` keep the last data that was read when the data file stops being valid JSON, and print the error. Before, they went on without data.
+- `inky validate` on stdin merges the data file of the project's `inky.config.json`, as it does for a file. `inky build --plain-text -o out.html` on stdin writes `out.txt`, as it does for a file.
+- The C library and the WebAssembly module call the same functions in `inky-core`. Before, each had its own copy of the option parsing, the validation call and the data merge, and the copies had drifted apart.
+- Validation reads a template once: every check gets the same parsed template and the same parsed email. Before, each check parsed it for itself: 23 times for one build, where 2 are enough for a template without a layout or raw blocks. On a 124 KB template, `inky validate` and `inky build` each take 96 ms where they took 251 ms. The findings are the same.
+- Each validation rule is listed together with its check (`validate/rules.rs`). A rule that is turned off, or left out for a fragment, is not checked. Before, every check ran and its findings were removed afterwards, and a rule could be in the list without a check.
+- The CLI builds through `inky_core::build::Builder` with one set of options for every command. Its commands return a result to `main` and no longer end the process themselves; `watch` and `serve` share one file watcher.
+
+- **A component that copies attributes to its output copies every one that it does not read itself.** These are container, row, column, wrapper, button, spacer, callout, menu, item, social, card, alert, badge, accordion and blockquote. Before, one list of attribute names was dropped by all components, so an attribute that one component reads was lost on every other one: `<row id="intro">` lost its `id`, a `<button title="...">` lost its `title`, and `<column align="center">` lost the `align` that Inky v1 kept. Now `<row id="intro" title="Intro">` gives `<table id="intro" title="Intro" class="row">`. If a template has such an attribute on a component, it is now in the output.
+- The components are listed in one table (`components/registry.rs`): each one has its tag names, its render function, the attributes it reads and its catalog entry there. The renderer, `inky components` and the validator read that table. Output and catalog are the same as before, apart from the attributes above.
+- A tag name is looked up once for an `Inky`, not for each element, and the patterns that hold tag names are built once, not on each transform.
+
+### Fixed
+
+- `inky watch` and `inky serve` see changes to a data file that is named without a directory (`--data data.json`). Before, the file was not watched, and a warning said so.
+- `inky watch` does not rebuild in a loop when the output directory is inside the data directory.
+- A renamed `<image>` tag (`Config.components.image`, Rust API) is transformed. Before, only the name `image` was.
+- The catalog lists the other names of a tag as they are configured: a renamed `h_line` is the other name of `<divider>`, and a tag is not listed as its own other name.
+- A build writes `<meta name="color-scheme">` and `<meta name="supported-color-schemes">` into the `<head>` when the styles have dark mode rules, as the styles guide says. Before, the tags were never written. A template that has its own `color-scheme` meta tag keeps it, and none is added.
+- `<container align="left">` and `<wrapper align="left">` keep the `align` you give them in table output. Before, the value was dropped and the table was centered. An attribute such as `valign` or `data-align` no longer takes the `align="center"` off a container.
+- `inky build` and `inky validate` judge the rules about a whole email (`missing-container`, `missing-preheader`) on the template with its layout, includes and custom components in place. Before, a template whose layout holds the `<container>` or the `<preheader>` got both warnings.
+
 ## 2.0.0-beta.12
 
 ### Security

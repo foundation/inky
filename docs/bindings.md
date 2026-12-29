@@ -25,7 +25,7 @@ Every binding provides these functions:
 |----------|-------------|
 | `transform(html, columns?)` | Transform Inky HTML into email-safe table markup |
 | `transformInline(html)` | Transform and inline CSS from `<style>` blocks |
-| `transformWithData(html, dataJson)` | Transform with JSON data merge, then inline CSS |
+| `transformWithData(html, dataJson)` | Transform with JSON data merge, then inline CSS. An error if the data is not valid JSON or the template cannot be rendered |
 | `transformHybrid(html)` | Transform using hybrid output (div + MSO ghost tables) |
 | `toPlainText(html)` | Convert HTML to plain text for multipart email |
 | `migrate(html)` | Migrate v1 syntax to v2 (returns HTML string) |
@@ -348,7 +348,7 @@ try {
 
 ### Errors
 
-General functions (`transform`, `migrate`, `validate`, …) throw a plain `RuntimeException` if the native call fails. `build` throws `BuildException` instead, which carries `->warnings`.
+General functions (`transform`, `migrate`, `validate`, …) throw a plain `RuntimeException` if the native call fails. `transformWithData` throws one when the data is not valid JSON or the template has a syntax error. `build` throws `BuildException` instead, which carries `->warnings`.
 
 ---
 
@@ -663,7 +663,7 @@ result, err := inky.Build(partHTML, "", &inky.BuildOptions{
 
 ### Errors
 
-`Transform`, `TransformInline`, `TransformWithData`, `TransformHybrid`, `ToPlainText`, `Migrate`, and `Version` return bare strings with no error (a native failure yields an empty string). `MigrateWithDetails`, `Validate`, `Components` and `Rules` return `(T, error)` for JSON-decode failures. `ValidateWithOptions` also returns an error for an option that is not valid. `Build` returns `(BuildResult, error)`, where the error is `*BuildError` on pipeline failure.
+`Transform`, `TransformInline`, `TransformWithData`, `TransformHybrid`, `ToPlainText`, `Migrate`, and `Version` return bare strings with no error (a native failure yields an empty string). For `TransformWithData` that includes data that is not valid JSON and a template that cannot be rendered: check for an empty result. `MigrateWithDetails`, `Validate`, `Components` and `Rules` return `(T, error)` for JSON-decode failures. `ValidateWithOptions` also returns an error for an option that is not valid. `Build` returns `(BuildResult, error)`, where the error is `*BuildError` on pipeline failure.
 
 ---
 
