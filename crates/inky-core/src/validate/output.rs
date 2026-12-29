@@ -1,8 +1,9 @@
 use std::sync::LazyLock;
 
 use regex::Regex;
-use scraper::{Html, Selector};
+use scraper::Selector;
 
+use super::context::OutputContext;
 use super::Diagnostic;
 use crate::color::{self, Color};
 
@@ -28,8 +29,8 @@ const GMAIL_CLIP_LIMIT: usize = 102 * 1024;
 const STYLE_BLOCK_LIMIT: usize = 8 * 1024;
 const MAX_TABLE_DEPTH: usize = 8;
 
-pub(crate) fn check_gmail_clipping(html: &str) -> Vec<Diagnostic> {
-    let size = html.len();
+pub(crate) fn check_gmail_clipping(ctx: &OutputContext) -> Vec<Diagnostic> {
+    let size = ctx.html().len();
     let pct = (size as f64 / GMAIL_CLIP_LIMIT as f64 * 100.0) as usize;
 
     if size > GMAIL_CLIP_LIMIT {
@@ -64,9 +65,9 @@ pub(crate) fn check_gmail_clipping(html: &str) -> Vec<Diagnostic> {
     }
 }
 
-pub(crate) fn check_style_block_too_large(html: &str) -> Vec<Diagnostic> {
+pub(crate) fn check_style_block_too_large(ctx: &OutputContext) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
-    for (i, caps) in RE_STYLE_BLOCK.captures_iter(html).enumerate() {
+    for (i, caps) in RE_STYLE_BLOCK.captures_iter(ctx.html()).enumerate() {
         let content = caps.get(1).unwrap().as_str();
         if content.len() > STYLE_BLOCK_LIMIT {
             let kb = content.len() / 1024;
@@ -83,9 +84,8 @@ pub(crate) fn check_style_block_too_large(html: &str) -> Vec<Diagnostic> {
     diags
 }
 
-pub(crate) fn check_deep_nesting(html: &str) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
-    let max_depth = find_max_table_depth(&doc.root_element(), 0);
+pub(crate) fn check_deep_nesting(ctx: &OutputContext) -> Vec<Diagnostic> {
+    let max_depth = find_max_table_depth(&ctx.doc().root_element(), 0);
     if max_depth > MAX_TABLE_DEPTH {
         vec![Diagnostic::warning(
             "deep-nesting",
@@ -119,7 +119,11 @@ fn find_max_table_depth(element: &scraper::ElementRef, current_depth: usize) -> 
 
 /// Check for low color contrast between text and background in inline styles.
 pub fn check_low_contrast(html: &str) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
+    low_contrast(&OutputContext::new(html))
+}
+
+pub(crate) fn low_contrast(ctx: &OutputContext) -> Vec<Diagnostic> {
+    let doc = ctx.doc();
     let sel = Selector::parse("[style]").unwrap();
     let mut diags = Vec::new();
 
@@ -194,8 +198,8 @@ fn parse_px_value(s: &str) -> Option<f64> {
     }
 }
 
-pub(crate) fn check_outlook_unsupported_css(html: &str) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
+pub(crate) fn check_outlook_unsupported_css(ctx: &OutputContext) -> Vec<Diagnostic> {
+    let doc = ctx.doc();
     let sel = Selector::parse("[style]").unwrap();
 
     let mut found_props: Vec<&str> = Vec::new();
@@ -223,8 +227,8 @@ pub(crate) fn check_outlook_unsupported_css(html: &str) -> Vec<Diagnostic> {
     }
 }
 
-pub(crate) fn check_gmail_strips_class(html: &str) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
+pub(crate) fn check_gmail_strips_class(ctx: &OutputContext) -> Vec<Diagnostic> {
+    let doc = ctx.doc();
     let sel = Selector::parse("[class]").unwrap();
     let mut offending: Vec<String> = Vec::new();
 
@@ -386,49 +390,49 @@ mod tests {
     #[test]
     fn test_outlook_css_grid() {
         let html = r#"<div style="display: grid; grid-template-columns: 1fr 1fr;">content</div>"#;
-        let diags = check_outlook_unsupported_css(html);
+        let diags = check_outlook_unsupported_css(&OutputContext::new(html));
         assert!(diags.iter().any(|d| d.rule == "outlook-unsupported-css"));
     }
 
     #[test]
     fn test_outlook_css_flex() {
         let html = r#"<div style="display: flex; justify-content: center;">content</div>"#;
-        let diags = check_outlook_unsupported_css(html);
+        let diags = check_outlook_unsupported_css(&OutputContext::new(html));
         assert!(diags.iter().any(|d| d.rule == "outlook-unsupported-css"));
     }
 
     #[test]
     fn test_outlook_css_border_radius() {
         let html = r#"<div style="border-radius: 5px;">content</div>"#;
-        let diags = check_outlook_unsupported_css(html);
+        let diags = check_outlook_unsupported_css(&OutputContext::new(html));
         assert!(diags.iter().any(|d| d.rule == "outlook-unsupported-css"));
     }
 
     #[test]
     fn test_normal_css_ok() {
         let html = r#"<div style="color: red; padding: 10px;">content</div>"#;
-        let diags = check_outlook_unsupported_css(html);
+        let diags = check_outlook_unsupported_css(&OutputContext::new(html));
         assert!(!diags.iter().any(|d| d.rule == "outlook-unsupported-css"));
     }
 
     #[test]
     fn test_gmail_strips_class_dot() {
         let html = r#"<div class="sm.hidden">content</div>"#;
-        let diags = check_gmail_strips_class(html);
+        let diags = check_gmail_strips_class(&OutputContext::new(html));
         assert!(diags.iter().any(|d| d.rule == "gmail-strips-class"));
     }
 
     #[test]
     fn test_gmail_strips_class_colon() {
         let html = r#"<div class="hover:underline">content</div>"#;
-        let diags = check_gmail_strips_class(html);
+        let diags = check_gmail_strips_class(&OutputContext::new(html));
         assert!(diags.iter().any(|d| d.rule == "gmail-strips-class"));
     }
 
     #[test]
     fn test_gmail_normal_class_ok() {
         let html = r#"<div class="container main-content">content</div>"#;
-        let diags = check_gmail_strips_class(html);
+        let diags = check_gmail_strips_class(&OutputContext::new(html));
         assert!(!diags.iter().any(|d| d.rule == "gmail-strips-class"));
     }
 }

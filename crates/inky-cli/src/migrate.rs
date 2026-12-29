@@ -1,28 +1,26 @@
+//! `inky migrate`: rewrite v1 syntax as v2.
+
 use colored::Colorize;
 use std::fs;
-use std::path::PathBuf;
-use std::process;
+use std::path::{Path, PathBuf};
 
 use inky_core::migrate;
 
-pub fn cmd_migrate(input: PathBuf, output: Option<PathBuf>, in_place: bool) {
+use crate::failure::Outcome;
+use crate::util;
+
+pub fn cmd_migrate(input: PathBuf, output: Option<PathBuf>, in_place: bool) -> Outcome {
     if input.is_dir() {
         migrate_directory(&input, output.as_deref(), in_place);
+        Ok(())
     } else {
-        migrate_file(&input, output.as_deref(), in_place);
+        migrate_file(&input, output.as_deref(), in_place)
     }
 }
 
-fn migrate_file(input: &std::path::Path, output: Option<&std::path::Path>, in_place: bool) {
-    let html = fs::read_to_string(input).unwrap_or_else(|e| {
-        eprintln!(
-            "{} Failed to read {}: {}",
-            "error:".red().bold(),
-            input.display(),
-            e
-        );
-        process::exit(1);
-    });
+fn migrate_file(input: &Path, output: Option<&Path>, in_place: bool) -> Outcome {
+    let html = fs::read_to_string(input)
+        .map_err(|e| format!("Failed to read {}: {}", input.display(), e))?;
 
     let result = migrate::migrate(&html);
     print_notes(&result.notes, input);
@@ -33,7 +31,7 @@ fn migrate_file(input: &std::path::Path, output: Option<&std::path::Path>, in_pl
             "ok".green().bold(),
             input.display()
         );
-        return;
+        return Ok(());
     }
 
     // Report changes
@@ -48,29 +46,11 @@ fn migrate_file(input: &std::path::Path, output: Option<&std::path::Path>, in_pl
 
     // Write output
     if in_place {
-        fs::write(input, &result.html).unwrap_or_else(|e| {
-            eprintln!(
-                "{} Failed to write {}: {}",
-                "error:".red().bold(),
-                input.display(),
-                e
-            );
-            process::exit(1);
-        });
+        fs::write(input, &result.html)
+            .map_err(|e| format!("Failed to write {}: {}", input.display(), e))?;
         eprintln!("  {} {}", "wrote".green().bold(), input.display());
     } else if let Some(out) = output {
-        if let Some(parent) = out.parent() {
-            fs::create_dir_all(parent).ok();
-        }
-        fs::write(out, &result.html).unwrap_or_else(|e| {
-            eprintln!(
-                "{} Failed to write {}: {}",
-                "error:".red().bold(),
-                out.display(),
-                e
-            );
-            process::exit(1);
-        });
+        util::write_file(out, &result.html)?;
         eprintln!(
             "  {} {} → {}",
             "wrote".green().bold(),
@@ -81,16 +61,17 @@ fn migrate_file(input: &std::path::Path, output: Option<&std::path::Path>, in_pl
         // stdout
         print!("{}", result.html);
     }
+    Ok(())
 }
 
 /// Print what migrate left for the author to look at.
-fn print_notes(notes: &[String], file: &std::path::Path) {
+fn print_notes(notes: &[String], file: &Path) {
     for note in notes {
         eprintln!("  {} {} {}", "note".yellow().bold(), file.display(), note);
     }
 }
 
-fn migrate_directory(input: &std::path::Path, output: Option<&std::path::Path>, in_place: bool) {
+fn migrate_directory(input: &Path, output: Option<&Path>, in_place: bool) {
     let files = find_template_files(input);
 
     if files.is_empty() {
@@ -148,18 +129,9 @@ fn migrate_directory(input: &std::path::Path, output: Option<&std::path::Path>, 
             });
         } else if let Some(out_dir) = output {
             let relative = file.strip_prefix(input).unwrap_or(file);
-            let dest = out_dir.join(relative);
-            if let Some(parent) = dest.parent() {
-                fs::create_dir_all(parent).ok();
+            if let Err(message) = util::write_file(&out_dir.join(relative), &result.html) {
+                eprintln!("{} {}", "error:".red().bold(), message);
             }
-            fs::write(&dest, &result.html).unwrap_or_else(|e| {
-                eprintln!(
-                    "{} Failed to write {}: {}",
-                    "error:".red().bold(),
-                    dest.display(),
-                    e
-                );
-            });
         } else {
             // stdout — separate files with a comment
             println!("<!-- {} -->\n{}\n", file.display(), result.html);
@@ -181,6 +153,6 @@ fn migrate_directory(input: &std::path::Path, output: Option<&std::path::Path>, 
     }
 }
 
-fn find_template_files(dir: &std::path::Path) -> Vec<PathBuf> {
+fn find_template_files(dir: &Path) -> Vec<PathBuf> {
     crate::util::find_files(dir, crate::util::TEMPLATE_EXTENSIONS)
 }

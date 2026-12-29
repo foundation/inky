@@ -1,4 +1,4 @@
-use super::helpers::build_classes;
+use super::helpers::{author_align, build_classes};
 use super::El;
 use crate::config::{Config, OutputMode};
 
@@ -9,13 +9,11 @@ pub fn make_container(el: &El, config: &Config) -> String {
 
     match config.output_mode {
         OutputMode::Table => {
-            let align = if attrs.contains("align=") {
-                ""
-            } else {
-                " align=\"center\""
-            };
+            // The container reads `align`, so it is not in `attrs`: the
+            // author's value is written here.
+            let align = author_align(el);
             format!(
-                r#"<table role="presentation"{}{} class="{}"><tbody><tr><td class="container-inner">{}</td></tr></tbody></table>"#,
+                r#"<table role="presentation"{} align="{}" class="{}"><tbody><tr><td class="container-inner">{}</td></tr></tbody></table>"#,
                 attrs, align, classes, inner
             )
         }

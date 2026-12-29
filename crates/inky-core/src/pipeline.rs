@@ -44,6 +44,11 @@ impl Default for PipelineOptions {
 pub struct Processed {
     pub html: String,
     pub warnings: Vec<String>,
+    /// The template with its layout, includes and custom components
+    /// resolved and its data merged: the whole email as Inky source. The
+    /// validation rules about a whole email look at this (see
+    /// [`crate::validate::validate_source_assembled`]).
+    pub assembled: String,
 }
 
 pub struct Pipeline {
@@ -100,6 +105,8 @@ impl Pipeline {
                 .map_err(|e| fail(e, &mut warnings))?;
         }
 
+        let assembled = html.clone();
+
         if self.options.framework_css != FrameworkCss::None {
             let (cleaned, user_scss, scss_warnings) = scss::extract_scss_sources(&html, base_path);
             warnings.extend(scss_warnings);
@@ -141,7 +148,11 @@ impl Pipeline {
         let result = collapse_closing_tags(&result);
         let html = collapse_blank_lines(&result);
 
-        Ok(Processed { html, warnings })
+        Ok(Processed {
+            html,
+            warnings,
+            assembled,
+        })
     }
 }
 
@@ -181,7 +192,10 @@ static RE_BODY_OPEN: LazyLock<Regex> =
 static RE_HEAD_STYLE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?si)<!--\[if[^\]]*\]>.*?<!\[endif\]-->|<style[^>]*>.*?</style>").unwrap()
 });
-static RE_HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<head[^>]*>").unwrap());
+static RE_HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<head(?:\s[^>]*)?>").unwrap());
+static RE_COLOR_SCHEME_META: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)<meta\s[^>]*name\s*=\s*["']?(?:supported-)?color-schemes?["'\s/>]"#).unwrap()
+});
 static RE_PRE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?si)<pre[^>]*>.*?</pre>").unwrap());
 static RE_BLANK_LINES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n\s*\n(\s*\n)*").unwrap());
 static RE_STYLE_CONTENT: LazyLock<Regex> =
@@ -261,8 +275,10 @@ fn inject_color_scheme_meta(html: &str) -> String {
         return html.to_string();
     }
 
-    // Don't inject if the user already has them
-    if html.contains("color-scheme") {
+    // Don't inject if the author already has one. The CSS itself always
+    // holds the words `color-scheme` (in `prefers-color-scheme`), so look
+    // for the meta tag, not for the words.
+    if RE_COLOR_SCHEME_META.is_match(html) {
         return html.to_string();
     }
 
@@ -328,6 +344,49 @@ mod tests {
         // stays in a <style> block in head.
         assert!(out.html.contains("<style"));
         assert!(out.html.contains("@media"));
+    }
+
+    #[test]
+    fn dark_mode_styles_add_the_color_scheme_meta_tags() {
+        let input =
+            "<html><head><title>T</title></head><body><container>x</container></body></html>";
+        let out = pipe().process(input, None, None).unwrap();
+        assert!(
+            out.html.contains("prefers-color-scheme"),
+            "the framework styles have no dark mode rules"
+        );
+        assert!(
+            out.html
+                .contains(r#"<meta name="color-scheme" content="light dark">"#),
+            "no color-scheme meta tag: {}",
+            out.html
+        );
+        assert!(out
+            .html
+            .contains(r#"<meta name="supported-color-schemes" content="light dark">"#));
+    }
+
+    #[test]
+    fn an_author_color_scheme_meta_tag_is_the_only_one() {
+        let input = r#"<html><head><meta name="color-scheme" content="light"></head><body><container>x</container></body></html>"#;
+        let out = pipe().process(input, None, None).unwrap();
+        assert_eq!(out.html.matches(r#"name="color-scheme""#).count(), 1);
+        assert!(out
+            .html
+            .contains(r#"<meta name="color-scheme" content="light">"#));
+        assert!(!out.html.contains("supported-color-schemes"));
+    }
+
+    #[test]
+    fn a_header_element_is_not_taken_for_the_head() {
+        let out = pipe()
+            .process("<header><p>Top</p></header>", None, None)
+            .unwrap();
+        assert!(
+            !out.html.contains(r#"name="color-scheme""#),
+            "meta tags written into <header>: {}",
+            out.html
+        );
     }
 
     #[test]

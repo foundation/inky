@@ -19,6 +19,10 @@ pub enum InkyError {
     #[cfg(feature = "templating")]
     #[error("{0}")]
     Template(String),
+    /// The merge data is not valid JSON.
+    #[cfg(feature = "templating")]
+    #[error("{0}")]
+    Data(String),
     /// Framework SCSS compilation failed.
     #[cfg(feature = "pipeline")]
     #[error("{0}")]

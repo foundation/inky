@@ -5,7 +5,7 @@ use ego_tree::NodeRef;
 use regex::Regex;
 use scraper::{ElementRef, Html, Node};
 
-use crate::components::{self, El, RenderCtx};
+use crate::components::{El, Registry, RenderCtx, Role};
 use crate::config::Config;
 
 static RE_FULL_DOCUMENT: LazyLock<Regex> =
@@ -30,6 +30,8 @@ const RAW_TEXT_ELEMENTS: &[&str] = &["script", "style", "xmp", "iframe", "noembe
 #[derive(Clone, Copy)]
 struct Walk<'a> {
     config: &'a Config,
+    /// The components of this configuration, by tag name.
+    registry: &'a Registry,
     /// True anywhere inside a <center> component.
     inside_center: bool,
     /// True only for direct element children of a <center> component.
@@ -41,9 +43,10 @@ struct Walk<'a> {
 /// Parse `html` once and serialize it back, transforming component tags.
 /// Fragment vs. full-document mode is auto-detected so doctype/head/body
 /// round-trip for full emails while snippets stay unwrapped.
-pub(crate) fn render(html: &str, config: &Config) -> String {
+pub(crate) fn render(html: &str, config: &Config, registry: &Registry) -> String {
     let walk = Walk {
         config,
+        registry,
         inside_center: false,
         center_child: false,
         depth: 0,
@@ -118,9 +121,10 @@ fn render_element(node: NodeRef<Node>, walk: Walk, out: &mut String) {
     };
 
     let name = element.value().name();
+    let component = walk.registry.get(name);
 
     // <center> decorates its children rather than replacing itself.
-    if name == walk.config.components.center {
+    if component.is_some_and(|found| found.def.role == Role::Center) {
         out.push('<');
         out.push_str(name);
         for (key, value) in element.value().attrs() {
@@ -150,10 +154,10 @@ fn render_element(node: NodeRef<Node>, walk: Walk, out: &mut String) {
     // Component dispatch: render children first (bottom-up), then let the
     // component wrap the finished inner HTML. Output is emitted verbatim
     // and never re-scanned.
-    if is_component_tag(name, walk.config) {
+    if let Some((def, render)) = component.and_then(|found| Some((found.def, found.render?))) {
         // `<menu align="center">` is the v2 form of `<center><menu>` (what
         // `inky migrate` writes), so it renders as if wrapped in <center>.
-        let centered_menu = name == walk.config.components.menu
+        let centered_menu = def.role == Role::Menu
             && !walk.center_child
             && element.value().attr("align") == Some("center");
         let walk = if centered_menu {
@@ -166,23 +170,23 @@ fn render_element(node: NodeRef<Node>, walk: Walk, out: &mut String) {
             walk
         };
         let inner = render_children_to_string(node, walk);
-        let mut el = El::new(element, inner);
+        let mut el = El::new(element, inner, def);
         if walk.center_child {
             el.extra_classes.push("float-center".to_string());
         }
         let ctx = RenderCtx {
             config: walk.config,
+            registry: walk.registry,
             inside_center: walk.inside_center,
         };
-        if let Some(output) = components::transform_component(&el, &ctx) {
-            if centered_menu {
-                let center = &walk.config.components.center;
-                out.push_str(&format!("<{center}>{output}</{center}>"));
-            } else {
-                out.push_str(&output);
-            }
-            return;
+        let output = render(&el, &ctx);
+        if centered_menu {
+            let center = &walk.config.components.center;
+            out.push_str(&format!("<{center}>{output}</{center}>"));
+        } else {
+            out.push_str(&output);
         }
+        return;
     }
 
     let mut has_align = false;
@@ -254,11 +258,6 @@ fn render_children_to_string(node: NodeRef<Node>, walk: Walk) -> String {
     out
 }
 
-/// Cheap tag-name membership test to avoid building El for plain elements.
-fn is_component_tag(name: &str, config: &Config) -> bool {
-    config.components.all_tags().contains(&name)
-}
-
 /// Escape text-node content the same way html5ever's serializer does.
 fn escape_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -293,7 +292,8 @@ mod tests {
     use super::*;
 
     fn r(html: &str) -> String {
-        render(html, &Config::default())
+        let config = Config::default();
+        render(html, &config, &Registry::new(&config.components))
     }
 
     #[test]

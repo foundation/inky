@@ -1,4 +1,4 @@
-use super::helpers::build_classes;
+use super::helpers::{author_align, build_classes};
 use super::El;
 use crate::config::{Config, OutputMode};
 
@@ -9,9 +9,10 @@ pub fn make_wrapper(el: &El, config: &Config) -> String {
 
     match config.output_mode {
         OutputMode::Table => {
+            let align = author_align(el);
             format!(
-                r#"<table role="presentation"{} class="{}" align="center"><tbody><tr><td class="wrapper-inner">{}</td></tr></tbody></table>"#,
-                attrs, classes, inner
+                r#"<table role="presentation"{} class="{}" align="{}"><tbody><tr><td class="wrapper-inner">{}</td></tr></tbody></table>"#,
+                attrs, classes, align, inner
             )
         }
         OutputMode::Hybrid => {

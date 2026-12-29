@@ -1,27 +1,29 @@
+//! `inky watch`: build a directory, then build again what changes.
+
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
-use std::time::Duration;
 
 use colored::Colorize;
-use notify_debouncer_mini::{new_debouncer, DebouncedEventBatch, DebouncedEventKind};
-
+use inky_core::build::Builder;
 use inky_core::pipeline::PipelineError;
-use inky_core::{Config, InkyError};
+use inky_core::InkyError;
 
-pub fn cmd_watch(
-    input: PathBuf,
-    output: PathBuf,
-    build_ctx: crate::build::BuildContext,
-    data_path: Option<PathBuf>,
-    data_source: crate::builder::DataSource,
-) {
+use crate::failure::Outcome;
+use crate::project::Project;
+use crate::report;
+use crate::templates::{self, DataSource};
+use crate::util;
+use crate::watcher::{self, Watcher};
+
+pub fn cmd_watch(project: Project) -> Outcome {
+    let mut data = project.data_source()?;
+    let input = project.input.clone().ok_or(
+        "No input directory specified. Use `inky watch <dir>` or set \"src\" in inky.config.json",
+    )?;
+    let output = project.output.clone().ok_or(
+        "No output directory specified. Use `-o <dir>` or set \"dist\" in inky.config.json",
+    )?;
     if !input.is_dir() {
-        eprintln!(
-            "{} Input path '{}' is not a directory",
-            "error:".red().bold(),
-            input.display()
-        );
-        std::process::exit(1);
+        return Err(format!("Input path '{}' is not a directory", input.display()).into());
     }
 
     // Canonicalize input so it matches notify's absolute event paths
@@ -30,201 +32,40 @@ pub fn cmd_watch(
     std::fs::create_dir_all(&output).ok();
     let output = std::fs::canonicalize(&output).unwrap_or(output);
 
-    let config = Config {
-        column_count: build_ctx.columns,
-        output_mode: build_ctx.output_mode,
-        bulletproof_buttons: build_ctx.bulletproof_buttons,
-        ..Config::default()
-    };
+    let builder = project.builder();
 
-    let builder =
-        crate::builder::Builder::new(config, build_ctx.pipeline_options(), build_ctx.plain_text)
-            .with_validate_options(build_ctx.validate.clone());
-
-    // Initial full build
     eprintln!(
         "  {} {} → {}",
         "watching".cyan().bold(),
         input.display(),
         output.display()
     );
-
-    do_full_build(&input, &output, &builder, &data_source);
-
+    build_all(&input, &output, &builder, &data);
     eprintln!("  press {} to stop\n", "Ctrl+C".bold());
 
-    // Set up file watcher with 300ms debounce
-    let (tx, rx) = mpsc::channel();
-
-    let mut debouncer = new_debouncer(Duration::from_millis(300), tx).unwrap_or_else(|e| {
-        eprintln!(
-            "{} Failed to create file watcher: {}",
-            "error:".red().bold(),
-            e
-        );
-        std::process::exit(1);
-    });
-
-    debouncer
-        .watcher()
-        .watch(&input, notify::RecursiveMode::Recursive)
-        .unwrap_or_else(|e| {
+    let watcher = Watcher::start(&input, project.data.as_deref(), Some(&output))?;
+    let reason = watcher.run(|changes| {
+        let mut rebuild_all = changes.rescan;
+        if changes.data {
+            eprintln!("  [{}] data file changed, reloading...", current_time());
+            rebuild_all |= watcher::reload_data(&mut data, project.data.as_deref());
+        }
+        // A file that went away, or a partial outside the input directory,
+        // can change any template.
+        let own = |file: &PathBuf| file.exists() && file.starts_with(&input);
+        if rebuild_all || !changes.files.iter().all(own) {
             eprintln!(
-                "{} Failed to watch directory '{}': {}",
-                "error:".red().bold(),
-                input.display(),
-                e
+                "  [{}] include or file changed, rebuilding all...",
+                current_time()
             );
-            std::process::exit(1);
-        });
-
-    // Watch the data path (file or directory) for changes
-    if let Some(ref data_file) = data_path {
-        let watch_target = if data_file.is_dir() {
-            data_file.clone()
+            build_all(&input, &output, &builder, &data);
         } else {
-            data_file
-                .parent()
-                .map(Path::to_path_buf)
-                .unwrap_or_else(|| data_file.clone())
-        };
-        let canonical = std::fs::canonicalize(&watch_target).unwrap_or(watch_target);
-        eprintln!(
-            "  {} {} (data)",
-            "watching".cyan().bold(),
-            data_file.display()
-        );
-        debouncer
-            .watcher()
-            .watch(&canonical, notify::RecursiveMode::Recursive)
-            .unwrap_or_else(|e| {
-                eprintln!(
-                    "  {} Failed to watch data path '{}': {}",
-                    "warning:".yellow().bold(),
-                    canonical.display(),
-                    e
-                );
-            });
-    }
-
-    // Also watch directories containing included partials
-    let include_dirs = crate::util::find_include_dirs(&input);
-    for dir in &include_dirs {
-        if dir != &input {
-            eprintln!("  {} {}", "watching".cyan().bold(), dir.display());
-            debouncer
-                .watcher()
-                .watch(dir, notify::RecursiveMode::Recursive)
-                .unwrap_or_else(|e| {
-                    eprintln!(
-                        "  {} Failed to watch include directory '{}': {}",
-                        "warning:".yellow().bold(),
-                        dir.display(),
-                        e
-                    );
-                });
-        }
-    }
-
-    // Event loop
-    let mut data_source = data_source;
-    loop {
-        match rx.recv() {
-            Ok(Ok(batch)) => {
-                // A rescan means the backend dropped events, so there is no
-                // list of changed files to go by: rebuild everything.
-                let (events, rescan) = match batch {
-                    DebouncedEventBatch::Events(events) => (events, false),
-                    DebouncedEventBatch::Rescan => (Vec::new(), true),
-                    _ => (Vec::new(), false),
-                };
-                // Collect unique changed template files
-                let mut changed_files: Vec<PathBuf> = Vec::new();
-                let mut needs_full_rebuild = rescan;
-                let mut data_changed = false;
-
-                for event in &events {
-                    let path = &event.path;
-
-                    // Check if the data path (file or directory) changed
-                    if let Some(ref data_file) = data_path {
-                        let canonical_data =
-                            std::fs::canonicalize(data_file).unwrap_or(data_file.clone());
-                        let canonical_event = std::fs::canonicalize(path).unwrap_or(path.clone());
-                        let is_data_event = canonical_event == canonical_data
-                            || (canonical_data.is_dir()
-                                && canonical_event.starts_with(&canonical_data));
-                        if is_data_event {
-                            data_changed = true;
-                            continue;
-                        }
-                    }
-
-                    // Only care about template files, ignore output directory
-                    if !crate::util::is_watchable_file(path) || path.starts_with(&output) {
-                        continue;
-                    }
-
-                    match event.kind {
-                        DebouncedEventKind::Any => {
-                            if !path.exists() {
-                                // File deleted
-                                needs_full_rebuild = true;
-                            } else if !path.starts_with(&input) {
-                                // Changed file is outside input dir (i.e. an include/partial)
-                                needs_full_rebuild = true;
-                            } else {
-                                // File modified or created in input dir
-                                if !changed_files.contains(path) {
-                                    changed_files.push(path.clone());
-                                }
-                            }
-                        }
-                        _ => {
-                            // Ongoing writes or other events, skip
-                        }
-                    }
-                }
-
-                // Reload data if it changed
-                if data_changed {
-                    let timestamp = current_time();
-                    eprintln!("  [{}] data file changed, reloading...", timestamp);
-                    data_source = match data_path.as_deref() {
-                        Some(p) if p.is_dir() => {
-                            crate::builder::DataSource::Directory(p.to_path_buf())
-                        }
-                        Some(p) => match crate::util::load_json_data(Some(p)) {
-                            Some(v) => crate::builder::DataSource::File(v),
-                            None => crate::builder::DataSource::None,
-                        },
-                        None => crate::builder::DataSource::None,
-                    };
-                    needs_full_rebuild = true;
-                }
-
-                if needs_full_rebuild {
-                    let timestamp = current_time();
-                    eprintln!(
-                        "  [{}] include or file changed, rebuilding all...",
-                        timestamp
-                    );
-                    do_full_build(&input, &output, &builder, &data_source);
-                } else {
-                    for file in &changed_files {
-                        rebuild_single_file(file, &input, &output, &builder, &data_source);
-                    }
-                }
-            }
-            Ok(Err(error)) => {
-                eprintln!("  {} watch error: {}", "error:".red().bold(), error);
-            }
-            Err(e) => {
-                eprintln!("{} Watch channel closed: {}", "error:".red().bold(), e);
-                std::process::exit(1);
+            for file in &changes.files {
+                build_one("rebuilt", file, &input, &output, &builder, &data);
             }
         }
-    }
+    });
+    Err(reason.into())
 }
 
 fn current_time() -> String {
@@ -237,18 +78,12 @@ fn current_time() -> String {
     let minutes = (secs / 60) % 60;
     let seconds = secs % 60;
 
-    // Adjust for local timezone offset (rough approach using libc)
-    // For simplicity, just use UTC-based display with a note
+    // UTC: the time only tells one rebuild from the next.
     format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
 }
 
-fn do_full_build(
-    input: &Path,
-    output: &Path,
-    builder: &crate::builder::Builder,
-    data_source: &crate::builder::DataSource,
-) {
-    let files = crate::builder::find_template_files(input, Some(output));
+fn build_all(input: &Path, output: &Path, builder: &Builder, data: &DataSource) {
+    let files = templates::find(input, Some(output));
 
     if files.is_empty() {
         eprintln!(
@@ -259,55 +94,38 @@ fn do_full_build(
         return;
     }
 
-    let mut built = 0;
-    for file in &files {
-        match build_file(builder, file, input, output, data_source) {
-            Ok(dest) => {
-                let timestamp = current_time();
-                eprintln!(
-                    "  [{}] {} {} → {}",
-                    timestamp,
-                    "built".green().bold(),
-                    file.display(),
-                    dest.display()
-                );
-                built += 1;
-            }
-            Err(e) => {
-                for w in &e.warnings {
-                    eprintln!("  {} {}", "warning:".yellow().bold(), w);
-                }
-                eprintln!("  {} {}: {}", "error:".red().bold(), file.display(), e);
-            }
-        }
-    }
-
+    let built = files
+        .iter()
+        .filter(|file| build_one("built", file, input, output, builder, data))
+        .count();
     eprintln!("  {} built {} file(s)\n", "done".green().bold(), built);
 }
 
-fn rebuild_single_file(
+/// Build one template and say how it went. A template that fails keeps the
+/// output of its last good build. True when it was built.
+fn build_one(
+    verb: &str,
     file: &Path,
-    input_dir: &Path,
-    output_dir: &Path,
-    builder: &crate::builder::Builder,
-    data_source: &crate::builder::DataSource,
-) {
+    input: &Path,
+    output: &Path,
+    builder: &Builder,
+    data: &DataSource,
+) -> bool {
+    let result = build_and_write(builder, file, input, output, data);
     let timestamp = current_time();
-
-    match build_file(builder, file, input_dir, output_dir, data_source) {
+    match result {
         Ok(dest) => {
             eprintln!(
                 "  [{}] {} {} → {}",
                 timestamp,
-                "rebuilt".green().bold(),
+                verb.green().bold(),
                 file.display(),
                 dest.display()
             );
+            true
         }
         Err(e) => {
-            for w in &e.warnings {
-                eprintln!("  {} {}", "warning:".yellow().bold(), w);
-            }
+            report::print_warnings(&e.warnings);
             eprintln!(
                 "  [{}] {} {}: {}",
                 timestamp,
@@ -315,55 +133,27 @@ fn rebuild_single_file(
                 file.display(),
                 e
             );
+            false
         }
     }
 }
 
-fn build_file(
-    builder: &crate::builder::Builder,
+fn build_and_write(
+    builder: &Builder,
     file: &Path,
     input_dir: &Path,
     output_dir: &Path,
-    data_source: &crate::builder::DataSource,
+    data: &DataSource,
 ) -> Result<PathBuf, PipelineError> {
-    let built = builder.build_file(file, input_dir, data_source)?;
+    let built = templates::build_file(builder, file, input_dir, data)?;
+    report::print_warnings(&built.warnings);
+    report::print_diagnostics_brief(&built.diagnostics, &file.display().to_string());
 
-    for w in &built.warnings {
-        eprintln!("  {} {}", "warning:".yellow().bold(), w);
+    let io = |message: String| PipelineError::new(InkyError::Io(message), Vec::new());
+    let dest = util::to_output_path(file, input_dir, output_dir);
+    util::write_file(&dest, &built.html).map_err(io)?;
+    if let Some(text) = &built.plain_text {
+        util::write_file(&dest.with_extension("txt"), text).map_err(io)?;
     }
-    for d in &built.diagnostics {
-        let label = match d.severity {
-            inky_core::validate::Severity::Warning => "warn".yellow().bold(),
-            inky_core::validate::Severity::Error => "error".red().bold(),
-        };
-        eprintln!("  {} {} [{}] {}", label, file.display(), d.rule, d.message);
-    }
-
-    let dest = to_output_path(file, input_dir, output_dir);
-    if let Some(parent) = dest.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| {
-            PipelineError::new(
-                InkyError::Io(format!("Failed to create directory: {}", e)),
-                Vec::new(),
-            )
-        })?;
-    }
-    std::fs::write(&dest, &built.html).map_err(|e| {
-        PipelineError::new(InkyError::Io(format!("Failed to write: {}", e)), Vec::new())
-    })?;
-    if let Some(ref txt) = built.plain_text {
-        let txt_path = dest.with_extension("txt");
-        std::fs::write(&txt_path, txt).map_err(|e| {
-            PipelineError::new(
-                InkyError::Io(format!("Failed to write {}: {}", txt_path.display(), e)),
-                Vec::new(),
-            )
-        })?;
-    }
-
     Ok(dest)
-}
-
-fn to_output_path(input: &Path, input_dir: &Path, output_dir: &Path) -> PathBuf {
-    crate::util::to_output_path(input, input_dir, output_dir)
 }

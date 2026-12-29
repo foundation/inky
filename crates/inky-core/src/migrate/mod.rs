@@ -1,6 +1,4 @@
-pub(crate) mod scanner;
-
-use scanner::{scan, Attr, Doc, Quote, Token};
+use crate::scanner::{scan, Attr, Doc, Quote, Token};
 
 /// Migrate v1 Inky syntax to v2 syntax.
 ///

@@ -1,4 +1,5 @@
-//! A tolerant, quote-aware HTML tag scanner for source-to-source migration.
+//! A tolerant, quote-aware HTML tag scanner. The migration rewrites the
+//! source with it, and the validator finds the position of a tag with it.
 //!
 //! Tokenizes source into verbatim `Text` spans and parsed tags. Anything
 //! that cannot be parsed as a tag — unterminated tags, lone `<`, comments,

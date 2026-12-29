@@ -1,7 +1,9 @@
-use inky_core::migrate;
-use inky_core::pipeline::{FrameworkCss, Pipeline, PipelineOptions};
-use inky_core::validate::{self, ValidateOptions};
-use inky_core::{Config, Inky, OutputMode};
+//! The C library. Each function reads its arguments, calls `inky_core` and
+//! hands back a string that the caller frees with `inky_free`. What a
+//! function does is in `inky_core`: the WebAssembly module calls the same
+//! code, so every language gets the same answer.
+
+use inky_core::{api, migrate, Config, Inky, OutputMode};
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -23,11 +25,29 @@ unsafe fn arg_str(ptr: *const c_char) -> Option<String> {
 }
 
 /// Run `f`, catching panics so they cannot unwind across the FFI boundary
-/// (which would abort the host process). Returns null on panic.
-fn ffi_result<F: FnOnce() -> String>(f: F) -> *mut c_char {
+/// (which would abort the host process). Returns null on panic, and when
+/// `f` has no answer.
+fn ffi_try<F: FnOnce() -> Option<String>>(f: F) -> *mut c_char {
     match catch_unwind(AssertUnwindSafe(f)) {
-        Ok(s) => CString::new(s).unwrap_or_default().into_raw(),
-        Err(_) => std::ptr::null_mut(),
+        Ok(Some(s)) => CString::new(s).unwrap_or_default().into_raw(),
+        Ok(None) | Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// [`ffi_try`] for a function that always has an answer.
+fn ffi_result<F: FnOnce() -> String>(f: F) -> *mut c_char {
+    ffi_try(|| Some(f()))
+}
+
+/// Read the template in `input` and answer with `f` of it. Null if `input`
+/// is null.
+///
+/// # Safety
+/// `input` must be null or a valid null-terminated C string.
+unsafe fn with_input<F: FnOnce(&str) -> String>(input: *const c_char, f: F) -> *mut c_char {
+    match unsafe { arg_str(input) } {
+        Some(html) => ffi_result(move || f(&html)),
+        None => std::ptr::null_mut(),
     }
 }
 
@@ -39,10 +59,7 @@ fn ffi_result<F: FnOnce() -> String>(f: F) -> *mut c_char {
 /// `input` must be null or a valid null-terminated C string.
 #[no_mangle]
 pub unsafe extern "C" fn inky_transform(input: *const c_char) -> *mut c_char {
-    let Some(html) = (unsafe { arg_str(input) }) else {
-        return std::ptr::null_mut();
-    };
-    ffi_result(|| Inky::new().transform(&html))
+    unsafe { with_input(input, |html| Inky::new().transform(html)) }
 }
 
 /// Transform with custom column count.
@@ -56,16 +73,15 @@ pub unsafe extern "C" fn inky_transform_with_columns(
     input: *const c_char,
     column_count: u32,
 ) -> *mut c_char {
-    let Some(html) = (unsafe { arg_str(input) }) else {
-        return std::ptr::null_mut();
-    };
-    ffi_result(move || {
-        let config = Config {
-            column_count,
-            ..Default::default()
-        };
-        Inky::with_config(config).transform(&html)
-    })
+    unsafe {
+        with_input(input, |html| {
+            let config = Config {
+                column_count,
+                ..Default::default()
+            };
+            Inky::with_config(config).transform(html)
+        })
+    }
 }
 
 /// Transform Inky HTML and inline CSS from `<style>` blocks.
@@ -77,22 +93,16 @@ pub unsafe extern "C" fn inky_transform_with_columns(
 /// `input` must be null or a valid null-terminated C string.
 #[no_mangle]
 pub unsafe extern "C" fn inky_transform_inline(input: *const c_char) -> *mut c_char {
-    let Some(html) = (unsafe { arg_str(input) }) else {
-        return std::ptr::null_mut();
-    };
-    ffi_result(
-        move || match Inky::new().transform_and_inline(&html, None) {
-            Ok(r) => r,
-            Err(_) => Inky::new().transform(&html),
-        },
-    )
+    unsafe { with_input(input, api::transform_inline) }
 }
 
 /// Transform Inky HTML with MiniJinja data merge, then inline CSS.
 ///
 /// `data_json` must be a valid JSON C string with merge variables.
 /// Missing keys render as empty strings (lenient mode).
-/// Returns null if any argument is null or an internal error occurs.
+/// Returns null if any argument is null, if `data_json` is not valid JSON,
+/// if the template cannot be parsed or rendered, or if an internal error
+/// occurs: a template that was not merged is never returned as the result.
 /// Caller must free the returned string with inky_free().
 ///
 /// # Safety
@@ -102,19 +112,11 @@ pub unsafe extern "C" fn inky_transform_with_data(
     input: *const c_char,
     data_json: *const c_char,
 ) -> *mut c_char {
-    let (Some(html), Some(json_str)) = (unsafe { arg_str(input) }, unsafe { arg_str(data_json) })
+    let (Some(html), Some(data)) = (unsafe { arg_str(input) }, unsafe { arg_str(data_json) })
     else {
         return std::ptr::null_mut();
     };
-    ffi_result(move || {
-        let data: serde_json::Value = serde_json::from_str(&json_str).unwrap_or_default();
-        let merged = inky_core::templating::render_template(&html, &data, false)
-            .unwrap_or_else(|_| html.to_string());
-        match Inky::new().transform_and_inline(&merged, None) {
-            Ok(r) => r,
-            Err(_) => Inky::new().transform(&merged),
-        }
-    })
+    ffi_try(move || api::transform_with_data(&html, &data).ok())
 }
 
 /// Transform using hybrid output mode (div + MSO ghost tables).
@@ -125,16 +127,15 @@ pub unsafe extern "C" fn inky_transform_with_data(
 /// `input` must be null or a valid null-terminated C string.
 #[no_mangle]
 pub unsafe extern "C" fn inky_transform_hybrid(input: *const c_char) -> *mut c_char {
-    let Some(html) = (unsafe { arg_str(input) }) else {
-        return std::ptr::null_mut();
-    };
-    ffi_result(move || {
-        let config = Config {
-            output_mode: OutputMode::Hybrid,
-            ..Default::default()
-        };
-        Inky::with_config(config).transform(&html)
-    })
+    unsafe {
+        with_input(input, |html| {
+            let config = Config {
+                output_mode: OutputMode::Hybrid,
+                ..Default::default()
+            };
+            Inky::with_config(config).transform(html)
+        })
+    }
 }
 
 /// Migrate v1 Inky syntax to v2.
@@ -146,10 +147,7 @@ pub unsafe extern "C" fn inky_transform_hybrid(input: *const c_char) -> *mut c_c
 /// `input` must be null or a valid null-terminated C string.
 #[no_mangle]
 pub unsafe extern "C" fn inky_migrate(input: *const c_char) -> *mut c_char {
-    let Some(html) = (unsafe { arg_str(input) }) else {
-        return std::ptr::null_mut();
-    };
-    ffi_result(move || migrate::migrate(&html).html)
+    unsafe { with_input(input, |html| migrate::migrate(html).html) }
 }
 
 /// Migrate v1 syntax and return a JSON string with `html`, `changes` and
@@ -162,23 +160,7 @@ pub unsafe extern "C" fn inky_migrate(input: *const c_char) -> *mut c_char {
 /// `input` must be null or a valid null-terminated C string.
 #[no_mangle]
 pub unsafe extern "C" fn inky_migrate_with_details(input: *const c_char) -> *mut c_char {
-    let Some(html) = (unsafe { arg_str(input) }) else {
-        return std::ptr::null_mut();
-    };
-    ffi_result(move || {
-        let result = migrate::migrate(&html);
-        let changes: Vec<&str> = result
-            .changes
-            .iter()
-            .map(|c| c.description.as_str())
-            .collect();
-        serde_json::json!({
-            "html": result.html,
-            "changes": changes,
-            "notes": result.notes,
-        })
-        .to_string()
-    })
+    unsafe { with_input(input, api::migrate_with_details) }
 }
 
 /// Validate an Inky template and return diagnostics as a JSON array.
@@ -191,13 +173,7 @@ pub unsafe extern "C" fn inky_migrate_with_details(input: *const c_char) -> *mut
 /// `input` must be null or a valid null-terminated C string.
 #[no_mangle]
 pub unsafe extern "C" fn inky_validate(input: *const c_char) -> *mut c_char {
-    let Some(html) = (unsafe { arg_str(input) }) else {
-        return std::ptr::null_mut();
-    };
-    ffi_result(move || {
-        let config = Config::default();
-        diagnostics_to_json(&validate::validate(&html, &config))
-    })
+    unsafe { with_input(input, |html| api::validate(html, None)) }
 }
 
 /// Convert HTML to plain text for multipart email.
@@ -208,33 +184,7 @@ pub unsafe extern "C" fn inky_validate(input: *const c_char) -> *mut c_char {
 /// `input` must be null or a valid null-terminated C string.
 #[no_mangle]
 pub unsafe extern "C" fn inky_to_plain_text(input: *const c_char) -> *mut c_char {
-    let Some(html) = (unsafe { arg_str(input) }) else {
-        return std::ptr::null_mut();
-    };
-    ffi_result(move || inky_core::plaintext::html_to_plain_text(&html))
-}
-
-/// Options accepted by `inky_build`. All fields optional; unknown keys ignored.
-#[derive(serde::Deserialize, Default)]
-#[serde(default)]
-struct BuildOptions {
-    inline_css: Option<bool>,
-    /// true or "full", "components", false or "none".
-    framework_css: Option<serde_json::Value>,
-    /// Theme variables for the stylesheet: an object of name → value.
-    variables: Option<serde_json::Value>,
-    /// The template is a part of an email: no page around the output.
-    fragment: bool,
-    components_dir: Option<String>,
-    columns: Option<u32>,
-    hybrid: bool,
-    bulletproof_buttons: bool,
-    plain_text: bool,
-    data: Option<serde_json::Value>,
-}
-
-fn error_envelope(message: &str, warnings: &[String]) -> String {
-    serde_json::json!({ "ok": false, "error": message, "warnings": warnings }).to_string()
+    unsafe { with_input(input, inky_core::plaintext::html_to_plain_text) }
 }
 
 /// Run the full build pipeline: layout/include/custom-component resolution,
@@ -244,7 +194,13 @@ fn error_envelope(message: &str, warnings: &[String]) -> String {
 ///
 /// `base_path` (nullable) is the directory used to resolve layouts, includes,
 /// custom components, and linked SCSS/CSS. `options_json` (nullable) is a JSON
-/// object; see BuildOptions for keys and defaults.
+/// object. All keys are optional; unknown keys are ignored; a value of the
+/// wrong kind is an error:
+///   `inline_css` (true), `framework_css` (true or "full", "components",
+///   false or "none"), `variables` (object of name: value), `fragment`
+///   (false), `components_dir` ("components"), `columns` (12), `hybrid`
+///   (false), `bulletproof_buttons` (false), `plain_text` (false) and `data`
+///   (the merge variables).
 ///
 /// Returns a JSON envelope:
 ///   `{"ok": true, "html": "...", "warnings": [...], "components": [...]}`
@@ -262,106 +218,14 @@ pub unsafe extern "C" fn inky_build(
     base_path: *const c_char,
     options_json: *const c_char,
 ) -> *mut c_char {
-    let Some(html) = (unsafe { arg_str(input) }) else {
-        return std::ptr::null_mut();
-    };
     let base = unsafe { arg_str(base_path) };
-    let opts_raw = unsafe { arg_str(options_json) };
-
-    ffi_result(move || {
-        let opts: BuildOptions = match opts_raw.as_deref().filter(|s| !s.trim().is_empty()) {
-            Some(s) => match serde_json::from_str(s) {
-                Ok(o) => o,
-                Err(e) => return error_envelope(&format!("Invalid options JSON: {}", e), &[]),
-            },
-            None => BuildOptions::default(),
-        };
-
-        let config = Config {
-            column_count: opts.columns.unwrap_or(12),
-            output_mode: if opts.hybrid {
-                OutputMode::Hybrid
-            } else {
-                OutputMode::Table
-            },
-            bulletproof_buttons: opts.bulletproof_buttons,
-            ..Config::default()
-        };
-        let framework_css = match &opts.framework_css {
-            None | Some(serde_json::Value::Null) => FrameworkCss::Full,
-            Some(serde_json::Value::Bool(on)) => FrameworkCss::from(*on),
-            Some(serde_json::Value::String(name)) => match name.parse::<FrameworkCss>() {
-                Ok(mode) => mode,
-                Err(message) => return error_envelope(&message, &[]),
-            },
-            Some(_) => {
-                return error_envelope(
-                    "framework_css must be true, false, \"full\", \"components\" or \"none\"",
-                    &[],
-                )
-            }
-        };
-        let variables = match &opts.variables {
-            None | Some(serde_json::Value::Null) => Vec::new(),
-            // A language with one array type sends an empty list for "none"
-            Some(serde_json::Value::Array(list)) if list.is_empty() => Vec::new(),
-            Some(serde_json::Value::Object(map)) => {
-                let mut variables = Vec::with_capacity(map.len());
-                for (name, value) in map {
-                    let value = match value {
-                        serde_json::Value::String(text) => text.clone(),
-                        serde_json::Value::Number(number) => number.to_string(),
-                        _ => {
-                            return error_envelope(
-                                &format!(
-                                    "Value of variable '{}' must be a string or a number",
-                                    name
-                                ),
-                                &[],
-                            )
-                        }
-                    };
-                    variables.push((name.clone(), value));
-                }
-                variables
-            }
-            Some(_) => return error_envelope("variables must be an object of name: value", &[]),
-        };
-        let components = inky_core::catalog::usage(&html, &config);
-        let pipeline_options = PipelineOptions {
-            inline_css: opts.inline_css.unwrap_or(true),
-            framework_css,
-            variables,
-            fragment: opts.fragment,
-            components_dir: opts
-                .components_dir
-                .unwrap_or_else(|| "components".to_string()),
-        };
-
-        let pipeline = Pipeline::new(config, pipeline_options);
-        match pipeline.process(
-            &html,
-            base.as_deref().map(std::path::Path::new),
-            opts.data.as_ref(),
-        ) {
-            Ok(processed) => {
-                let mut envelope = serde_json::json!({
-                    "ok": true,
-                    "html": processed.html,
-                    "warnings": processed.warnings,
-                    "components": components,
-                });
-                if opts.plain_text {
-                    let text = inky_core::plaintext::html_to_plain_text(
-                        envelope["html"].as_str().unwrap_or_default(),
-                    );
-                    envelope["text"] = serde_json::Value::String(text);
-                }
-                envelope.to_string()
-            }
-            Err(e) => error_envelope(&e.to_string(), &e.warnings),
-        }
-    })
+    let options = unsafe { arg_str(options_json) };
+    unsafe {
+        with_input(input, |html| {
+            let base = base.as_deref().map(std::path::Path::new);
+            api::build(html, base, options.as_deref())
+        })
+    }
 }
 
 /// Get the Inky version string.
@@ -386,22 +250,6 @@ pub unsafe extern "C" fn inky_free(ptr: *mut c_char) {
     }
 }
 
-fn diagnostics_to_json(diagnostics: &[validate::Diagnostic]) -> String {
-    serde_json::to_string(diagnostics).unwrap_or_else(|_| "[]".to_string())
-}
-
-/// Options for [`inky_validate_with_options`], as a JSON object.
-#[derive(serde::Deserialize, Default)]
-#[serde(default)]
-struct ValidateRequest {
-    /// Rule ids to turn off (see [`inky_rules`]).
-    disable: Vec<String>,
-    /// The template is a part of an email: skip the rules for a whole email.
-    fragment: bool,
-    /// Number of columns in the grid (12).
-    columns: Option<u32>,
-}
-
 /// Validate an Inky template with options.
 ///
 /// `options_json` (nullable) is a JSON object: `disable` (list of rule ids
@@ -410,7 +258,7 @@ struct ValidateRequest {
 ///
 /// Returns a JSON envelope: `{"ok": true, "diagnostics": [...]}` with the
 /// entries of [`inky_validate`], or `{"ok": false, "error": "..."}` when the
-/// options are not valid (an unknown rule id, for example).
+/// options are not valid (an unknown rule id, or a value of the wrong kind).
 /// Returns null only if `input` is null or an internal error occurs.
 /// Caller must free the returned string with inky_free().
 ///
@@ -421,39 +269,12 @@ pub unsafe extern "C" fn inky_validate_with_options(
     input: *const c_char,
     options_json: *const c_char,
 ) -> *mut c_char {
-    let Some(html) = (unsafe { arg_str(input) }) else {
-        return std::ptr::null_mut();
-    };
-    let opts_raw = unsafe { arg_str(options_json) };
-
-    ffi_result(move || {
-        let fail =
-            |message: String| serde_json::json!({ "ok": false, "error": message }).to_string();
-        let request: ValidateRequest = match opts_raw.as_deref().filter(|s| !s.trim().is_empty()) {
-            Some(s) => match serde_json::from_str(s) {
-                Ok(request) => request,
-                Err(e) => return fail(format!("Invalid options JSON: {}", e)),
-            },
-            None => ValidateRequest::default(),
-        };
-        if let Some(unknown) = request
-            .disable
-            .iter()
-            .find(|id| validate::rule(id).is_none())
-        {
-            return fail(format!("Unknown validation rule '{}'", unknown));
-        }
-        let config = Config {
-            column_count: request.columns.unwrap_or(12),
-            ..Config::default()
-        };
-        let options = ValidateOptions {
-            disabled: request.disable,
-            fragment: request.fragment,
-        };
-        let diagnostics = validate::validate_with(&html, &config, &options);
-        serde_json::json!({ "ok": true, "diagnostics": diagnostics }).to_string()
-    })
+    let options = unsafe { arg_str(options_json) };
+    unsafe {
+        with_input(input, |html| {
+            api::validate_with_options(html, options.as_deref())
+        })
+    }
 }
 
 /// The Inky components as a JSON array: for each one its `tag`, `summary`,
@@ -462,10 +283,7 @@ pub unsafe extern "C" fn inky_validate_with_options(
 /// Caller must free the returned string with inky_free().
 #[no_mangle]
 pub extern "C" fn inky_components() -> *mut c_char {
-    ffi_result(|| {
-        serde_json::to_string(&inky_core::catalog::components(&Config::default()))
-            .unwrap_or_else(|_| "[]".to_string())
-    })
+    ffi_result(api::components)
 }
 
 /// The validation rules as a JSON array: for each one its `id`, `severity`,
@@ -473,7 +291,7 @@ pub extern "C" fn inky_components() -> *mut c_char {
 /// Caller must free the returned string with inky_free().
 #[no_mangle]
 pub extern "C" fn inky_rules() -> *mut c_char {
-    ffi_result(|| serde_json::to_string(validate::rules()).unwrap_or_else(|_| "[]".to_string()))
+    ffi_result(api::rules)
 }
 
 #[cfg(test)]
@@ -486,6 +304,40 @@ mod tests {
         assert!(out.is_null());
         let out = unsafe { inky_transform_with_data(std::ptr::null(), std::ptr::null()) };
         assert!(out.is_null());
+    }
+
+    fn call_merge(html: &str, data: &str) -> *mut c_char {
+        let html = CString::new(html).unwrap();
+        let data = CString::new(data).unwrap();
+        unsafe { inky_transform_with_data(html.as_ptr(), data.as_ptr()) }
+    }
+
+    #[test]
+    fn data_is_merged_into_the_template() {
+        let out = call_merge("<p>Hi {{ name }}</p>", r#"{"name": "Ada"}"#);
+        assert!(!out.is_null());
+        let html = unsafe { CStr::from_ptr(out) }.to_str().unwrap().to_string();
+        unsafe { inky_free(out) };
+        assert!(html.contains("<p>Hi Ada</p>"), "{html}");
+    }
+
+    #[test]
+    fn data_that_is_not_json_returns_null() {
+        // An email with its blanks not filled in must not come back as if
+        // it were finished: the wrappers turn null into an exception.
+        assert!(call_merge("<p>Hi {{ name }}</p>", "{not json").is_null());
+    }
+
+    #[test]
+    fn a_template_that_does_not_parse_returns_null() {
+        assert!(call_merge("<p>{% if %}</p>", "{}").is_null());
+    }
+
+    #[test]
+    fn validate_with_options_refuses_a_column_count_of_zero() {
+        let env = call_validate("<p>x</p>", Some(r#"{"columns": 0}"#));
+        assert_eq!(env["ok"], false);
+        assert!(env["error"].as_str().unwrap().contains("columns"));
     }
 
     #[test]

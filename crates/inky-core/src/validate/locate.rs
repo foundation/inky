@@ -7,7 +7,7 @@
 
 use std::ops::Range;
 
-use crate::migrate::scanner::{scan, Token};
+use crate::scanner::{scan, Token};
 
 /// The longest opening tag quoted in a diagnostic.
 const SNIPPET_CHARS: usize = 160;

@@ -1,4 +1,8 @@
+#[cfg(feature = "serialize")]
+pub mod api;
 pub mod attrs;
+#[cfg(feature = "pipeline")]
+pub mod build;
 pub mod catalog;
 pub mod color;
 pub mod components;
@@ -7,11 +11,14 @@ mod error;
 pub mod include;
 #[cfg(feature = "css-inlining")]
 pub mod inline;
+#[cfg(any(feature = "serialize", feature = "pipeline"))]
+mod json;
 pub mod migrate;
 #[cfg(feature = "pipeline")]
 pub mod pipeline;
 pub mod plaintext;
 mod render;
+mod scanner;
 #[cfg(feature = "pipeline")]
 pub mod scss;
 #[cfg(feature = "templating")]
@@ -24,6 +31,9 @@ use regex::Regex;
 
 static RE_MERGE_TAGS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(<%[=#-]?.*?%>|\{%-?.*?-?%\}|\{\{.*?\}\})").unwrap());
+static RE_IMAGE_ATTR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(\w[\w-]*)(?:\s*=\s*"([^"]*)"|\s*=\s*'([^']*)'|\s*=\s*(\S+))?"#).unwrap()
+});
 static RE_RAW_BLOCKS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?s)(?:\n *)?< *raw *>(.*?)</ *raw *>(?: *\n)?").unwrap());
 
@@ -33,19 +43,69 @@ pub use error::InkyError;
 /// The Inky parser. Converts simple HTML tags into email-safe table markup.
 pub struct Inky {
     config: Config,
+    /// The components of this configuration, by tag name.
+    registry: components::Registry,
+    patterns: Patterns,
+}
+
+/// The patterns that find component tags in the source before it is parsed.
+/// They hold the configured tag names, so they are built once for an
+/// [`Inky`], not on each transform.
+struct Patterns {
+    self_closing: Regex,
+    block_grid: Regex,
+    image: Regex,
+    preheader: Regex,
+}
+
+impl Patterns {
+    fn new(names: &ComponentNames) -> Self {
+        use components::Role;
+        let any_of = |tags: Vec<&str>| {
+            let mut tags = tags;
+            // Longest first so "columns" wins over "column" in the alternation
+            tags.sort_by_key(|tag| std::cmp::Reverse(tag.len()));
+            tags.iter()
+                .map(|tag| regex::escape(tag))
+                .collect::<Vec<_>>()
+                .join("|")
+        };
+        let pattern = |pattern: String| Regex::new(&pattern).unwrap();
+        Self {
+            self_closing: pattern(format!(
+                r"(?i)<({})((?:\s[^>]*?)?)\s*/>",
+                any_of(components::parsed_tags(names))
+            )),
+            block_grid: pattern(format!(
+                r"(?s)(<(?:{e})(?:\s[^>]*)?>)(.*?)(</(?:{e})>)",
+                e = any_of(components::names_of(Role::BlockGrid, names))
+            )),
+            // A quoted value may hold `>`.
+            image: pattern(format!(
+                r#"(?i)<(?:{})\s+((?:"[^"]*"|'[^']*'|[^>"'])*?)(/?\s*)>"#,
+                any_of(components::names_of(Role::Image, names))
+            )),
+            preheader: components::preview::pattern(&any_of(components::names_of(
+                Role::Preheader,
+                names,
+            ))),
+        }
+    }
 }
 
 impl Inky {
     /// Create a new Inky parser with default configuration.
     pub fn new() -> Self {
-        Self {
-            config: Config::default(),
-        }
+        Self::with_config(Config::default())
     }
 
     /// Create a new Inky parser with custom configuration.
     pub fn with_config(config: Config) -> Self {
-        Self { config }
+        Self {
+            registry: components::Registry::new(&config.components),
+            patterns: Patterns::new(&config.components),
+            config,
+        }
     }
 
     /// Transform Inky HTML into email-safe table HTML.
@@ -59,27 +119,21 @@ impl Inky {
 
         // Take <preview> out of the flow: it is placed first in the body
         // after rendering, wherever the author wrote it
-        let (preview, html) = components::preview::take_previews(
-            &html,
-            &[
-                &self.config.components.preheader,
-                &self.config.components.preview,
-            ],
-        );
+        let (preview, html) = components::preview::take_previews(&html, &self.patterns.preheader);
 
         // Pre-process <image> tags (html5ever converts <image> to <img>)
-        let html = preprocess_image_tags(&html);
+        let html = preprocess_image_tags(&html, &self.patterns.image);
 
         // Preserve <td> content inside <block-grid> from html5ever stripping
-        let html = preserve_block_grid_tds(&html, &self.config.components.block_grid);
+        let html = preserve_block_grid_tds(&html, &self.patterns.block_grid);
 
         // Expand `<tag/>` to `<tag></tag>`: HTML parsing ignores the
         // self-closing slash on non-void elements, which would make the
         // component swallow everything after it
-        let html = expand_self_closing_components(&html, &self.config);
+        let html = self.patterns.self_closing.replace_all(&html, "<$1$2></$1>");
 
         // Single parse + bottom-up render
-        let current = render::render(&html, &self.config);
+        let current = render::render(&html, &self.config, &self.registry);
 
         // Restore protected content
         let current = restore_block_grid_tds(&current);
@@ -142,33 +196,11 @@ impl Default for Inky {
     }
 }
 
-/// Expand self-closing component tags (`<spacer/>` → `<spacer></spacer>`).
-/// The HTML5 parser ignores `/>` on non-void elements, so without this the
-/// element would stay open and swallow all following content.
-fn expand_self_closing_components(html: &str, config: &Config) -> String {
-    let mut tags = config.components.all_tags();
-    // Longest first so "columns" wins over "column" in the alternation
-    tags.sort_by_key(|t| std::cmp::Reverse(t.len()));
-    let alternation = tags
-        .iter()
-        .map(|t| regex::escape(t))
-        .collect::<Vec<_>>()
-        .join("|");
-    let re = Regex::new(&format!(r"(?i)<({})((?:\s[^>]*?)?)\s*/>", alternation)).unwrap();
-    re.replace_all(html, "<$1$2></$1>").to_string()
-}
-
 /// Preserve <td> content inside <block-grid> tags from being stripped by html5ever.
 /// html5ever removes <td> elements that appear outside a <table> context.
 /// We wrap the inner content in a placeholder that html5ever won't touch,
 /// then unwrap it after the block-grid is transformed into a proper table.
-fn preserve_block_grid_tds(html: &str, block_grid_tag: &str) -> String {
-    let escaped = regex::escape(block_grid_tag);
-    let re = Regex::new(&format!(
-        r"(?s)(<{e}(?:\s[^>]*)?>)(.*?)(</{e}>)",
-        e = escaped
-    ))
-    .unwrap();
+fn preserve_block_grid_tds(html: &str, re: &Regex) -> String {
     re.replace_all(html, |caps: &regex::Captures| {
         let open = &caps[1];
         let inner = &caps[2];
@@ -191,9 +223,7 @@ fn restore_block_grid_tds(html: &str) -> String {
 /// Pre-process `<image>` tags into their final HTML output.
 /// html5ever converts `<image>` to `<img>` per the HTML5 spec,
 /// so we handle this before parsing.
-fn preprocess_image_tags(html: &str) -> String {
-    // A quoted value may hold `>`.
-    let re = Regex::new(r#"(?i)<image\s+((?:"[^"]*"|'[^']*'|[^>"'])*?)(/?\s*)>"#).unwrap();
+fn preprocess_image_tags(html: &str, re: &Regex) -> String {
     // The values are source text, not decoded: only the characters that
     // could end the attribute they are written into are encoded.
     let encode = |value: &str| {
@@ -210,8 +240,7 @@ fn preprocess_image_tags(html: &str) -> String {
             .filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '#')
             .collect()
     };
-    let attr_re =
-        Regex::new(r#"(\w[\w-]*)(?:\s*=\s*"([^"]*)"|\s*=\s*'([^']*)'|\s*=\s*(\S+))?"#).unwrap();
+    let attr_re = &*RE_IMAGE_ATTR;
 
     re.replace_all(html, |caps: &regex::Captures| {
         let attrs_str = &caps[1];
@@ -413,6 +442,35 @@ mod tests {
     }
 
     #[test]
+    fn container_keeps_the_align_of_its_author() {
+        let result = transform(r#"<container align="left">content</container>"#);
+        assert!(
+            result.starts_with(r#"<table role="presentation" align="left" class="container">"#),
+            "{result}"
+        );
+    }
+
+    #[test]
+    fn container_is_centered_when_another_attribute_ends_in_align() {
+        let result = transform(r#"<container valign="top">content</container>"#);
+        assert!(
+            result.starts_with(
+                r#"<table role="presentation" valign="top" align="center" class="container">"#
+            ),
+            "{result}"
+        );
+    }
+
+    #[test]
+    fn wrapper_keeps_the_align_of_its_author() {
+        let result = transform(r#"<wrapper align="left">content</wrapper>"#);
+        assert!(
+            result.starts_with(r#"<table role="presentation" class="wrapper" align="left">"#),
+            "{result}"
+        );
+    }
+
+    #[test]
     fn test_transform_divider() {
         let input = "<divider></divider>";
         let result = transform(input);
@@ -511,12 +569,17 @@ mod tests {
         assert!(restored.contains("<table><tr><td>Keep</td></tr></table>"));
     }
 
+    /// The patterns of the default tag names.
+    fn patterns() -> Patterns {
+        Patterns::new(&ComponentNames::default())
+    }
+
     // --- preserve_block_grid_tds / restore_block_grid_tds ---
 
     #[test]
     fn test_preserve_block_grid_tds() {
         let html = "<block-grid><td>Item 1</td><td>Item 2</td></block-grid>";
-        let result = preserve_block_grid_tds(html, "block-grid");
+        let result = preserve_block_grid_tds(html, &patterns().block_grid);
         assert!(result.contains("###bgtd###"));
         assert!(result.contains("###/bgtd###"));
         assert!(!result.contains("<td>"));
@@ -532,7 +595,7 @@ mod tests {
     #[test]
     fn test_block_grid_td_roundtrip() {
         let html = "<block-grid><td>A</td><td>B</td></block-grid>";
-        let preserved = preserve_block_grid_tds(html, "block-grid");
+        let preserved = preserve_block_grid_tds(html, &patterns().block_grid);
         let restored = restore_block_grid_tds(&preserved);
         assert_eq!(restored, html);
     }
@@ -542,7 +605,7 @@ mod tests {
     #[test]
     fn test_preprocess_image_basic() {
         let html = r#"<image src="photo.jpg" alt="A photo" width="600">"#;
-        let result = preprocess_image_tags(html);
+        let result = preprocess_image_tags(html, &patterns().image);
         assert!(result.contains("<img "));
         assert!(result.contains(r#"src="photo.jpg""#));
         assert!(result.contains(r#"alt="A photo""#));
@@ -552,21 +615,21 @@ mod tests {
     #[test]
     fn test_preprocess_image_retina() {
         let html = r#"<image src="photo.jpg" alt="A photo" width="600" retina>"#;
-        let result = preprocess_image_tags(html);
+        let result = preprocess_image_tags(html, &patterns().image);
         assert!(result.contains(r#"width="300""#));
     }
 
     #[test]
     fn test_preprocess_image_with_class() {
         let html = r#"<image src="photo.jpg" alt="" class="hero-img">"#;
-        let result = preprocess_image_tags(html);
+        let result = preprocess_image_tags(html, &patterns().image);
         assert!(result.contains(r#"class="hero-img""#));
     }
 
     #[test]
     fn test_preprocess_image_no_width() {
         let html = r#"<image src="photo.jpg" alt="test">"#;
-        let result = preprocess_image_tags(html);
+        let result = preprocess_image_tags(html, &patterns().image);
         assert!(result.contains(r#"style="max-width: 100%;""#));
         assert!(!result.contains("width="));
     }

@@ -39,7 +39,9 @@ char *inky_transform_inline(const char *input);
  *
  * `data_json` must be a valid JSON C string with merge variables.
  * Missing keys render as empty strings (lenient mode).
- * Returns null if any argument is null or an internal error occurs.
+ * Returns null if any argument is null, if `data_json` is not valid JSON,
+ * if the template cannot be parsed or rendered, or if an internal error
+ * occurs: a template that was not merged is never returned as the result.
  * Caller must free the returned string with inky_free().
  *
  * # Safety
@@ -110,7 +112,13 @@ char *inky_to_plain_text(const char *input);
  *
  * `base_path` (nullable) is the directory used to resolve layouts, includes,
  * custom components, and linked SCSS/CSS. `options_json` (nullable) is a JSON
- * object; see BuildOptions for keys and defaults.
+ * object. All keys are optional; unknown keys are ignored; a value of the
+ * wrong kind is an error:
+ *   `inline_css` (true), `framework_css` (true or "full", "components",
+ *   false or "none"), `variables` (object of name: value), `fragment`
+ *   (false), `components_dir` ("components"), `columns` (12), `hybrid`
+ *   (false), `bulletproof_buttons` (false), `plain_text` (false) and `data`
+ *   (the merge variables).
  *
  * Returns a JSON envelope:
  *   `{"ok": true, "html": "...", "warnings": [...], "components": [...]}`
@@ -148,7 +156,7 @@ void inky_free(char *ptr);
  *
  * Returns a JSON envelope: `{"ok": true, "diagnostics": [...]}` with the
  * entries of [`inky_validate`], or `{"ok": false, "error": "..."}` when the
- * options are not valid (an unknown rule id, for example).
+ * options are not valid (an unknown rule id, or a value of the wrong kind).
  * Returns null only if `input` is null or an internal error occurs.
  * Caller must free the returned string with inky_free().
  *

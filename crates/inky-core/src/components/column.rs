@@ -1,4 +1,4 @@
-use super::El;
+use super::{El, RenderCtx, Role};
 use crate::config::{Config, OutputMode};
 
 /// Transform a column with explicit position info.
@@ -89,65 +89,20 @@ pub fn transform_column_with_position(
     }
 }
 
-/// Single column entry point: detects sibling columns from the DOM.
-pub fn make_column(el: &El, config: &Config) -> String {
-    let col_count = count_sibling_columns(el, config) + 1;
-    let is_first = !has_prev_sibling_column(el, config);
-    let is_last = !has_next_sibling_column(el, config);
-    transform_column_with_position(el, config, col_count, is_first, is_last)
-}
-
-/// Check if an element is a column.
-pub fn is_column_element(el: &scraper::ElementRef, config: &Config) -> bool {
-    let name = el.value().name();
-    name == config.components.columns || name == "columns"
-}
-
-fn count_sibling_columns(el: &El, config: &Config) -> u32 {
-    let mut count = 0;
-    let mut node = el.element.prev_sibling();
-    while let Some(sibling) = node {
-        if let Some(sib_el) = scraper::ElementRef::wrap(sibling) {
-            if is_column_element(&sib_el, config) {
-                count += 1;
-            }
-        }
-        node = sibling.prev_sibling();
-    }
-    let mut node = el.element.next_sibling();
-    while let Some(sibling) = node {
-        if let Some(sib_el) = scraper::ElementRef::wrap(sibling) {
-            if is_column_element(&sib_el, config) {
-                count += 1;
-            }
-        }
-        node = sibling.next_sibling();
-    }
-    count
-}
-
-fn has_prev_sibling_column(el: &El, config: &Config) -> bool {
-    let mut node = el.element.prev_sibling();
-    while let Some(sibling) = node {
-        if let Some(sib_el) = scraper::ElementRef::wrap(sibling) {
-            if is_column_element(&sib_el, config) {
-                return true;
-            }
-        }
-        node = sibling.prev_sibling();
-    }
-    false
-}
-
-fn has_next_sibling_column(el: &El, config: &Config) -> bool {
-    let mut node = el.element.next_sibling();
-    while let Some(sibling) = node {
-        if let Some(sib_el) = scraper::ElementRef::wrap(sibling) {
-            if is_column_element(&sib_el, config) {
-                return true;
-            }
-        }
-        node = sibling.next_sibling();
-    }
-    false
+/// Single column entry point: finds its size and position from the columns
+/// next to it.
+pub fn make_column(el: &El, ctx: &RenderCtx) -> String {
+    let is_column = |node: &ego_tree::NodeRef<scraper::Node>| {
+        scraper::ElementRef::wrap(*node)
+            .is_some_and(|sibling| ctx.registry.is(sibling.value().name(), Role::Column))
+    };
+    let before = el.element.prev_siblings().filter(is_column).count();
+    let after = el.element.next_siblings().filter(is_column).count();
+    transform_column_with_position(
+        el,
+        ctx.config,
+        (before + after + 1) as u32,
+        before == 0,
+        after == 0,
+    )
 }

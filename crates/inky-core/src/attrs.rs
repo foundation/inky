@@ -1,57 +1,12 @@
 use scraper::ElementRef;
 
-/// Attributes that should not be passed through to the output HTML.
-const IGNORED_ATTRIBUTES: &[&str] = &[
-    "class",
-    "id",
-    "href",
-    "size",
-    "size-sm",
-    "size-lg",
-    "large",
-    "no-expander",
-    "small",
-    "target",
-    // v2 attribute names
-    "sm",
-    "lg",
-    "height",
-    "up",
-    "retina",
-    "color",
-    "direction",
-    // new component attributes
-    "align",
-    "background",
-    "platform",
-    "icon",
-    "poster",
-    "src",
-    "alt",
-    "width",
-    "image",
-    "title",
-    "cite",
-    "author",
-    "text-color",
-    "type",
-    // bulletproof button attributes
-    "bulletproof",
-    "bg-color",
-    "radius",
-    // bare button style attributes (each becomes a class)
-    "expand",
-    "expanded",
-    "rounded",
-    "hollow",
-];
-
-/// Extract passthrough attributes from an element, excluding ignored ones.
-/// Returns a string like ` foo="bar" baz="qux"`.
-pub fn get_attrs(element: &ElementRef) -> String {
+/// The attributes of an element that its component does not read, as a
+/// string like ` foo="bar" baz="qux"`. `reads` says which attributes the
+/// component uses itself; the others are copied to the output.
+pub fn get_attrs(element: &ElementRef, reads: impl Fn(&str) -> bool) -> String {
     let mut result = String::new();
     for (key, value) in element.value().attrs() {
-        if !IGNORED_ATTRIBUTES.contains(&key) {
+        if !reads(key) {
             result.push(' ');
             result.push_str(key);
             result.push_str("=\"");

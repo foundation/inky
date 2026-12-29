@@ -67,22 +67,21 @@ fn markup_matches(re: &Regex, html: &str) -> Vec<(std::ops::Range<usize>, Option
     found
 }
 
-/// Remove every preheader tag from the source and return the content of
-/// the first one that has text. Later ones are dropped: an inbox shows one
-/// preview line. `tags` are the names the tag goes by (`preheader`,
-/// `preview`). A tag inside a comment, a script or a style block is left
-/// where it is.
-pub fn take_previews(html: &str, tags: &[&String]) -> (Option<String>, String) {
-    let names = tags
-        .iter()
-        .map(|tag| regex::escape(tag))
-        .collect::<Vec<_>>()
-        .join("|");
-    let re = Regex::new(&format!(
+/// The pattern that finds a preheader tag. `names` are the names the tag
+/// goes by (`preheader`, `preview`), as a regex alternation.
+pub fn pattern(names: &str) -> Regex {
+    Regex::new(&format!(
         r"(?is)(?:\n[ \t]*)?<(?:{names})(?:\s[^>]*)?/>|(?:\n[ \t]*)?<(?:{names})(?:\s[^>]*)?>(.*?)</(?:{names})\s*>"
     ))
-    .unwrap();
-    let found = markup_matches(&re, html);
+    .unwrap()
+}
+
+/// Remove every preheader tag from the source and return the content of
+/// the first one that has text. Later ones are dropped: an inbox shows one
+/// preview line. `re` is the [`pattern`] of the tag. A tag inside a comment,
+/// a script or a style block is left where it is.
+pub fn take_previews(html: &str, re: &Regex) -> (Option<String>, String) {
+    let found = markup_matches(re, html);
     if found.is_empty() {
         return (None, html.to_string());
     }

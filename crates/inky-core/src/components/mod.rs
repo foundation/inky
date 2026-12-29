@@ -15,6 +15,7 @@ mod inky;
 mod menu;
 mod outlook;
 pub(crate) mod preview;
+pub(crate) mod registry;
 mod row;
 mod social;
 mod spacer;
@@ -25,8 +26,8 @@ use scraper::ElementRef;
 
 use crate::config::Config;
 
-// Re-export items used by lib.rs / bindings
-pub use column::transform_column_with_position;
+pub use registry::AttributeInfo;
+pub(crate) use registry::{names_of, parsed_tags, ComponentDef, Registry, Role, COMPONENTS};
 
 /// A component element paired with its already-rendered inner HTML.
 ///
@@ -38,14 +39,17 @@ pub struct El<'a> {
     pub inner: String,
     /// Classes injected by the renderer (e.g. `float-center` inside `<center>`).
     pub extra_classes: Vec<String>,
+    /// The component the element is: it says which attributes it reads.
+    def: &'static ComponentDef,
 }
 
 impl<'a> El<'a> {
-    pub fn new(element: ElementRef<'a>, inner: String) -> Self {
+    pub(crate) fn new(element: ElementRef<'a>, inner: String, def: &'static ComponentDef) -> Self {
         Self {
             element,
             inner,
             extra_classes: Vec::new(),
+            def,
         }
     }
 
@@ -79,9 +83,10 @@ impl<'a> El<'a> {
         self.classes().iter().any(|c| c == class)
     }
 
-    /// Passthrough attributes as ` key="value"` pairs (ignored attrs filtered).
+    /// The attributes the component does not read itself, as ` key="value"`
+    /// pairs: they are copied to the output.
     pub fn attrs(&self) -> String {
-        crate::attrs::get_attrs(&self.element)
+        crate::attrs::get_attrs(&self.element, |name| self.def.reads(name))
     }
 
     pub fn inner(&self) -> &str {
@@ -92,72 +97,11 @@ impl<'a> El<'a> {
 /// Context threaded through the render walk to component functions.
 pub struct RenderCtx<'a> {
     pub config: &'a Config,
+    /// The components of this configuration, by tag name.
+    pub(crate) registry: &'a Registry,
     /// True anywhere inside a `<center>` component (menu items add float-center).
     pub inside_center: bool,
 }
 
-type ComponentFn = fn(&El, &RenderCtx) -> String;
-
-/// Build a dispatch table mapping tag names to their transform functions.
-fn component_table(config: &Config) -> Vec<(&str, ComponentFn)> {
-    let c = &config.components;
-    vec![
-        (c.h_line.as_str(), |el, _| divider::make_h_line(el)),
-        (c.columns.as_str(), |el, ctx| {
-            column::make_column(el, ctx.config)
-        }),
-        ("columns", |el, ctx| column::make_column(el, ctx.config)),
-        (c.row.as_str(), |el, ctx| row::make_row(el, ctx.config)),
-        (c.button.as_str(), |el, ctx| {
-            button::make_button(el, ctx.config)
-        }),
-        (c.container.as_str(), |el, ctx| {
-            container::make_container(el, ctx.config)
-        }),
-        (c.inky.as_str(), |_, _| inky::make_inky()),
-        (c.block_grid.as_str(), |el, ctx| {
-            block_grid::make_block_grid(el, ctx.config)
-        }),
-        (c.menu.as_str(), |el, _| menu::make_menu(el)),
-        (c.menu_item.as_str(), |el, ctx| {
-            menu::make_menu_item(el, ctx)
-        }),
-        (c.callout.as_str(), |el, _| callout::make_callout(el)),
-        (c.spacer.as_str(), |el, _| spacer::make_spacer(el)),
-        (c.wrapper.as_str(), |el, ctx| {
-            wrapper::make_wrapper(el, ctx.config)
-        }),
-        (c.divider.as_str(), |el, _| divider::make_divider(el)),
-        (c.outlook.as_str(), |el, _| outlook::make_outlook(el)),
-        (c.not_outlook.as_str(), |el, _| {
-            outlook::make_not_outlook(el)
-        }),
-        (c.video.as_str(), |el, _| video::make_video(el)),
-        (c.preheader.as_str(), |el, _| preview::make_preview(el)),
-        (c.preview.as_str(), |el, _| preview::make_preview(el)),
-        (c.hero.as_str(), |el, _| hero::make_hero(el)),
-        (c.social.as_str(), |el, _| social::make_social(el)),
-        (c.social_link.as_str(), |el, _| social::make_social_link(el)),
-        (c.accordion.as_str(), |el, _| accordion::make_accordion(el)),
-        (c.accordion_item.as_str(), |el, _| {
-            accordion::make_accordion_item(el)
-        }),
-        (c.card.as_str(), |el, _| card::make_card(el)),
-        (c.alert.as_str(), |el, _| alert::make_alert(el)),
-        (c.badge.as_str(), |el, _| badge::make_badge(el)),
-        (c.blockquote.as_str(), |el, _| {
-            blockquote::make_blockquote(el)
-        }),
-    ]
-}
-
-/// Transform a single component element into email-safe HTML.
-pub fn transform_component(el: &El, ctx: &RenderCtx) -> Option<String> {
-    let tag = el.element.value().name();
-    for (name, handler) in component_table(ctx.config) {
-        if tag == name {
-            return Some(handler(el, ctx));
-        }
-    }
-    None
-}
+/// Makes the output of a component from its element.
+pub(crate) type ComponentFn = fn(&El, &RenderCtx) -> String;

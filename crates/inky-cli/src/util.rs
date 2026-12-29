@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use colored::Colorize;
 use regex::Regex;
 
 /// Base template extensions used for builds, validation, and migration.
@@ -42,32 +41,13 @@ pub fn is_watchable_file(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Load and parse a JSON data file, logging warnings on failure.
-pub fn load_json_data(path: Option<&Path>) -> Option<serde_json::Value> {
-    let path = path?;
-    match std::fs::read_to_string(path) {
-        Ok(content) => match serde_json::from_str(&content) {
-            Ok(data) => Some(data),
-            Err(e) => {
-                eprintln!(
-                    "  {} Failed to parse data file {}: {}",
-                    "warning:".yellow().bold(),
-                    path.display(),
-                    e
-                );
-                None
-            }
-        },
-        Err(e) => {
-            eprintln!(
-                "  {} Failed to read data file {}: {}",
-                "warning:".yellow().bold(),
-                path.display(),
-                e
-            );
-            None
-        }
+/// Write a file, creating the directories above it.
+pub fn write_file(path: &Path, content: &str) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create directory {}: {}", parent.display(), e))?;
     }
+    std::fs::write(path, content).map_err(|e| format!("Failed to write {}: {}", path.display(), e))
 }
 
 /// Scan templates for include/layout/link references and return their directories.

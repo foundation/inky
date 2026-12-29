@@ -1,0 +1,111 @@
+//! `inky components` and `inky rules`: what Inky knows, as a list.
+
+use colored::Colorize;
+use inky_core::catalog;
+use inky_core::validate::{self, Severity};
+use inky_core::Config;
+
+use crate::failure::Outcome;
+
+/// `inky components`: list the components, or show one.
+pub fn cmd_components(tag: Option<String>, json: bool) -> Outcome {
+    let all = catalog::components(&Config::default());
+    let components: Vec<&catalog::ComponentInfo> = match &tag {
+        Some(name) => {
+            let name = name.trim_matches(|c| c == '<' || c == '>');
+            let component = all
+                .iter()
+                .find(|c| c.tag == name || c.aliases.iter().any(|a| a == name))
+                .ok_or_else(|| {
+                    format!("Unknown component '{name}'. Run `inky components` for the list")
+                })?;
+            vec![component]
+        }
+        None => all.iter().collect(),
+    };
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&components).unwrap());
+        return Ok(());
+    }
+    let detailed = tag.is_some();
+    for component in components {
+        let mut notes = Vec::new();
+        if component.since == "v2" {
+            notes.push("new in v2".to_string());
+        }
+        if component.html_element {
+            notes.push("also an HTML tag: wrap a plain one in <raw>".to_string());
+        }
+        for alias in &component.aliases {
+            notes.push(format!("also <{alias}>"));
+        }
+        let notes = if notes.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", notes.join("; "))
+        };
+        println!(
+            "{}{}",
+            format!("<{}>", component.tag).bold(),
+            notes.dimmed()
+        );
+        println!("  {}", component.summary);
+        if !detailed {
+            continue;
+        }
+        for attribute in &component.attributes {
+            let default = match attribute.default {
+                Some(default) => format!(" [default: {default}]"),
+                None => String::new(),
+            };
+            println!(
+                "  {}{}  {}",
+                attribute.name.cyan(),
+                default.dimmed(),
+                attribute.description
+            );
+        }
+        println!();
+        for line in component.example.lines() {
+            println!("    {line}");
+        }
+    }
+    if !detailed {
+        println!("\nRun `inky components <tag>` for the attributes and an example.");
+    }
+    Ok(())
+}
+
+/// `inky rules`: list the validation rules, or show one.
+pub fn cmd_rules(rule: Option<String>, json: bool) -> Outcome {
+    let rules: Vec<&validate::RuleInfo> = match &rule {
+        Some(id) => {
+            let info = validate::rule(id).ok_or_else(|| {
+                format!("Unknown validation rule '{id}'. Run `inky rules` for the list")
+            })?;
+            vec![info]
+        }
+        None => validate::rules().iter().collect(),
+    };
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&rules).unwrap());
+        return Ok(());
+    }
+    for info in rules {
+        let severity = match info.severity {
+            Severity::Warning => "warning".yellow(),
+            Severity::Error => "error".red(),
+        };
+        println!("{} ({})", info.id.bold(), severity);
+        println!("  {}", info.summary);
+        if !info.fix.is_empty() {
+            println!("  Fix: {}", info.fix);
+        }
+        if info.whole_email {
+            println!("  Skipped with --fragment.");
+        }
+    }
+    Ok(())
+}

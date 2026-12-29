@@ -2,15 +2,17 @@ use regex::Regex;
 use scraper::{Html, Selector};
 use std::sync::LazyLock;
 
+use super::context::SourceContext;
 use super::locate::{SourceIndex, Target};
 use super::Diagnostic;
-use crate::config::Config;
+use crate::components::{names_of, Role};
 
 const MIGRATE_HINT: &str = "or run `inky migrate`";
 
 // --- v1 syntax detection ---
 
-pub(crate) fn check_v1_syntax(index: &SourceIndex) -> Vec<Diagnostic> {
+pub(crate) fn check_v1_syntax(ctx: &SourceContext) -> Vec<Diagnostic> {
+    let index = ctx.template.index();
     let mut diags = Vec::new();
     let mut warn = |tag, message: &str, fix: String| {
         diags.push(
@@ -245,9 +247,10 @@ static RE_NOT_HTML: LazyLock<Regex> = LazyLock::new(|| {
         .unwrap()
 });
 
-pub(crate) fn check_unknown_tag(index: &SourceIndex, config: &Config) -> Vec<Diagnostic> {
+pub(crate) fn check_unknown_tag(ctx: &SourceContext) -> Vec<Diagnostic> {
+    let (index, config) = (ctx.template.index(), ctx.config);
     let mut components: Vec<&str> = config.components.all_tags();
-    components.push(&config.components.image);
+    components.extend(names_of(Role::Image, &config.components));
 
     let not_html: Vec<std::ops::Range<usize>> = RE_NOT_HTML
         .find_iter(index.source())
@@ -336,12 +339,13 @@ fn edit_distance(a: &str, b: &str) -> usize {
 
 // --- Column sizes ---
 
-pub(crate) fn check_column_size(index: &SourceIndex, config: &Config) -> Vec<Diagnostic> {
+pub(crate) fn check_column_size(ctx: &SourceContext) -> Vec<Diagnostic> {
+    let (index, config) = (ctx.template.index(), ctx.config);
     let grid = config.column_count;
-    let column = config.components.columns.as_str();
+    let columns = names_of(Role::Column, &config.components);
     let mut diags = Vec::new();
     for tag in index.tags.iter().filter(|tag| !tag.in_raw) {
-        if tag.name != column && tag.name != "columns" {
+        if !columns.contains(&tag.name.as_str()) {
             continue;
         }
         for attr in ["sm", "lg", "small", "large"] {
@@ -374,9 +378,9 @@ pub(crate) fn check_column_size(index: &SourceIndex, config: &Config) -> Vec<Dia
 
 // --- Source-level checks ---
 
-pub(crate) fn check_missing_container(html: &str, config: &Config) -> Vec<Diagnostic> {
-    let tag = &config.components.container;
-    let doc = Html::parse_fragment(html);
+pub(crate) fn check_missing_container(ctx: &SourceContext) -> Vec<Diagnostic> {
+    let tag = &ctx.config.components.container;
+    let doc = ctx.whole().doc_without_raw();
     if let Ok(sel) = Selector::parse(tag) {
         if doc.select(&sel).next().is_none() {
             return vec![Diagnostic::warning(
@@ -394,11 +398,10 @@ pub(crate) fn check_missing_container(html: &str, config: &Config) -> Vec<Diagno
 /// Run `check` on every element with the given tag name, in document order,
 /// and give each finding the element's place for the position lookup.
 fn each_element(
-    html: &str,
+    doc: &Html,
     tag: &str,
     mut check: impl FnMut(usize, scraper::ElementRef) -> Option<Diagnostic>,
 ) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
     let Ok(sel) = Selector::parse(tag) else {
         return vec![];
     };
@@ -411,12 +414,30 @@ fn each_element(
         .collect()
 }
 
-/// Like [`each_element`], for every element that has an `href` attribute.
+/// Like [`each_element`], for every Inky component with the given tag name.
+/// A tag inside `<raw>` is not a component, and the position lookup has to
+/// pass over it too.
+fn each_component(
+    ctx: &SourceContext,
+    tag: &str,
+    check: impl FnMut(usize, scraper::ElementRef) -> Option<Diagnostic>,
+) -> Vec<Diagnostic> {
+    let mut diagnostics = each_element(ctx.template.doc_without_raw(), tag, check);
+    for diagnostic in &mut diagnostics {
+        if let Some(anchor) = &mut diagnostic.anchor {
+            anchor.outside_raw = true;
+        }
+    }
+    diagnostics
+}
+
+/// Like [`each_element`], for every element of the template that has an
+/// `href` attribute.
 fn each_link(
-    html: &str,
+    ctx: &SourceContext,
     mut check: impl FnMut(usize, &str) -> Option<Diagnostic>,
 ) -> Vec<Diagnostic> {
-    let doc = Html::parse_fragment(html);
+    let doc = ctx.template.doc();
     let sel = Selector::parse("[href]").unwrap();
     let elements: Vec<_> = doc.select(&sel).collect();
     let total = elements.len();
@@ -430,8 +451,8 @@ fn each_link(
         .collect()
 }
 
-pub(crate) fn check_button_no_href(html: &str, config: &Config) -> Vec<Diagnostic> {
-    each_element(html, &config.components.button, |i, el| {
+pub(crate) fn check_button_no_href(ctx: &SourceContext) -> Vec<Diagnostic> {
+    each_component(ctx, &ctx.config.components.button, |i, el| {
         if el.value().attr("href").is_some() {
             return None;
         }
@@ -444,8 +465,8 @@ pub(crate) fn check_button_no_href(html: &str, config: &Config) -> Vec<Diagnosti
     })
 }
 
-pub(crate) fn check_missing_alt(html: &str) -> Vec<Diagnostic> {
-    each_element(html, "img", |_, el| {
+pub(crate) fn check_missing_alt(ctx: &SourceContext) -> Vec<Diagnostic> {
+    each_element(ctx.template.doc(), "img", |_, el| {
         el.value().attr("alt").is_none().then(|| {
             Diagnostic::warning(
                 "missing-alt",
@@ -455,16 +476,11 @@ pub(crate) fn check_missing_alt(html: &str) -> Vec<Diagnostic> {
     })
 }
 
-pub(crate) fn check_missing_preheader(
-    html: &str,
-    index: &SourceIndex,
-    config: &Config,
-) -> Vec<Diagnostic> {
-    let lower = html.to_lowercase();
-    let names = [
-        config.components.preheader.as_str(),
-        config.components.preview.as_str(),
-    ];
+pub(crate) fn check_missing_preheader(ctx: &SourceContext) -> Vec<Diagnostic> {
+    let whole = ctx.whole();
+    let index = whole.index();
+    let lower = whole.html().to_lowercase();
+    let names = names_of(Role::Preheader, &ctx.config.components);
     let has_preheader = lower.contains("preheader")
         || lower.contains("preview-text")
         || lower.contains("previewtext")
@@ -483,8 +499,8 @@ pub(crate) fn check_missing_preheader(
     }
 }
 
-pub(crate) fn check_video_no_src(html: &str, config: &Config) -> Vec<Diagnostic> {
-    each_element(html, &config.components.video, |i, el| {
+pub(crate) fn check_video_no_src(ctx: &SourceContext) -> Vec<Diagnostic> {
+    each_component(ctx, &ctx.config.components.video, |i, el| {
         el.value().attr("src").is_none().then(|| {
             Diagnostic::error(
                 "video-no-src",
@@ -497,8 +513,8 @@ pub(crate) fn check_video_no_src(html: &str, config: &Config) -> Vec<Diagnostic>
     })
 }
 
-pub(crate) fn check_hero_no_background(html: &str, config: &Config) -> Vec<Diagnostic> {
-    each_element(html, &config.components.hero, |i, el| {
+pub(crate) fn check_hero_no_background(ctx: &SourceContext) -> Vec<Diagnostic> {
+    each_component(ctx, &ctx.config.components.hero, |i, el| {
         el.value()
             .attr("background")
             .is_none_or(|v| v.is_empty())
@@ -514,8 +530,8 @@ pub(crate) fn check_hero_no_background(html: &str, config: &Config) -> Vec<Diagn
     })
 }
 
-pub(crate) fn check_social_link_no_platform(html: &str, config: &Config) -> Vec<Diagnostic> {
-    each_element(html, &config.components.social_link, |i, el| {
+pub(crate) fn check_social_link_no_platform(ctx: &SourceContext) -> Vec<Diagnostic> {
+    each_component(ctx, &ctx.config.components.social_link, |i, el| {
         el.value()
             .attr("platform")
             .is_none_or(|v| v.is_empty())
@@ -531,9 +547,9 @@ pub(crate) fn check_social_link_no_platform(html: &str, config: &Config) -> Vec<
     })
 }
 
-pub(crate) fn check_generic_link_text(html: &str) -> Vec<Diagnostic> {
+pub(crate) fn check_generic_link_text(ctx: &SourceContext) -> Vec<Diagnostic> {
     let generic_phrases = ["click here", "learn more", "read more", "here", "link"];
-    each_element(html, "a", |_, el| {
+    each_element(ctx.template.doc(), "a", |_, el| {
         let text: String = el.text().collect();
         let trimmed = text.trim().to_lowercase();
         generic_phrases.contains(&trimmed.as_str()).then(|| {
@@ -548,8 +564,8 @@ pub(crate) fn check_generic_link_text(html: &str) -> Vec<Diagnostic> {
     })
 }
 
-pub(crate) fn check_insecure_link(html: &str) -> Vec<Diagnostic> {
-    each_link(html, |_, href| {
+pub(crate) fn check_insecure_link(ctx: &SourceContext) -> Vec<Diagnostic> {
+    each_link(ctx, |_, href| {
         let lower = href.to_lowercase();
         let insecure = lower.starts_with("http://")
             && !lower.starts_with("http://localhost")
@@ -563,8 +579,8 @@ pub(crate) fn check_insecure_link(html: &str) -> Vec<Diagnostic> {
     })
 }
 
-pub(crate) fn check_empty_link(html: &str) -> Vec<Diagnostic> {
-    each_link(html, |i, href| {
+pub(crate) fn check_empty_link(ctx: &SourceContext) -> Vec<Diagnostic> {
+    each_link(ctx, |i, href| {
         let trimmed = href.trim();
         if trimmed.is_empty() {
             Some(Diagnostic::error(
@@ -582,13 +598,16 @@ pub(crate) fn check_empty_link(html: &str) -> Vec<Diagnostic> {
     })
 }
 
-pub(crate) fn check_bad_shortlink(html: &str) -> Vec<Diagnostic> {
-    let re = Regex::new(
+static RE_SHORTLINK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
         r"(?i)https?://(www\.)?(youtu\.be|bit\.ly|t\.co|goo\.gl|tinyurl\.com|ow\.ly|is\.gd|buff\.ly)",
     )
-    .unwrap();
-    each_link(html, |i, href| {
-        let caps = re.captures(href)?;
+    .unwrap()
+});
+
+pub(crate) fn check_bad_shortlink(ctx: &SourceContext) -> Vec<Diagnostic> {
+    each_link(ctx, |i, href| {
+        let caps = RE_SHORTLINK.captures(href)?;
         let domain = caps.get(2).unwrap().as_str();
         Some(Diagnostic::warning(
             "bad-shortlink",
@@ -601,8 +620,8 @@ pub(crate) fn check_bad_shortlink(html: &str) -> Vec<Diagnostic> {
     })
 }
 
-pub(crate) fn check_mailto_in_button(html: &str, config: &Config) -> Vec<Diagnostic> {
-    each_element(html, &config.components.button, |i, el| {
+pub(crate) fn check_mailto_in_button(ctx: &SourceContext) -> Vec<Diagnostic> {
+    each_component(ctx, &ctx.config.components.button, |i, el| {
         let href = el.value().attr("href")?;
         href.trim().to_lowercase().starts_with("mailto:").then(|| {
             Diagnostic::warning(
@@ -616,7 +635,7 @@ pub(crate) fn check_mailto_in_button(html: &str, config: &Config) -> Vec<Diagnos
     })
 }
 
-pub(crate) fn check_generic_alt(html: &str) -> Vec<Diagnostic> {
+pub(crate) fn check_generic_alt(ctx: &SourceContext) -> Vec<Diagnostic> {
     let generic_terms = [
         "image",
         "img",
@@ -628,7 +647,7 @@ pub(crate) fn check_generic_alt(html: &str) -> Vec<Diagnostic> {
         "graphic",
         "screenshot",
     ];
-    each_element(html, "img", |_, el| {
+    each_element(ctx.template.doc(), "img", |_, el| {
         let alt = el.value().attr("alt")?;
         let trimmed = alt.trim();
         let lower = trimmed.to_lowercase();
@@ -644,8 +663,8 @@ pub(crate) fn check_generic_alt(html: &str) -> Vec<Diagnostic> {
     })
 }
 
-pub(crate) fn check_img_no_width(html: &str) -> Vec<Diagnostic> {
-    each_element(html, "img", |_, el| {
+pub(crate) fn check_img_no_width(ctx: &SourceContext) -> Vec<Diagnostic> {
+    each_element(ctx.template.doc(), "img", |_, el| {
         el.value().attr("width").is_none().then(|| {
             Diagnostic::warning(
                 "img-no-width",
@@ -665,19 +684,24 @@ mod tests {
         Config::default()
     }
 
+    fn run(check: fn(&SourceContext) -> Vec<Diagnostic>, html: &str) -> Vec<Diagnostic> {
+        let config = Config::default();
+        check(&SourceContext::new(html, None, &config))
+    }
+
     // --- v1 syntax detection ---
 
     #[test]
     fn test_v1_syntax_columns_plural() {
         let html = "<columns>content</columns>";
-        let diags = check_v1_syntax(&SourceIndex::new(html));
+        let diags = run(check_v1_syntax, html);
         assert!(diags.iter().any(|d| d.rule == "v1-syntax"));
     }
 
     #[test]
     fn test_v1_syntax_h_line() {
         let html = "<h-line></h-line>";
-        let diags = check_v1_syntax(&SourceIndex::new(html));
+        let diags = run(check_v1_syntax, html);
         assert!(diags
             .iter()
             .any(|d| d.rule == "v1-syntax" && d.message.contains("h-line")));
@@ -686,7 +710,7 @@ mod tests {
     #[test]
     fn test_v1_syntax_large_attr() {
         let html = r#"<column large="8">content</column>"#;
-        let diags = check_v1_syntax(&SourceIndex::new(html));
+        let diags = run(check_v1_syntax, html);
         assert!(diags
             .iter()
             .any(|d| d.rule == "v1-syntax" && d.message.contains("large")));
@@ -695,7 +719,7 @@ mod tests {
     #[test]
     fn test_v1_syntax_small_attr() {
         let html = r#"<column small="6">content</column>"#;
-        let diags = check_v1_syntax(&SourceIndex::new(html));
+        let diags = run(check_v1_syntax, html);
         assert!(diags
             .iter()
             .any(|d| d.rule == "v1-syntax" && d.message.contains("small")));
@@ -704,7 +728,7 @@ mod tests {
     #[test]
     fn test_v1_syntax_spacer_size() {
         let html = r#"<spacer size="20"></spacer>"#;
-        let diags = check_v1_syntax(&SourceIndex::new(html));
+        let diags = run(check_v1_syntax, html);
         assert!(diags
             .iter()
             .any(|d| d.rule == "v1-syntax" && d.message.contains("size")));
@@ -713,7 +737,7 @@ mod tests {
     #[test]
     fn test_v2_syntax_no_warnings() {
         let html = r#"<column sm="6" lg="8">content</column>"#;
-        let diags = check_v1_syntax(&SourceIndex::new(html));
+        let diags = run(check_v1_syntax, html);
         assert!(diags.is_empty());
     }
 
@@ -916,70 +940,70 @@ mod tests {
     #[test]
     fn test_insecure_link() {
         let html = r#"<a href="http://example.com">Link</a>"#;
-        let diags = check_insecure_link(html);
+        let diags = run(check_insecure_link, html);
         assert!(diags.iter().any(|d| d.rule == "insecure-link"));
     }
 
     #[test]
     fn test_secure_link_ok() {
         let html = r#"<a href="https://example.com">Link</a>"#;
-        let diags = check_insecure_link(html);
+        let diags = run(check_insecure_link, html);
         assert!(!diags.iter().any(|d| d.rule == "insecure-link"));
     }
 
     #[test]
     fn test_insecure_link_localhost_excluded() {
         let html = r#"<a href="http://localhost:3000">Dev</a>"#;
-        let diags = check_insecure_link(html);
+        let diags = run(check_insecure_link, html);
         assert!(!diags.iter().any(|d| d.rule == "insecure-link"));
     }
 
     #[test]
     fn test_insecure_link_127_excluded() {
         let html = r#"<a href="http://127.0.0.1:8080">Dev</a>"#;
-        let diags = check_insecure_link(html);
+        let diags = run(check_insecure_link, html);
         assert!(!diags.iter().any(|d| d.rule == "insecure-link"));
     }
 
     #[test]
     fn test_empty_link_hash() {
         let html = r##"<a href="#">Link</a>"##;
-        let diags = check_empty_link(html);
+        let diags = run(check_empty_link, html);
         assert!(diags.iter().any(|d| d.rule == "empty-link"));
     }
 
     #[test]
     fn test_empty_link_empty_string() {
         let html = r#"<a href="">Link</a>"#;
-        let diags = check_empty_link(html);
+        let diags = run(check_empty_link, html);
         assert!(diags.iter().any(|d| d.rule == "empty-link"));
     }
 
     #[test]
     fn test_normal_link_ok() {
         let html = r#"<a href="https://example.com">Link</a>"#;
-        let diags = check_empty_link(html);
+        let diags = run(check_empty_link, html);
         assert!(!diags.iter().any(|d| d.rule == "empty-link"));
     }
 
     #[test]
     fn test_bad_shortlink_youtube() {
         let html = r#"<a href="https://youtu.be/abc123">Video</a>"#;
-        let diags = check_bad_shortlink(html);
+        let diags = run(check_bad_shortlink, html);
         assert!(diags.iter().any(|d| d.rule == "bad-shortlink"));
     }
 
     #[test]
     fn test_bad_shortlink_bitly() {
         let html = r#"<a href="https://bit.ly/abc123">Link</a>"#;
-        let diags = check_bad_shortlink(html);
+        let diags = run(check_bad_shortlink, html);
         assert!(diags.iter().any(|d| d.rule == "bad-shortlink"));
     }
 
     #[test]
     fn test_normal_link_not_short() {
         let html = r#"<a href="https://www.youtube.com/watch?v=abc123">Video</a>"#;
-        let diags = check_bad_shortlink(html);
+        let diags = run(check_bad_shortlink, html);
         assert!(!diags.iter().any(|d| d.rule == "bad-shortlink"));
     }
 
@@ -987,42 +1011,42 @@ mod tests {
     fn test_mailto_in_button() {
         let html =
             r#"<container><button href="mailto:test@example.com">Email Us</button></container>"#;
-        let diags = check_mailto_in_button(html, &default_config());
+        let diags = run(check_mailto_in_button, html);
         assert!(diags.iter().any(|d| d.rule == "mailto-in-button"));
     }
 
     #[test]
     fn test_button_normal_href_no_mailto() {
         let html = r#"<container><button href="https://example.com">Click</button></container>"#;
-        let diags = check_mailto_in_button(html, &default_config());
+        let diags = run(check_mailto_in_button, html);
         assert!(!diags.iter().any(|d| d.rule == "mailto-in-button"));
     }
 
     #[test]
     fn test_generic_alt_image() {
         let html = r#"<img src="photo.jpg" alt="image">"#;
-        let diags = check_generic_alt(html);
+        let diags = run(check_generic_alt, html);
         assert!(diags.iter().any(|d| d.rule == "generic-alt"));
     }
 
     #[test]
     fn test_generic_alt_logo() {
         let html = r#"<img src="logo.png" alt="Logo">"#;
-        let diags = check_generic_alt(html);
+        let diags = run(check_generic_alt, html);
         assert!(diags.iter().any(|d| d.rule == "generic-alt"));
     }
 
     #[test]
     fn test_generic_alt_single_char() {
         let html = r#"<img src="photo.jpg" alt="x">"#;
-        let diags = check_generic_alt(html);
+        let diags = run(check_generic_alt, html);
         assert!(diags.iter().any(|d| d.rule == "generic-alt"));
     }
 
     #[test]
     fn test_descriptive_alt_ok() {
         let html = r#"<img src="photo.jpg" alt="A golden retriever playing in the park">"#;
-        let diags = check_generic_alt(html);
+        let diags = run(check_generic_alt, html);
         assert!(!diags.iter().any(|d| d.rule == "generic-alt"));
     }
 
@@ -1036,7 +1060,7 @@ mod tests {
     #[test]
     fn button_snippet_multibyte_no_panic() {
         let html = format!("<button>{}</button>", "ü".repeat(45));
-        let diags = check_button_no_href(&html, &Config::default());
+        let diags = run(check_button_no_href, &html);
         assert_eq!(diags.len(), 1);
     }
 }

@@ -336,3 +336,37 @@ fn a_column_size_that_a_template_fills_in_is_not_checked() {
     );
     assert_eq!(find(&diags, "column-size").len(), 1);
 }
+
+// --- a template that a layout completes ---
+
+#[test]
+fn a_layout_with_the_container_and_preheader_satisfies_the_whole_email_rules() {
+    let template = "<row><column><button>Go</button></column></row>";
+    let assembled = "<preheader>Hi</preheader><container><row><column><button>Go</button></column></row></container>";
+    let diags = validate::validate_source_assembled(
+        template,
+        assembled,
+        &Config::default(),
+        &ValidateOptions::default(),
+    );
+    assert!(!rules(&diags).contains(&"missing-container"));
+    assert!(!rules(&diags).contains(&"missing-preheader"));
+    // A finding about one element is still placed in the template.
+    let button = find(&diags, "button-no-href");
+    assert_eq!(button.len(), 1);
+    assert_eq!((button[0].line, button[0].column), (Some(1), Some(14)));
+}
+
+#[test]
+fn an_assembled_email_without_a_container_is_reported_once() {
+    let template = "<row><column>Body</column></row>";
+    let assembled = "<html><body><row><column>Body</column></row></body></html>";
+    let diags = validate::validate_source_assembled(
+        template,
+        assembled,
+        &Config::default(),
+        &ValidateOptions::default(),
+    );
+    assert_eq!(find(&diags, "missing-container").len(), 1);
+    assert_eq!(find(&diags, "missing-preheader").len(), 1);
+}

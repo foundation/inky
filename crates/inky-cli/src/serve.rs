@@ -1,69 +1,53 @@
+//! `inky serve`: build a directory into memory, serve it for preview, and
+//! build again when something changes.
+
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc;
 use std::sync::{Arc, RwLock};
-use std::time::Duration;
 
 use colored::Colorize;
-use notify_debouncer_mini::{new_debouncer, DebouncedEventBatch, DebouncedEventKind};
+use inky_core::build::Builder;
 
-use inky_core::Config;
+use crate::failure::Outcome;
+use crate::project::Project;
+use crate::report;
+use crate::templates::{self, DataSource};
+use crate::watcher::{self, Watcher};
 
 /// A rendered template held in memory.
 struct RenderedTemplate {
     html: String,
 }
 
+type Templates = Arc<RwLock<HashMap<String, RenderedTemplate>>>;
+
 /// Global version counter incremented on each rebuild.
 static VERSION: AtomicU64 = AtomicU64::new(1);
 
-pub fn cmd_serve(
-    input: PathBuf,
-    build_ctx: crate::build::BuildContext,
-    data_path: Option<PathBuf>,
-    data_source: crate::builder::DataSource,
-    host: String,
-    port: u16,
-) {
-    if !input.is_dir() {
-        eprintln!(
-            "{} Input path '{}' is not a directory",
-            "error:".red().bold(),
-            input.display()
-        );
-        std::process::exit(1);
-    }
+fn header(line: &str) -> tiny_http::Header {
+    line.parse().unwrap()
+}
 
+pub fn cmd_serve(project: Project, host: String, port: u16) -> Outcome {
+    let mut data = project.data_source()?;
+    let input = project.input.clone().ok_or(
+        "No input directory specified. Use `inky serve <dir>` or set \"src\" in inky.config.json",
+    )?;
+    if !input.is_dir() {
+        return Err(format!("Input path '{}' is not a directory", input.display()).into());
+    }
     let input = std::fs::canonicalize(&input).unwrap_or(input);
 
-    let config = Config {
-        column_count: build_ctx.columns,
-        output_mode: build_ctx.output_mode,
-        bulletproof_buttons: build_ctx.bulletproof_buttons,
-        ..Config::default()
-    };
-
-    // Dev server serves HTML only.
-    let builder = crate::builder::Builder::new(config, build_ctx.pipeline_options(), false)
-        .with_validate_options(build_ctx.validate.clone());
+    let builder = project.builder();
 
     // Build all templates into memory
-    let templates: Arc<RwLock<HashMap<String, RenderedTemplate>>> =
-        Arc::new(RwLock::new(HashMap::new()));
-
-    build_all_templates(&input, &builder, &data_source, &templates);
+    let templates: Templates = Arc::new(RwLock::new(HashMap::new()));
+    build_all_templates(&input, &builder, &data, &templates);
 
     let addr = format!("{}:{}", host, port);
-    let server = tiny_http::Server::http(&addr).unwrap_or_else(|e| {
-        eprintln!(
-            "{} Failed to start server on {}: {}",
-            "error:".red().bold(),
-            addr,
-            e
-        );
-        std::process::exit(1);
-    });
+    let server = tiny_http::Server::http(&addr)
+        .map_err(|e| format!("Failed to start server on {}: {}", addr, e))?;
 
     let display_host = if host == "0.0.0.0" {
         "localhost"
@@ -85,81 +69,62 @@ pub fn cmd_serve(
     eprintln!("  {} {}", "watching".cyan().bold(), input.display());
     eprintln!("  press {} to stop\n", "Ctrl+C".bold());
 
-    // Spawn file watcher thread
-    let watcher_templates = Arc::clone(&templates);
-    let watcher_input = input.clone();
-    let watcher_data_path = data_path.clone();
-
+    // Rebuild on another thread when something changes
+    let watcher = Watcher::start(&input, project.data.as_deref(), None)?;
+    let watched = Arc::clone(&templates);
+    let watched_input = input.clone();
+    let data_path = project.data.clone();
     std::thread::spawn(move || {
-        run_file_watcher(
-            watcher_input,
-            builder,
-            watcher_data_path,
-            data_source,
-            watcher_templates,
-        );
+        let reason = watcher.run(|changes| {
+            let mut rebuild = changes.rescan || !changes.files.is_empty();
+            if changes.data {
+                eprintln!("  data file changed, reloading...");
+                rebuild |= watcher::reload_data(&mut data, data_path.as_deref());
+            }
+            if rebuild {
+                eprintln!("  rebuilding templates...");
+                build_all_templates(&watched_input, &builder, &data, &watched);
+                VERSION.fetch_add(1, Ordering::Relaxed);
+                eprintln!("  {} templates updated", "done".green().bold());
+            }
+        });
+        // The server goes on with the templates it has.
+        eprintln!("{} {}", "error:".red().bold(), reason);
     });
 
     // Handle HTTP requests
-    let server = Arc::new(server);
     for request in server.incoming_requests() {
         let url = request.url().to_string();
 
-        if url == "/_poll" {
+        let response = if url == "/_poll" {
             let version = VERSION.load(Ordering::Relaxed);
-            let response = tiny_http::Response::from_string(version.to_string())
-                .with_header(
-                    "Content-Type: text/plain"
-                        .parse::<tiny_http::Header>()
-                        .unwrap(),
-                )
-                .with_header(
-                    "Cache-Control: no-cache"
-                        .parse::<tiny_http::Header>()
-                        .unwrap(),
-                );
-            let _ = request.respond(response);
+            tiny_http::Response::from_string(version.to_string())
+                .with_header(header("Content-Type: text/plain"))
+                .with_header(header("Cache-Control: no-cache"))
         } else if url == "/" {
-            let index_html = build_index_page(&templates, port);
-            let response = tiny_http::Response::from_string(index_html).with_header(
-                "Content-Type: text/html; charset=utf-8"
-                    .parse::<tiny_http::Header>()
-                    .unwrap(),
-            );
-            let _ = request.respond(response);
+            tiny_http::Response::from_string(build_index_page(&templates, port))
+                .with_header(header("Content-Type: text/html; charset=utf-8"))
         } else {
             // Strip leading slash to get the template name
             let name = url.trim_start_matches('/');
             let state = templates.read().unwrap();
-            if let Some(tmpl) = state.get(name) {
-                let html = inject_reload_script(&tmpl.html);
-                let response = tiny_http::Response::from_string(html).with_header(
-                    "Content-Type: text/html; charset=utf-8"
-                        .parse::<tiny_http::Header>()
-                        .unwrap(),
-                );
-                let _ = request.respond(response);
-            } else {
-                let response = tiny_http::Response::from_string("404 Not Found")
+            match state.get(name) {
+                Some(template) => {
+                    tiny_http::Response::from_string(inject_reload_script(&template.html))
+                        .with_header(header("Content-Type: text/html; charset=utf-8"))
+                }
+                None => tiny_http::Response::from_string("404 Not Found")
                     .with_status_code(404)
-                    .with_header(
-                        "Content-Type: text/plain"
-                            .parse::<tiny_http::Header>()
-                            .unwrap(),
-                    );
-                let _ = request.respond(response);
+                    .with_header(header("Content-Type: text/plain")),
             }
-        }
+        };
+        let _ = request.respond(response);
     }
+    Ok(())
 }
 
-fn build_all_templates(
-    input: &Path,
-    builder: &crate::builder::Builder,
-    data_source: &crate::builder::DataSource,
-    templates: &Arc<RwLock<HashMap<String, RenderedTemplate>>>,
-) {
-    let files = crate::builder::find_template_files(input, None);
+fn build_all_templates(input: &Path, builder: &Builder, data: &DataSource, templates: &Templates) {
+    let files = templates::find(input, None);
 
     // Templates that no longer exist on disk stop being served; templates
     // that fail to build this round keep serving their last good version.
@@ -170,25 +135,15 @@ fn build_all_templates(
 
     for file in &files {
         let name = template_name(file, input);
-        match builder.build_file(file, input, data_source) {
+        match templates::build_file(builder, file, input, data) {
             Ok(built) => {
-                for w in &built.warnings {
-                    eprintln!("  {} {}", "warning:".yellow().bold(), w);
-                }
-                for d in &built.diagnostics {
-                    let label = match d.severity {
-                        inky_core::validate::Severity::Warning => "warn".yellow().bold(),
-                        inky_core::validate::Severity::Error => "error".red().bold(),
-                    };
-                    eprintln!("  {} {} [{}] {}", label, name, d.rule, d.message);
-                }
+                report::print_warnings(&built.warnings);
+                report::print_diagnostics_brief(&built.diagnostics, &name);
                 eprintln!("  {} {}", "built".green().bold(), name);
                 state.insert(name, RenderedTemplate { html: built.html });
             }
             Err(e) => {
-                for w in &e.warnings {
-                    eprintln!("  {} {}", "warning:".yellow().bold(), w);
-                }
+                report::print_warnings(&e.warnings);
                 eprintln!("  {} {}: {}", "error:".red().bold(), name, e);
                 // keep the previous rendered version, if any
             }
@@ -207,161 +162,7 @@ fn template_name(file: &Path, input_dir: &Path) -> String {
     name
 }
 
-fn run_file_watcher(
-    input: PathBuf,
-    builder: crate::builder::Builder,
-    data_path: Option<PathBuf>,
-    mut data_source: crate::builder::DataSource,
-    templates: Arc<RwLock<HashMap<String, RenderedTemplate>>>,
-) {
-    let (tx, rx) = mpsc::channel();
-
-    let mut debouncer = new_debouncer(Duration::from_millis(300), tx).unwrap_or_else(|e| {
-        eprintln!(
-            "{} Failed to create file watcher: {}",
-            "error:".red().bold(),
-            e
-        );
-        std::process::exit(1);
-    });
-
-    debouncer
-        .watcher()
-        .watch(&input, notify::RecursiveMode::Recursive)
-        .unwrap_or_else(|e| {
-            eprintln!(
-                "{} Failed to watch directory '{}': {}",
-                "error:".red().bold(),
-                input.display(),
-                e
-            );
-            std::process::exit(1);
-        });
-
-    // Watch the data path (file or directory) for changes
-    if let Some(ref data_file) = data_path {
-        let watch_target = if data_file.is_dir() {
-            data_file.clone()
-        } else {
-            data_file
-                .parent()
-                .map(Path::to_path_buf)
-                .unwrap_or_else(|| data_file.clone())
-        };
-        let canonical = std::fs::canonicalize(&watch_target).unwrap_or(watch_target);
-        eprintln!(
-            "  {} {} (data)",
-            "watching".cyan().bold(),
-            data_file.display()
-        );
-        debouncer
-            .watcher()
-            .watch(&canonical, notify::RecursiveMode::Recursive)
-            .unwrap_or_else(|e| {
-                eprintln!(
-                    "  {} Failed to watch data path '{}': {}",
-                    "warning:".yellow().bold(),
-                    canonical.display(),
-                    e
-                );
-            });
-    }
-
-    // Watch include directories
-    let include_dirs = crate::util::find_include_dirs(&input);
-    for dir in &include_dirs {
-        if dir != &input {
-            eprintln!("  {} {}", "watching".cyan().bold(), dir.display());
-            debouncer
-                .watcher()
-                .watch(dir, notify::RecursiveMode::Recursive)
-                .unwrap_or_else(|e| {
-                    eprintln!(
-                        "  {} Failed to watch include directory '{}': {}",
-                        "warning:".yellow().bold(),
-                        dir.display(),
-                        e
-                    );
-                });
-        }
-    }
-
-    loop {
-        match rx.recv() {
-            Ok(Ok(batch)) => {
-                // A rescan means the backend dropped events, so there is no
-                // list of changed files to go by: rebuild everything.
-                let (events, rescan) = match batch {
-                    DebouncedEventBatch::Events(events) => (events, false),
-                    DebouncedEventBatch::Rescan => (Vec::new(), true),
-                    _ => (Vec::new(), false),
-                };
-                let mut needs_rebuild = rescan;
-                let mut data_changed = false;
-
-                for event in &events {
-                    let path = &event.path;
-
-                    // Check if the data path (file or directory) changed
-                    if let Some(ref data_file) = data_path {
-                        let canonical_data =
-                            std::fs::canonicalize(data_file).unwrap_or(data_file.clone());
-                        let canonical_event = std::fs::canonicalize(path).unwrap_or(path.clone());
-                        let is_data_event = canonical_event == canonical_data
-                            || (canonical_data.is_dir()
-                                && canonical_event.starts_with(&canonical_data));
-                        if is_data_event {
-                            data_changed = true;
-                            continue;
-                        }
-                    }
-
-                    if !crate::util::is_watchable_file(path) {
-                        continue;
-                    }
-
-                    if let DebouncedEventKind::Any = event.kind {
-                        needs_rebuild = true;
-                    }
-                }
-
-                if data_changed {
-                    eprintln!("  data file changed, reloading...");
-                    data_source = match data_path.as_deref() {
-                        Some(p) if p.is_dir() => {
-                            crate::builder::DataSource::Directory(p.to_path_buf())
-                        }
-                        Some(p) => match crate::util::load_json_data(Some(p)) {
-                            Some(v) => crate::builder::DataSource::File(v),
-                            None => crate::builder::DataSource::None,
-                        },
-                        None => crate::builder::DataSource::None,
-                    };
-                    needs_rebuild = true;
-                }
-
-                if needs_rebuild {
-                    eprintln!("  rebuilding templates...");
-                    build_all_templates(&input, &builder, &data_source, &templates);
-                    VERSION.fetch_add(1, Ordering::Relaxed);
-                    eprintln!("  {} templates updated", "done".green().bold());
-                }
-            }
-            Ok(Err(error)) => {
-                eprintln!("  {} watch error: {}", "error:".red().bold(), error);
-            }
-            Err(e) => {
-                eprintln!("{} Watch channel closed: {}", "error:".red().bold(), e);
-                return;
-            }
-        }
-    }
-}
-
-fn build_index_page(
-    templates: &Arc<RwLock<HashMap<String, RenderedTemplate>>>,
-    port: u16,
-) -> String {
+fn build_index_page(templates: &Templates, port: u16) -> String {
     let state = templates.read().unwrap();
     let mut names: Vec<&String> = state.keys().collect();
     names.sort();

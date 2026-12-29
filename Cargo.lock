@@ -572,7 +572,6 @@ name = "inky"
 version = "2.0.0-beta.12"
 dependencies = [
  "inky-core",
- "serde_json",
  "wasm-bindgen",
 ]
 
@@ -613,7 +612,6 @@ version = "2.0.0-beta.12"
 dependencies = [
  "cbindgen",
  "inky-core",
- "serde",
  "serde_json",
 ]
 

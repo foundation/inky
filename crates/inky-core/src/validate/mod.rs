@@ -1,3 +1,4 @@
+mod context;
 pub(crate) mod locate;
 mod output;
 mod rules;
@@ -6,7 +7,9 @@ mod spam;
 
 use crate::config::Config;
 use crate::Inky;
+use context::{OutputContext, SourceContext};
 use locate::{Anchor, SourceIndex, Target};
+use rules::Check;
 
 pub use rules::{rules, RuleInfo, Stage};
 pub(crate) use source::is_html_element;
@@ -114,17 +117,23 @@ pub struct ValidateOptions {
 }
 
 impl ValidateOptions {
-    fn keeps(&self, diagnostic: &Diagnostic) -> bool {
-        if self.disabled.iter().any(|id| id == diagnostic.rule) {
-            return false;
+    /// Refuse the id of a rule that does not exist: a typo must not leave a
+    /// rule on without a word.
+    pub fn check(&self) -> Result<(), String> {
+        match self.disabled.iter().find(|id| rule(id).is_none()) {
+            Some(unknown) => Err(format!("Unknown validation rule '{unknown}'")),
+            None => Ok(()),
         }
-        let whole_email = rules::rule_info(diagnostic.rule).is_some_and(|r| r.whole_email);
-        !(self.fragment && whole_email)
     }
+}
 
-    fn filter(&self, mut diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
-        diagnostics.retain(|d| self.keeps(d));
-        diagnostics
+impl ValidateOptions {
+    /// True when the rule is checked: it is not turned off, and it is not a
+    /// rule about a whole email while the template is a fragment.
+    fn runs(&self, rule: &RuleInfo) -> bool {
+        let turned_off = self.disabled.iter().any(|id| id == rule.id);
+        let for_a_whole_email_only = self.fragment && rule.whole_email;
+        !turned_off && !for_a_whole_email_only
     }
 }
 
@@ -153,55 +162,42 @@ pub fn validate_source_with(
     config: &Config,
     options: &ValidateOptions,
 ) -> Vec<Diagnostic> {
-    // Tags inside `<raw>` are not transformed, so they are not Inky
-    // components: the component checks look at the template without its
-    // raw blocks. The checks on plain HTML keep them, because raw content
-    // reaches the email as written.
-    let (_, components) = crate::extract_raws(html);
-    let components = components.as_str();
-    let index = SourceIndex::new(html);
-
-    let mut diags = Vec::new();
-    diags.extend(source::check_v1_syntax(&index));
-    diags.extend(source::check_unknown_tag(&index, config));
-    diags.extend(source::check_column_size(&index, config));
-    diags.extend(source::check_missing_container(components, config));
-    diags.extend(outside_raw(source::check_button_no_href(
-        components, config,
-    )));
-    diags.extend(source::check_missing_alt(html));
-    diags.extend(source::check_missing_preheader(html, &index, config));
-    diags.extend(outside_raw(source::check_video_no_src(components, config)));
-    diags.extend(outside_raw(source::check_hero_no_background(
-        components, config,
-    )));
-    diags.extend(outside_raw(source::check_social_link_no_platform(
-        components, config,
-    )));
-    diags.extend(source::check_generic_link_text(html));
-    diags.extend(source::check_insecure_link(html));
-    diags.extend(source::check_empty_link(html));
-    diags.extend(source::check_bad_shortlink(html));
-    diags.extend(outside_raw(source::check_mailto_in_button(
-        components, config,
-    )));
-    diags.extend(source::check_generic_alt(html));
-    diags.extend(source::check_img_no_width(html));
-
-    for diagnostic in &mut diags {
-        locate(diagnostic, &index);
-    }
-    options.filter(finish(diags))
+    source_checks(html, None, config, options)
 }
 
-/// Mark findings from a check that ran on the template without raw blocks.
-fn outside_raw(mut diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
-    for diagnostic in &mut diagnostics {
-        if let Some(anchor) = &mut diagnostic.anchor {
-            anchor.outside_raw = true;
+/// [`validate_source_with`] for a template that a layout, includes or custom
+/// components complete. `assembled` is the template with those resolved.
+///
+/// A finding about one element is reported in `html`, the template as
+/// written, so it has a line and a column there. The rules about the whole
+/// email (a container, a preheader) look at `assembled`: the layout may be
+/// what holds them.
+pub fn validate_source_assembled(
+    html: &str,
+    assembled: &str,
+    config: &Config,
+    options: &ValidateOptions,
+) -> Vec<Diagnostic> {
+    source_checks(html, Some(assembled), config, options)
+}
+
+fn source_checks(
+    html: &str,
+    assembled: Option<&str>,
+    config: &Config,
+    options: &ValidateOptions,
+) -> Vec<Diagnostic> {
+    let ctx = SourceContext::new(html, assembled, config);
+    let mut diags = Vec::new();
+    for rule in rules::all().iter().filter(|rule| options.runs(&rule.info)) {
+        if let Check::Source(check) = rule.check {
+            diags.extend(check(&ctx));
         }
     }
-    diagnostics
+    for diagnostic in &mut diags {
+        locate(diagnostic, ctx.template.index());
+    }
+    finish(diags)
 }
 
 /// Turn a finding's anchor into a line, column and element.
@@ -237,30 +233,26 @@ pub fn validate_output(html: &str) -> Vec<Diagnostic> {
 
 /// [`validate_output`] with rules turned off or a fragment profile.
 pub fn validate_output_with(html: &str, options: &ValidateOptions) -> Vec<Diagnostic> {
+    let ctx = OutputContext::new(html);
     let mut diags = Vec::new();
-    diags.extend(output::check_gmail_clipping(html));
-    diags.extend(output::check_style_block_too_large(html));
-    diags.extend(output::check_deep_nesting(html));
-    diags.extend(output::check_low_contrast(html));
-    diags.extend(output::check_outlook_unsupported_css(html));
-    diags.extend(output::check_gmail_strips_class(html));
-    diags.extend(spam_checks(html));
-    options.filter(finish(diags))
+    for rule in rules::all().iter().filter(|rule| options.runs(&rule.info)) {
+        if let Check::Output(check) | Check::Spam(check) = rule.check {
+            diags.extend(check(&ctx));
+        }
+    }
+    finish(diags)
 }
 
 /// Run only spam-related checks on the given HTML.
 pub fn validate_spam(html: &str) -> Vec<Diagnostic> {
-    finish(spam_checks(html))
-}
-
-fn spam_checks(html: &str) -> Vec<Diagnostic> {
+    let ctx = OutputContext::new(html);
     let mut diags = Vec::new();
-    diags.extend(spam::check_spam_all_caps(html));
-    diags.extend(spam::check_spam_exclamation(html));
-    diags.extend(spam::check_spam_image_heavy(html));
-    diags.extend(spam::check_spam_missing_unsubscribe(html));
-    diags.extend(spam::check_spam_suspicious_phrases(html));
-    diags
+    for rule in rules::all() {
+        if let Check::Spam(check) = rule.check {
+            diags.extend(check(&ctx));
+        }
+    }
+    finish(diags)
 }
 
 // Re-export check_low_contrast for direct use

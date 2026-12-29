@@ -1,24 +1,19 @@
 use colored::Colorize;
 use std::fs;
 use std::path::PathBuf;
-use std::process;
+
+use crate::failure::{Failure, Outcome};
 
 #[cfg(unix)]
 use std::os::unix::fs::symlink;
 #[cfg(windows)]
 use std::os::windows::fs::symlink_file as symlink;
 
-pub fn cmd_init(name: Option<String>) {
+pub fn cmd_init(name: Option<String>) -> Outcome {
     let project_dir = match &name {
         Some(n) => PathBuf::from(n),
-        None => std::env::current_dir().unwrap_or_else(|e| {
-            eprintln!(
-                "{} Could not determine current directory: {}",
-                "error:".red().bold(),
-                e
-            );
-            process::exit(1);
-        }),
+        None => std::env::current_dir()
+            .map_err(|e| format!("Could not determine current directory: {}", e))?,
     };
 
     // If a name was given, check the directory doesn't already exist with content
@@ -27,12 +22,11 @@ pub fn cmd_init(name: Option<String>) {
             .map(|mut entries| entries.next().is_some())
             .unwrap_or(false);
         if has_content {
-            eprintln!(
-                "{} Directory '{}' already exists and is not empty",
-                "error:".red().bold(),
+            return Err(format!(
+                "Directory '{}' already exists and is not empty",
                 project_dir.display()
-            );
-            process::exit(1);
+            )
+            .into());
         }
     }
 
@@ -54,7 +48,7 @@ pub fn cmd_init(name: Option<String>) {
                 eprintln!("    {}", p);
             }
             eprintln!("  Move or remove them first, or run `inky init <name>` to scaffold into a new directory.");
-            process::exit(1);
+            return Err(Failure::Reported);
         }
     }
 
@@ -71,43 +65,22 @@ pub fn cmd_init(name: Option<String>) {
 
     for dir in &dirs {
         let full = project_dir.join(dir);
-        fs::create_dir_all(&full).unwrap_or_else(|e| {
-            eprintln!(
-                "{} Failed to create {}: {}",
-                "error:".red().bold(),
-                full.display(),
-                e
-            );
-            process::exit(1);
-        });
+        fs::create_dir_all(&full)
+            .map_err(|e| format!("Failed to create {}: {}", full.display(), e))?;
     }
 
     // Write files
     for (rel_path, content) in &SCAFFOLD_FILES {
         let full = project_dir.join(rel_path);
-        fs::write(&full, content).unwrap_or_else(|e| {
-            eprintln!(
-                "{} Failed to write {}: {}",
-                "error:".red().bold(),
-                full.display(),
-                e
-            );
-            process::exit(1);
-        });
+        fs::write(&full, content)
+            .map_err(|e| format!("Failed to write {}: {}", full.display(), e))?;
     }
 
     // Create agent.md symlinks for various AI tools
     // .github directory is needed for Copilot symlink
     let github_dir = project_dir.join(".github");
-    fs::create_dir_all(&github_dir).unwrap_or_else(|e| {
-        eprintln!(
-            "{} Failed to create {}: {}",
-            "error:".red().bold(),
-            github_dir.display(),
-            e
-        );
-        process::exit(1);
-    });
+    fs::create_dir_all(&github_dir)
+        .map_err(|e| format!("Failed to create {}: {}", github_dir.display(), e))?;
 
     for (link_path, target) in &AGENT_SYMLINKS {
         let full = project_dir.join(link_path);
@@ -142,6 +115,7 @@ pub fn cmd_init(name: Option<String>) {
     eprintln!("  {}:", "Preview with sample data".bold());
     eprintln!("    inky build --data data");
     eprintln!();
+    Ok(())
 }
 
 fn print_created(path: &str) {

@@ -66,52 +66,32 @@ impl Default for Config {
 }
 
 impl ComponentNames {
-    /// v1 (legacy) tag names.
+    /// v1 (legacy) tag names: the column tag is `<columns>`.
     pub fn v1() -> Self {
         Self {
-            button: "button".into(),
-            row: "row".into(),
-            columns: "columns".into(), // plural in v1
-            container: "container".into(),
-            callout: "callout".into(),
-            inky: "inky".into(),
-            block_grid: "block-grid".into(),
-            menu: "menu".into(),
-            menu_item: "item".into(),
-            center: "center".into(),
-            spacer: "spacer".into(),
-            wrapper: "wrapper".into(),
-            h_line: "h-line".into(), // v1 name
-            divider: "divider".into(),
-            image: "image".into(),
-            outlook: "outlook".into(),
-            not_outlook: "not-outlook".into(),
-            video: "video".into(),
-            preheader: "preheader".into(),
-            preview: "preview".into(),
-            hero: "hero".into(),
-            social: "social".into(),
-            social_link: "social-link".into(),
-            accordion: "accordion".into(),
-            accordion_item: "accordion-item".into(),
-            card: "card".into(),
-            alert: "alert".into(),
-            badge: "badge".into(),
-            blockquote: "blockquote".into(),
+            columns: "columns".into(),
+            ..Self::default()
         }
+    }
+
+    /// Returns all component tag names that the parser should match, each
+    /// one once. Includes both v1 and v2 names so the parser handles both.
+    ///
+    /// `<image>` is not in it: it is pre-processed before parsing, because
+    /// html5ever converts `<image>` to `<img>`.
+    pub fn all_tags(&self) -> Vec<&str> {
+        crate::components::parsed_tags(self)
     }
 }
 
 impl Default for ComponentNames {
-    /// Default accepts both v1 and v2 tag names.
-    /// The `columns` field is set to "column" (v2 singular).
-    /// v1 tags like `<columns>` and `<h-line>` are also recognized
-    /// via the `all_tags()` method which includes both names.
+    /// The v2 tag names. The v1 names `<columns>` and `<h-line>` are
+    /// recognized too: they are other names of `<column>` and `<divider>`.
     fn default() -> Self {
         Self {
             button: "button".into(),
             row: "row".into(),
-            columns: "column".into(), // v2 singular (v1 "columns" handled via all_tags)
+            columns: "column".into(),
             container: "container".into(),
             callout: "callout".into(),
             inky: "inky".into(),
@@ -121,7 +101,7 @@ impl Default for ComponentNames {
             center: "center".into(),
             spacer: "spacer".into(),
             wrapper: "wrapper".into(),
-            h_line: "h-line".into(), // v1 name still handled for compat
+            h_line: "h-line".into(),
             divider: "divider".into(),
             image: "image".into(),
             outlook: "outlook".into(),
@@ -139,50 +119,5 @@ impl Default for ComponentNames {
             badge: "badge".into(),
             blockquote: "blockquote".into(),
         }
-    }
-}
-
-impl ComponentNames {
-    /// Returns all component tag names that the parser should match.
-    /// Includes both v1 and v2 names so the parser handles both.
-    pub fn all_tags(&self) -> Vec<&str> {
-        let mut tags = vec![
-            &self.button as &str,
-            &self.row as &str,
-            &self.columns as &str,
-            &self.container as &str,
-            &self.callout as &str,
-            &self.inky as &str,
-            &self.block_grid as &str,
-            &self.menu as &str,
-            &self.menu_item as &str,
-            &self.center as &str,
-            &self.spacer as &str,
-            &self.wrapper as &str,
-            &self.h_line as &str,
-            &self.divider as &str,
-            // Note: image is NOT in all_tags — it's pre-processed before parsing
-            // because html5ever converts <image> to <img>
-            &self.outlook as &str,
-            &self.not_outlook as &str,
-            &self.video as &str,
-            &self.preheader as &str,
-            &self.preview as &str,
-            &self.hero as &str,
-            &self.social as &str,
-            &self.social_link as &str,
-            &self.accordion as &str,
-            &self.accordion_item as &str,
-            &self.card as &str,
-            &self.alert as &str,
-            &self.badge as &str,
-            &self.blockquote as &str,
-        ];
-        // Add v1 aliases if not already present
-        if self.columns != "columns" && !tags.contains(&"columns") {
-            tags.push("columns");
-        }
-        tags.dedup();
-        tags
     }
 }
