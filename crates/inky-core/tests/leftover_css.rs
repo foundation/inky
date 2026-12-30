@@ -220,3 +220,109 @@ fn trim_css_keeps_a_class_that_the_author_writes() {
     // A style block of the author is not the framework's: it is left alone.
     assert!(trimmed.contains(".unused{color:red}"), "{trimmed}");
 }
+
+// --- where the style block goes ---
+
+const PAGE: &str = r#"<!doctype html><html><head><title>t</title><style>p{color:red} @media (max-width:600px){ .x{padding:0!important} }</style></head><body><p class="x">hi</p><row><columns small="12" large="6">a</columns><columns small="12" large="6">b</columns></row></body></html>"#;
+
+/// The head of an email, and what comes after it.
+fn head_and_body(html: &str) -> (&str, &str) {
+    html.split_at(html.find("</head>").expect("the email has a head"))
+}
+
+// Gmail reads a `<style>` block in the `<head>` and not one in the `<body>`.
+#[test]
+fn a_whole_email_keeps_its_leftover_css_in_the_head() {
+    for framework_css in [
+        FrameworkCss::Full,
+        FrameworkCss::Components,
+        FrameworkCss::None,
+    ] {
+        let built = build(
+            PAGE,
+            PipelineOptions {
+                framework_css,
+                ..PipelineOptions::default()
+            },
+        );
+        let (head, body) = head_and_body(&built.html);
+        assert!(
+            head.contains("@media (max-width:600px)"),
+            "{framework_css:?}: {}",
+            built.html
+        );
+        assert!(
+            !body.contains("<style"),
+            "{framework_css:?}: {}",
+            built.html
+        );
+    }
+}
+
+#[test]
+fn the_rules_that_stack_the_columns_are_in_the_head() {
+    let built = build(
+        PAGE,
+        PipelineOptions {
+            framework_css: FrameworkCss::Components,
+            trim_css: true,
+            ..PipelineOptions::default()
+        },
+    );
+    let (head, _) = head_and_body(&built.html);
+    assert!(head.contains("th.small-12"), "{}", built.html);
+}
+
+#[test]
+fn a_style_block_for_one_client_stays_in_the_head_with_its_comment() {
+    let built = build(
+        "<html><head><!--[if mso]><style>.x{font-family:Arial !important}</style><![endif]--></head><body><p>Hello</p></body></html>",
+        PipelineOptions::default(),
+    );
+    let (head, _) = head_and_body(&built.html);
+    assert!(
+        head.contains("<!--[if mso]><style>.x{font-family:Arial !important}</style><![endif]-->"),
+        "{}",
+        built.html
+    );
+}
+
+// A browser looks for the charset in the first 1024 bytes of a page, and
+// the leftover CSS of the full stylesheet is longer than that.
+#[test]
+fn the_leftover_css_comes_after_the_other_tags_of_the_head() {
+    let built = build(
+        r#"<!doctype html><html><head><meta charset="utf-8"><title>Grüße</title><!--[if mso]><style>.m{font-family:Arial !important}</style><![endif]--><style>@media (max-width:600px){ .x{padding:0!important} }</style></head><body><container><p class="x">hi</p></container></body></html>"#,
+        PipelineOptions::default(),
+    );
+    let (head, _) = head_and_body(&built.html);
+    let charset = head.find("<meta charset").expect("charset");
+    let title = head.find("<title>").expect("title");
+    let style = head
+        .find("@media (max-width:600px)")
+        .expect("the leftover CSS");
+    assert!(charset < 1024, "{charset}");
+    assert!(charset < style && title < style, "{head}");
+    // The block for one client stays where it was, inside its comment.
+    assert!(
+        head.contains("<!--[if mso]><style>.m{font-family:Arial !important}</style><![endif]-->"),
+        "{head}"
+    );
+    assert!(head.trim_end().ends_with("</style>"), "{head}");
+}
+
+// A fragment has no head: its style block comes after its markup.
+#[test]
+fn a_fragment_has_its_leftover_css_after_its_markup() {
+    let built = build(
+        r#"<row><columns small="12" large="6">a</columns><columns small="12" large="6">b</columns></row>"#,
+        fragment(),
+    );
+    let style = built.html.find("<style").expect("a style block");
+    assert!(
+        built.html.rfind("</table>").unwrap() < style,
+        "{}",
+        built.html
+    );
+    assert!(!built.html.contains("<head"), "{}", built.html);
+}

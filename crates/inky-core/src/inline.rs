@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use css_inline::CssInliner;
 use regex::Regex;
 
@@ -39,11 +41,10 @@ pub fn inline_css_with_files(
         .inline(&html)
         .map_err(|e| InkyError::CssInline(e.to_string()))?;
 
-    // Move remaining <style> blocks from <head> to end of <body>.
-    // Gmail clips emails at ~102KB — styles in <head> eat into that budget
-    // before any visible content. Moving them to the end ensures content
-    // is prioritized if the email gets clipped.
-    Ok(move_styles_to_body_end(&result))
+    // What is left stays in the `<head>`: Gmail reads a `<style>` block
+    // there and not one in the `<body>`, so the rules for small screens
+    // must not move behind the content.
+    Ok(move_styles_to_head_end(&result))
 }
 
 /// Replace `<link rel="stylesheet" href="...">` tags with inline `<style>` blocks
@@ -76,60 +77,43 @@ fn resolve_link_tags(html: &str, files: Option<&dyn IncludeResolver>) -> String 
         .to_string()
 }
 
-/// Move `<style>` blocks from `<head>` to just before `</body>`.
-fn move_styles_to_body_end(html: &str) -> String {
-    // A style block inside a conditional comment moves with its comment:
-    // its rules are for one client only. Other comments stay in the head.
-    let block_re =
-        Regex::new(r"(?si)<!--\[if[^\]]*\]>.*?<!\[endif\]-->|<style[^>]*>.*?</style>").unwrap();
-    let is_style = |block: &str| block.to_ascii_lowercase().contains("<style");
+/// Put the `<style>` blocks that inlining left over at the end of the
+/// `<head>`. The inliner writes them at its start, before the charset, and
+/// a browser looks for the charset in the first 1024 bytes only.
+///
+/// A style block inside a conditional comment stays where it is: its rules
+/// are for one client only.
+fn move_styles_to_head_end(html: &str) -> String {
+    static BLOCK: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?si)<!--\[if[^\]]*\]>.*?<!\[endif\]-->|<style[^>]*>.*?</style>").unwrap()
+    });
+    let is_style = |block: &str| block[..6].eq_ignore_ascii_case("<style");
 
-    // Find <head>...</head> region
-    let head_start = match html.find("<head") {
-        Some(i) => i,
-        None => return html.to_string(),
+    let Some(head_start) = html.find("<head") else {
+        return html.to_string();
     };
-    let head_end = match html[head_start..].find("</head>") {
-        Some(i) => head_start + i + 7,
-        None => return html.to_string(),
+    let Some(head_end) = html[head_start..].find("</head>").map(|i| head_start + i) else {
+        return html.to_string();
     };
+    let head = &html[head_start..head_end];
 
-    let head_content = &html[head_start..head_end];
-
-    // Extract style blocks from head
-    let styles: Vec<String> = block_re
-        .find_iter(head_content)
-        .map(|m| m.as_str().to_string())
+    let styles: String = BLOCK
+        .find_iter(head)
+        .map(|block| block.as_str())
         .filter(|block| is_style(block))
         .collect();
-
     if styles.is_empty() {
         return html.to_string();
     }
+    let rest = BLOCK.replace_all(head, |caps: &regex::Captures| {
+        if is_style(&caps[0]) {
+            String::new()
+        } else {
+            caps[0].to_string()
+        }
+    });
 
-    // Remove style blocks from head
-    let new_head = block_re
-        .replace_all(head_content, |caps: &regex::Captures| {
-            if is_style(&caps[0]) {
-                String::new()
-            } else {
-                caps[0].to_string()
-            }
-        })
-        .to_string();
-
-    // Insert styles before </body>
-    let style_block = styles.join("\n");
-    let mut result = format!("{}{}{}", &html[..head_start], new_head, &html[head_end..]);
-
-    if let Some(body_end) = result.rfind("</body>") {
-        result.insert_str(body_end, &style_block);
-    } else {
-        // No </body> tag — append at the end
-        result.push_str(&style_block);
-    }
-
-    result
+    format!("{}{rest}{styles}{}", &html[..head_start], &html[head_end..])
 }
 
 #[cfg(test)]
@@ -154,6 +138,16 @@ mod tests {
         </style></head><body><p class="red">Hello</p></body></html>"#;
         let result = inline_css(html, None).unwrap();
         assert!(result.contains("color: red") || result.contains("color:red"));
+    }
+
+    // Gmail reads a `<style>` block in the `<head>` and not one in the `<body>`.
+    #[test]
+    fn the_rules_that_cannot_be_inlined_stay_in_the_head() {
+        let html = r#"<html><head><style>.red{color:red} @media (max-width:596px){.red{color:blue!important}}</style></head><body><p class="red">Hello</p></body></html>"#;
+        let result = inline_css(html, None).unwrap();
+        let (head, body) = result.split_at(result.find("</head>").unwrap());
+        assert!(head.contains("@media (max-width:596px)"), "{result}");
+        assert!(!body.contains("<style"), "{result}");
     }
 
     #[test]

@@ -2,6 +2,12 @@
 
 All notable changes to the Inky project will be documented in this file.
 
+## Unreleased
+
+### Fixed
+
+- **With CSS inlining, the CSS that cannot be inlined is in the `<head>` of a whole email.** The `<style>` block with the media queries and the dark mode rules is at the end of the `<head>`. Before, it was moved to the end of the `<body>`, so that it did not count against the 102 KB that Gmail shows before it clips an email. But Gmail reads a `<style>` block in the `<head>` and not one in the `<body>`, so in Gmail the rules for small screens were lost: the columns did not stack on a phone, and the rules of a layout for a phone did not apply. A fragment has no `<head>`, so its block still comes after its markup. A host that puts a fragment into a page of its own should take the CSS out with `separate_css` and put it into the `<head>` of that page.
+
 ## 2.0.0-beta.13
 
 ### Added

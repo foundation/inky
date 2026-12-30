@@ -365,7 +365,7 @@ Disable with `--no-framework-css`. Use `--components-css` for the component styl
 
 ### CSS Inlining
 
-CSS inlining is **on by default**. It moves `<style>` blocks and `<link>` stylesheets into inline `style` attributes. Media queries and at-rules that can't be inlined are preserved in a `<style>` block at the end of `<body>`.
+CSS inlining is **on by default**. It moves `<style>` blocks and `<link>` stylesheets into inline `style` attributes. Media queries and at-rules that can't be inlined are preserved in a `<style>` block at the end of the `<head>`, where Gmail reads it. A fragment has no `<head>`, so its block comes after its markup.
 
 ```bash
 # Default behavior: transform + inline

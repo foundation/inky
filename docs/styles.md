@@ -77,7 +77,11 @@ inky build part.inky --fragment --components-css
 
 ### The CSS that is left over
 
-Inlining cannot put every rule into a `style` attribute: media queries and the dark mode rules stay in a `<style>` block. Two options are for a host that puts the result into a page of its own.
+Inlining cannot put every rule into a `style` attribute: media queries and the dark mode rules stay in a `<style>` block. In a whole email the block is at the end of the `<head>`. A fragment has no `<head>`, so its block comes after its markup.
+
+Gmail reads a `<style>` block in the `<head>` and not one in the `<body>`. So when you put a fragment into a page of your own, take the CSS out with `separate_css` and put it into the `<head>` of that page. Otherwise the columns do not stack on a phone in Gmail.
+
+Two options are for a host that puts the result into a page of its own.
 
 - `--separate-css` (config key and library option `separate_css`) takes the `<style>` blocks out of the HTML. The CLI writes their CSS to a `.css` file beside the HTML file. A library gives it in the `css` field of the result, so the host can put it in the `<head>` of its page. A block inside a conditional comment (`<!--[if mso]>`) stays in the HTML. When the CLI writes to stdout, the CSS stays in the HTML.
 - `--trim-css` (config key and library option `trim_css`) leaves out the rules of the stylesheet for classes that the email does not use. A part with one `<badge>` then has no leftover CSS, where it had 6 KB before; a part with a `<row>` and a `<column small="6">` keeps the `small-6` rule and not the other eleven. A rule without a class is always kept. Do not use it when classes are added to the HTML after the build, for example by a merge tag that your sending platform fills in.
