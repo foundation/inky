@@ -1,3 +1,4 @@
+use super::helpers::Background;
 use super::El;
 
 /// `<hero background="hero.jpg" width="600" height="400">Content</hero>`
@@ -5,8 +6,10 @@ use super::El;
 /// Full-width background image section with overlaid content.
 /// Uses VML for Outlook support, CSS background-image for modern clients.
 pub fn make_hero(el: &El) -> String {
-    let background = el.attr("background").unwrap_or_default();
-    let css_background = crate::attrs::css_url(&background);
+    let mut background = Background::of(el);
+    // A hero is its image: without an address it still writes the markup
+    // of one, and the validator reports it.
+    background.image.get_or_insert_with(String::new);
     let width = el.css_attr("width").unwrap_or_else(|| "600".to_string());
     let height = el.css_attr("height").unwrap_or_else(|| "400".to_string());
     let inner = el.inner();
@@ -19,18 +22,26 @@ pub fn make_hero(el: &El) -> String {
 
     // Outlook VML background
     html.push_str(&format!(
-        "<!--[if mso]>\n<v:rect xmlns:v=\"urn:schemas-microsoft-com:vml\" fill=\"true\" stroke=\"false\" style=\"width:{}px;height:{}px;\">\n<v:fill type=\"frame\" src=\"{}\" />\n<v:textbox style=\"mso-fit-shape-to-text:true\" inset=\"0,0,0,0\">\n<![endif]-->\n",
-        width, height, background
+        "<!--[if mso]>\n{}<![endif]-->\n",
+        background.vml_open(&format!("width:{width}px;height:{height}px;"))
     ));
 
     // Modern clients: CSS background-image
     html.push_str(&format!(
-        r#"<table role="presentation" class="{}" width="{}" cellpadding="0" cellspacing="0" style="background-image: url('{}'); background-size: cover; background-position: center center; background-repeat: no-repeat; width: {}px;"><tbody><tr><td style="padding: 0;">{}</td></tr></tbody></table>"#,
-        class_str, width, css_background, width, inner
+        r#"<table role="presentation" class="{}" width="{}" cellpadding="0" cellspacing="0"{} style="{} width: {}px;"><tbody><tr><td style="padding: 0;">{}</td></tr></tbody></table>"#,
+        class_str,
+        width,
+        background.bgcolor_attr(),
+        background.css(),
+        width,
+        inner
     ));
 
     // Close Outlook VML
-    html.push_str("\n<!--[if mso]>\n</v:textbox>\n</v:rect>\n<![endif]-->");
+    html.push_str(&format!(
+        "\n<!--[if mso]>\n{}<![endif]-->",
+        Background::VML_CLOSE
+    ));
 
     html
 }

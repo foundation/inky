@@ -262,6 +262,16 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
                 "no-expander",
                 "Leave out the expander cell of a full-width column (bare attribute).",
             ),
+            attr("background", "The address of a background image."),
+            attr(
+                "bg-color",
+                "A background color. With an image, it shows where the image does not.",
+            )
+            .color(),
+            attr(
+                "bg-width",
+                "The width of the content of the column in pixels. With it, Outlook for Windows gets the background image as VML; without it, Outlook for Windows shows bg-color.",
+            ),
             CLASS,
         ],
         "<row>\n  <column sm=\"12\" lg=\"4\">One third</column>\n  <column sm=\"12\" lg=\"8\">Two thirds</column>\n</row>",
@@ -277,7 +287,18 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         |c| &c.wrapper,
         "v1",
         "A full-width band around a container, for a background that runs edge to edge.",
-        &[CLASS],
+        &[
+            attr(
+                "background",
+                "The address of a background image. Outlook for Windows gets it as VML.",
+            ),
+            attr(
+                "bg-color",
+                "A background color. With an image, it shows where the image does not.",
+            )
+            .color(),
+            CLASS,
+        ],
         "<wrapper class=\"header\">\n  <container>\n    <row>\n      <column>Header</column>\n    </row>\n  </container>\n</wrapper>",
     )
     .render(|el, ctx| wrapper::make_wrapper(el, ctx.config))
@@ -450,6 +471,11 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "A block with a background image and content on top of it.",
         &[
             attr("background", "The address of the background image."),
+            attr(
+                "bg-color",
+                "A background color. It shows where the image does not.",
+            )
+            .color(),
             attr_default("width", "600", "Width in pixels."),
             attr_default("height", "400", "Height in pixels."),
             CLASS,

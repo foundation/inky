@@ -102,7 +102,15 @@ Outlook supports `<!--[if mso]>` conditional comments. Inky uses these internall
 ```
 
 ### Background images
-Outlook ignores CSS `background-image`. For hero sections with background images, use Inky's `<hero>` component, which generates VML fallbacks automatically.
+Outlook for Windows ignores CSS `background-image`. It needs the image as VML. Inky writes both for you:
+
+- `<hero background="...">` for a block of a fixed size.
+- `<wrapper background="...">` for a band from edge to edge.
+- `<column background="..." bg-width="266">` for one column. `bg-width` is the width of the content of the column in pixels, which the VML needs.
+
+Give each a `bg-color` near the image. It is what a reader sees when images are turned off, and what Outlook for Windows shows for a column without `bg-width`.
+
+Every other client that shows images shows a CSS background image. Inky writes the image in the `background` shorthand and again in the long properties, because the Gmail apps read the size of the image only from the shorthand for an account that is not Google's, and Yahoo and AOL only from `background-size`.
 
 ### DPI scaling
 Outlook on high-DPI displays can scale images unexpectedly. Always set explicit `width` and `height` attributes on `<img>` tags.

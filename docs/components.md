@@ -95,6 +95,9 @@ A grid column inside a `<row>`. Based on a 12-column grid (configurable).
 | `lg` | auto | Large screen column span (auto-calculated from sibling count) |
 | `valign` | `top` | Vertical alignment: `top`, `middle`, `bottom` |
 | `no-expander` | -- | Suppress the expander element on full-width columns |
+| `background` | -- | The address of a background image |
+| `bg-color` | -- | A background color. With an image, it shows where the image does not |
+| `bg-width` | -- | The width of the content of the column in pixels. With it, Outlook for Windows gets the background image |
 | `class` | -- | Additional CSS classes. `large-offset-N` pushes the column N grid columns to the right |
 
 ```html
@@ -124,13 +127,45 @@ Push a column to the right by a number of grid columns with the `large-offset-N`
 
 The column starts 2 grid columns from the left. Offsets are a class, not an attribute: `offset="2"` does nothing.
 
+#### Column backgrounds
+
+```html
+<row>
+  <column lg="6" background="https://example.com/texture.jpg" bg-color="#1d3557" bg-width="266">
+    <p style="color: #ffffff;">Text on the image</p>
+  </column>
+  <column lg="6">Plain column</column>
+</row>
+```
+
+The image is on the cell that holds the content of the column, so it does not run under the gutters. It covers the cell and is centered.
+
+Outlook for Windows does not show a CSS background image. It needs the image as VML, and VML needs a width in pixels. Only the stylesheet knows the widths of the grid, so you give the width of the content of the column in `bg-width`: the width of the column without its gutters. With the default grid (580 pixels, 12 columns, a gutter of 16 pixels) a column is `580 / 12 × lg` wide, and its gutters take 24 pixels when it is the first or the last of its row, 16 when it is in the middle and 32 when it is alone:
+
+| Column | `bg-width` |
+|--------|-----------|
+| `lg="12"`, alone in its row | `548` |
+| `lg="6"`, first or last | `266` |
+| `lg="4"`, first or last | `169` |
+| `lg="4"`, in the middle | `177` |
+
+A width that is too small leaves a strip of `bg-color` beside the image. A width that is too large makes Outlook widen the column, so round down. Without `bg-width`, Outlook for Windows shows `bg-color`.
+
+Set `bg-color` to a color near the image. It is what a reader sees who has images turned off, so text that can be read on the image can be read then too.
+
 ---
 
 ### `<wrapper>`
 
 Wraps content in a full-width background section. The wrapper expands to the full width of the email client viewport, while content inside remains bounded by the container width. This is the standard pattern for full-width headers, footers, and colored sections.
 
-**Attributes:** `class`
+**Attributes:**
+
+| Attribute | Default | Description |
+|-----------|---------|-------------|
+| `background` | -- | The address of a background image. Outlook for Windows gets it as VML |
+| `bg-color` | -- | A background color. With an image, it shows where the image does not |
+| `class` | -- | Additional CSS classes |
 
 ```html
 <wrapper class="header">Content</wrapper>
@@ -189,7 +224,25 @@ Use a wrapper around a container to get a full-width background with bounded con
 </wrapper>
 ```
 
-**Tip:** For older clients that don't support CSS `background-color`, you can add the `bgcolor` HTML attribute as a fallback: `<wrapper class="header" bgcolor="#2d2d2d">`.
+**Tip:** `bg-color` writes the color twice: as the CSS `background-color` and as the `bgcolor` attribute, for the clients that do not read the style. `<wrapper bg-color="#2d2d2d">` is the short form of the header above.
+
+#### A band with a background image
+
+```html
+<wrapper background="https://example.com/band.jpg" bg-color="#1d3557">
+  <container>
+    <row>
+      <column>
+        <h1 style="color: #ffffff;">Summer sale</h1>
+      </column>
+    </row>
+  </container>
+</wrapper>
+```
+
+The image covers the band from edge to edge and is centered. The band is as high as its content. Every mail client but Outlook for Windows shows the CSS background. Outlook for Windows gets the same image as VML, as wide as the window.
+
+Set `bg-color` to a color near the image. It is what a reader sees who has images turned off.
 
 ---
 
@@ -498,6 +551,7 @@ Full-width background image section with VML fallback for Outlook.
 | Attribute | Default | Description |
 |-----------|---------|-------------|
 | `background` | -- | Background image URL |
+| `bg-color` | -- | A background color. It shows where the image does not, and when images are turned off |
 | `width` | `600` | Width in pixels |
 | `height` | `400` | Height in pixels |
 | `class` | -- | Additional CSS classes |
@@ -509,7 +563,9 @@ Full-width background image section with VML fallback for Outlook.
 </hero>
 ```
 
-Uses CSS `background-image` for modern clients and VML `v:rect` for Outlook.
+Uses a CSS background for modern clients and VML `v:rect` for Outlook. The CSS has the image twice: in the `background` shorthand with its size, and in `background-image`, `background-size` and the other long properties after it. The Gmail apps read the size only from the shorthand for an account that is not Google's. Yahoo and AOL read it only from `background-size`.
+
+For a background on a band from edge to edge, use `background` on a [`<wrapper>`](#wrapper). For one on a column, use `background` on a [`<column>`](#column).
 
 ---
 

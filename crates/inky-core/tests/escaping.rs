@@ -9,7 +9,19 @@ use scraper::{Html, Selector};
 const COMPONENTS: &[(&str, &[&str])] = &[
     ("container", &[]),
     ("row", &[]),
-    ("column", &["sm", "lg", "small", "large", "no-expander"]),
+    (
+        "column",
+        &[
+            "sm",
+            "lg",
+            "small",
+            "large",
+            "no-expander",
+            "background",
+            "bg-color",
+            "bg-width",
+        ],
+    ),
     (
         "button",
         &[
@@ -31,12 +43,12 @@ const COMPONENTS: &[(&str, &[&str])] = &[
         "spacer",
         &["height", "size", "sm", "lg", "size-sm", "size-lg"],
     ),
-    ("wrapper", &[]),
+    ("wrapper", &["background", "bg-color"]),
     ("divider", &[]),
     ("h-line", &[]),
     ("block-grid", &["up"]),
     ("video", &["src", "poster", "href", "width", "alt"]),
-    ("hero", &["background", "width", "height"]),
+    ("hero", &["background", "bg-color", "width", "height"]),
     ("social", &["align"]),
     ("social-link", &["href", "platform", "icon", "color"]),
     ("accordion", &[]),
@@ -154,7 +166,10 @@ fn a_quote_in_a_hero_background_stays_inside_the_url() {
         .value()
         .attr("style")
         .unwrap();
-    assert_eq!(style.matches("url(").count(), 1, "{style}");
+    // The address is written twice: in the shorthand and in
+    // `background-image`.
+    assert_eq!(style.matches("url(").count(), 2, "{style}");
+    assert_eq!(style.matches('\'').count(), 4, "{style}");
 }
 
 #[test]

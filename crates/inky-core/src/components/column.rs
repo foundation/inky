@@ -1,3 +1,4 @@
+use super::helpers::Background;
 use super::{El, RenderCtx, Role};
 use crate::config::{Config, OutputMode};
 
@@ -47,6 +48,17 @@ pub fn transform_column_with_position(
         attrs
     };
 
+    // The VML that shows a background image in Outlook for Windows needs
+    // a width in pixels. Only the stylesheet knows the widths of the
+    // grid, so the author gives it.
+    let background = Background::of(el);
+    let vml_shape = el
+        .attr("bg-width")
+        .and_then(|width| width.trim().parse::<u32>().ok())
+        .filter(|width| *width > 0)
+        .map(|width| format!("width:{width}px;"));
+    let vml_shape = vml_shape.as_deref();
+
     match config.output_mode {
         OutputMode::Table => {
             let no_expander = el.attr("no-expander");
@@ -61,11 +73,14 @@ pub fn transform_column_with_position(
                 ""
             };
 
+            // The background is on the cell of the content. The outer
+            // cell has the gutters as padding.
             format!(
-                r#"<th class="{}"{}><table role="presentation" cellpadding="0" cellspacing="0"><tbody><tr><th>{}</th>{}</tr></tbody></table></th>"#,
+                r#"<th class="{}"{}><table role="presentation" cellpadding="0" cellspacing="0"><tbody><tr><th{}>{}</th>{}</tr></tbody></table></th>"#,
                 classes.join(" "),
                 attrs_str,
-                inner,
+                background.cell_attrs(),
+                background.cell_content(&inner, vml_shape),
                 expander
             )
         }
@@ -77,12 +92,15 @@ pub fn transform_column_with_position(
                 .to_string();
             let mso_width_pct = width_pct_str.clone();
 
+            let (vml_open, vml_close) = background.vml_in_comment(vml_shape);
             format!(
-                r#"<!--[if mso]><td width="{mso_width_pct}%" valign="top"><![endif]--><div class="{classes}"{attrs} style="display:inline-block;width:100%;max-width:{width_pct}%;vertical-align:top;">{inner}</div><!--[if mso]></td><![endif]-->"#,
+                r#"<!--[if mso]><td width="{mso_width_pct}%" valign="top"{bgcolor}>{vml_open}<![endif]--><div class="{classes}"{attrs} style="display:inline-block;width:100%;max-width:{width_pct}%;vertical-align:top;{css}">{inner}</div><!--[if mso]>{vml_close}</td><![endif]-->"#,
                 mso_width_pct = mso_width_pct,
+                bgcolor = background.bgcolor_attr(),
                 classes = classes.join(" "),
                 attrs = attrs_str,
                 width_pct = width_pct_str,
+                css = background.css(),
                 inner = inner,
             )
         }
