@@ -391,7 +391,7 @@ At a minimum, test in:
 - **Semantic headings** — use `<h1>` through `<h6>` in order. Don't skip heading levels.
 - **Sufficient color contrast** — 4.5:1 ratio minimum for body text.
 - **Link text** — avoid "click here." Use descriptive link text: "View your order" instead.
-- **Language attribute** — include `lang="en"` (or appropriate language) on the root `<html>` element.
+- **Language attribute** — include `lang="en"` (or appropriate language) on the root `<html>` element. A screen reader takes the language from it. `inky validate` flags an `<html>` tag without one (`missing-lang`).
 
 ---
 

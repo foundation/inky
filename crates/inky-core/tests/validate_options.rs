@@ -228,6 +228,7 @@ fn the_rule_list_says_which_rules_need_a_whole_email() {
         whole_email,
         vec![
             "missing-container",
+            "missing-lang",
             "missing-preheader",
             "spam-image-heavy",
             "spam-missing-unsubscribe"

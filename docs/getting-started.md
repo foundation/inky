@@ -239,9 +239,10 @@ There is one finding for each element, so three images without `alt` give three 
 | `bad-shortlink` | warning | URL shorteners that get blocked (bit.ly, youtu.be, t.co, etc.) |
 | `mailto-in-button` | warning | `mailto:` href on a `<button>` component |
 | `missing-container` | warning | No `<container>` element (skipped with `--fragment`) |
+| `missing-lang` | warning | `<html>` without a `lang` attribute (skipped with `--fragment`) |
 | `missing-preheader` | warning | No preheader text (skipped with `--fragment`) |
 | `gmail-clipping` | warning/error | HTML approaching or exceeding Gmail's 102KB clip limit |
-| `style-block-too-large` | warning | `<style>` > 8KB (Gmail strips entire block) |
+| `style-block-too-large` | warning | `<style>` > 16KB (Gmail strips entire block) |
 | `img-no-width` | warning | Images without `width` (breaks Outlook) |
 | `deep-nesting` | warning | Tables nested > 8 levels |
 | `low-contrast` | warning | Text/background color fails WCAG AA contrast ratio |
@@ -384,7 +385,7 @@ A layout wraps your emails in shared HTML. Use `<yield>` where content should go
 ```html
 <!-- src/layouts/default.html -->
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
   <meta name="viewport" content="width=device-width">

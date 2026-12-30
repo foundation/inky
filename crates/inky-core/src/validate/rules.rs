@@ -145,6 +145,13 @@ static RULES: &[Rule] = &[
         "Wrap the content in <container>, or validate the template as a fragment.",
         source::check_missing_container,
     )),
+    whole_email(source_rule(
+        "missing-lang",
+        Warning,
+        "The <html> tag has no lang attribute, so a screen reader cannot tell which language to read the email in.",
+        "Add the language of the email to the tag: <html lang=\"en\">.",
+        source::check_missing_lang,
+    )),
     source_rule(
         "button-no-href",
         Error,
@@ -253,7 +260,7 @@ static RULES: &[Rule] = &[
     output_rule(
         "style-block-too-large",
         Warning,
-        "A <style> block is over 8 KB. Gmail removes a style block that large.",
+        "A <style> block is over 16 KB. Gmail removes a style block that large.",
         "Remove unused CSS or inline it.",
         output::check_style_block_too_large,
     ),
@@ -354,6 +361,7 @@ mod tests {
             "unknown-tag" => "<buton href=\"https://example.com\">Hi</buton>".to_string(),
             "column-size" => "<column lg=\"13\">Hi</column>".to_string(),
             "missing-container" => "<row></row>".to_string(),
+            "missing-lang" => "<html><body><p>Hi</p></body></html>".to_string(),
             "button-no-href" => "<button>Go</button>".to_string(),
             "missing-alt" => "<img src=\"a.png\" width=\"10\">".to_string(),
             "missing-preheader" => "<p>Hi</p>".to_string(),
@@ -373,7 +381,7 @@ mod tests {
             "generic-alt" => "<img alt=\"image\" width=\"10\">".to_string(),
             "img-no-width" => "<img alt=\"A red bicycle\">".to_string(),
             "gmail-clipping" => "x".repeat(80 * 1024),
-            "style-block-too-large" => format!("<style>{}</style>", "a{}".repeat(3 * 1024)),
+            "style-block-too-large" => format!("<style>{}</style>", "a{}".repeat(6 * 1024)),
             "deep-nesting" => format!(
                 "{}Hi{}",
                 "<table><tr><td>".repeat(9),
@@ -433,7 +441,7 @@ mod tests {
         let listed: Vec<&str> = rules().iter().map(|r| r.id).collect();
         let table: Vec<&str> = RULES.iter().map(|r| r.info.id).collect();
         assert_eq!(listed, table);
-        assert_eq!(listed.len(), 29);
+        assert_eq!(listed.len(), 30);
     }
 
     #[test]

@@ -450,6 +450,33 @@ pub(crate) fn check_missing_alt(ctx: &SourceContext) -> Vec<Diagnostic> {
     })
 }
 
+pub(crate) fn check_missing_lang(ctx: &SourceContext) -> Vec<Diagnostic> {
+    let whole = ctx.whole();
+    let index = whole.index();
+    // A template without a page has no language to set: the `<html>` tag is
+    // in another system's page.
+    let Some(tag) = index
+        .tags
+        .iter()
+        .find(|tag| !tag.in_raw && tag.name == "html")
+    else {
+        return vec![];
+    };
+    if tag.attr("lang").is_some_and(|lang| !lang.trim().is_empty()) {
+        return vec![];
+    }
+    let finding = Diagnostic::warning(
+        "missing-lang",
+        "<html> has no lang attribute — a screen reader cannot tell which language to read the email in",
+    );
+    // A tag of the layout has no place in the template.
+    if std::ptr::eq(whole, &ctx.template) {
+        vec![finding.at_tag(index, tag)]
+    } else {
+        vec![finding]
+    }
+}
+
 pub(crate) fn check_missing_preheader(ctx: &SourceContext) -> Vec<Diagnostic> {
     let whole = ctx.whole();
     let index = whole.index();
@@ -699,7 +726,9 @@ pub(crate) fn check_img_no_width(ctx: &SourceContext) -> Vec<Diagnostic> {
 mod tests {
     use super::*;
     use crate::config::Config;
-    use crate::validate::{validate_output, validate_source};
+    use crate::validate::{
+        validate_output, validate_source, validate_source_assembled, ValidateOptions,
+    };
 
     fn default_config() -> Config {
         Config::default()
@@ -897,6 +926,68 @@ mod tests {
         let html = r#"<container><raw><img src="a.png"></raw></container>"#;
         let diags = validate_source(html, &default_config());
         assert!(diags.iter().any(|d| d.rule == "missing-alt"));
+    }
+
+    #[test]
+    fn a_page_without_a_language_is_reported_where_it_starts() {
+        let html = "<!doctype html>\n<html>\n<body><container>Hi</container></body></html>";
+        let diags = validate_source(html, &default_config());
+        let found = diags
+            .iter()
+            .find(|d| d.rule == "missing-lang")
+            .expect("no finding");
+        assert_eq!((found.line, found.column), (Some(2), Some(1)));
+    }
+
+    #[test]
+    fn an_empty_language_is_no_language() {
+        let html = r#"<html lang=""><body><container>Hi</container></body></html>"#;
+        let diags = validate_source(html, &default_config());
+        assert!(diags.iter().any(|d| d.rule == "missing-lang"));
+    }
+
+    #[test]
+    fn a_page_with_a_language_is_fine() {
+        let html = r#"<html lang="en"><body><container>Hi</container></body></html>"#;
+        let diags = validate_source(html, &default_config());
+        assert!(!diags.iter().any(|d| d.rule == "missing-lang"));
+    }
+
+    #[test]
+    fn a_template_without_a_page_has_no_language_to_set() {
+        // The `<html>` tag is in a layout, or the content goes into the
+        // page of another system.
+        let html = "<container>Hi</container>";
+        let diags = validate_source(html, &default_config());
+        assert!(!diags.iter().any(|d| d.rule == "missing-lang"));
+    }
+
+    #[test]
+    fn the_language_of_a_layout_counts() {
+        let config = default_config();
+        let with = r#"<html lang="de"><body><container>Hi</container></body></html>"#;
+        let diags = validate_source_assembled(
+            "<container>Hi</container>",
+            with,
+            &config,
+            &ValidateOptions::default(),
+        );
+        assert!(!diags.iter().any(|d| d.rule == "missing-lang"));
+
+        let without = "<html><body><container>Hi</container></body></html>";
+        let diags = validate_source_assembled(
+            "<container>Hi</container>",
+            without,
+            &config,
+            &ValidateOptions::default(),
+        );
+        let found = diags
+            .iter()
+            .find(|d| d.rule == "missing-lang")
+            .expect("no finding");
+        // The tag is in the layout, so the finding has no place in the
+        // template.
+        assert_eq!(found.line, None);
     }
 
     #[test]

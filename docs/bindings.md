@@ -60,7 +60,7 @@ There is one diagnostic for each element, so three images without `alt` give thr
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `disable` | list of strings | none | Rule ids to turn off. An unknown id is an error |
-| `fragment` | bool | `false` | The template is a part of an email: the rules for a whole email (`missing-container`, `missing-preheader`, `spam-image-heavy`, `spam-missing-unsubscribe`) are skipped |
+| `fragment` | bool | `false` | The template is a part of an email: the rules for a whole email (`missing-container`, `missing-lang`, `missing-preheader`, `spam-image-heavy`, `spam-missing-unsubscribe`) are skipped |
 | `columns` | int | `12` | Number of grid columns |
 
 ```php
@@ -231,7 +231,7 @@ Or from memory, where there is no disk to read, or the templates live in a datab
 ```js
 const result = inky.build('<layout src="shell.inky"><ink-card title="Hi">Welcome</ink-card>', {
   files: {
-    "shell.inky": "<html><body><container><yield></container></body></html>",
+    "shell.inky": "<html lang=\"en\"><body><container><yield></container></body></html>",
     "components/card.inky": "<callout><h2>$title$</h2><yield></callout>",
   },
 });

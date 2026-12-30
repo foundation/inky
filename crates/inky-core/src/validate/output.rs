@@ -26,7 +26,7 @@ static RE_OUTLOOK_CSS: LazyLock<Vec<(&'static str, Regex)>> = LazyLock::new(|| {
 });
 
 const GMAIL_CLIP_LIMIT: usize = 102 * 1024;
-const STYLE_BLOCK_LIMIT: usize = 8 * 1024;
+const STYLE_BLOCK_LIMIT: usize = 16 * 1024;
 const MAX_TABLE_DEPTH: usize = 8;
 
 pub(crate) fn check_gmail_clipping(ctx: &OutputContext) -> Vec<Diagnostic> {
@@ -74,7 +74,7 @@ pub(crate) fn check_style_block_too_large(ctx: &OutputContext) -> Vec<Diagnostic
             diags.push(Diagnostic::warning(
                 "style-block-too-large",
                 format!(
-                    "Style block #{} is {}KB — Gmail strips entire <style> blocks over 8KB",
+                    "Style block #{} is {}KB — Gmail strips entire <style> blocks over 16KB",
                     i + 1,
                     kb
                 ),
@@ -149,7 +149,13 @@ pub(crate) fn low_contrast(ctx: &OutputContext) -> Vec<Diagnostic> {
         let threshold = if is_large { 3.0 } else { 4.5 };
 
         if ratio < threshold {
-            let text: String = el.text().collect();
+            // CSS inlining gives a cell the text color of the page, also
+            // a cell whose text is all in children with their own color.
+            let mut text = String::new();
+            text_in_these_colors(el, &fg, &mut text);
+            if text.trim().is_empty() {
+                continue;
+            }
             let snippet = crate::validate::truncate_snippet(&text, 30);
             diags.push(Diagnostic::warning(
                 "low-contrast",
@@ -162,6 +168,29 @@ pub(crate) fn low_contrast(ctx: &OutputContext) -> Vec<Diagnostic> {
     }
 
     diags
+}
+
+/// The text under `el` that is shown in its colors: not the text of a
+/// descendant that has another text color or a background of its own.
+fn text_in_these_colors(el: scraper::ElementRef, fg: &Color, text: &mut String) {
+    for child in el.children() {
+        if let Some(own) = child.value().as_text() {
+            text.push_str(own);
+            continue;
+        }
+        let Some(child) = scraper::ElementRef::wrap(child) else {
+            continue;
+        };
+        let style = child.value().attr("style").unwrap_or_default();
+        let has = |property: &str| color::extract_css_property(style, property);
+        let other_color = has("color")
+            .and_then(|value| Color::parse(&value))
+            .is_some_and(|color| color::contrast_ratio(&color, fg) > 1.0);
+        if other_color || has("background-color").is_some() || has("background").is_some() {
+            continue;
+        }
+        text_in_these_colors(child, fg, text);
+    }
 }
 
 fn is_large_text(style: &str) -> bool {
@@ -305,10 +334,22 @@ mod tests {
 
     #[test]
     fn test_style_block_too_large() {
-        let css = "a".repeat(9 * 1024);
+        let css = "a".repeat(17 * 1024);
         let html = format!("<style>{}</style>", css);
         let diags = validate_output(&html);
-        assert!(diags.iter().any(|d| d.rule == "style-block-too-large"));
+        let found = diags
+            .iter()
+            .find(|d| d.rule == "style-block-too-large")
+            .expect("no finding");
+        assert!(found.message.contains("16KB"), "{}", found.message);
+    }
+
+    #[test]
+    fn a_style_block_under_gmail_s_16_kb_is_fine() {
+        let css = "a".repeat(15 * 1024);
+        let html = format!("<style>{}</style>", css);
+        let diags = validate_output(&html);
+        assert!(!diags.iter().any(|d| d.rule == "style-block-too-large"));
     }
 
     #[test]
@@ -371,6 +412,40 @@ mod tests {
             !diags.iter().any(|d| d.rule == "low-contrast"),
             "14px bold text with ~4.5:1 ratio should pass the 3.0 large-text threshold"
         );
+    }
+
+    #[test]
+    fn a_dark_cell_with_no_text_of_its_own_is_not_reported() {
+        // CSS inlining gives the cell the text color of the page. The
+        // text is in a child with its own color, so nothing of the cell's
+        // own is hard to read.
+        let html = r#"<table><tr><td style="color: #0a0a0a; background-color: #123456;">
+            <p style="color: #ffffff;">White on dark</p>
+        </td></tr></table>"#;
+        let diags = check_low_contrast(html);
+        assert!(diags.is_empty(), "{diags:?}");
+    }
+
+    #[test]
+    fn text_of_its_own_in_a_dark_cell_is_reported() {
+        let html = r#"<table><tr><td style="color: #0a0a0a; background-color: #123456;">
+            Dark on dark <p style="color: #ffffff;">White on dark</p>
+        </td></tr></table>"#;
+        let diags = check_low_contrast(html);
+        assert_eq!(diags.len(), 1, "{diags:?}");
+        assert!(diags[0].message.contains("Dark on dark"), "{diags:?}");
+        assert!(!diags[0].message.contains("White on dark"), "{diags:?}");
+    }
+
+    #[test]
+    fn text_in_a_child_with_the_same_color_is_reported() {
+        // What CSS inlining writes: the cell and its paragraph both get
+        // the text color of the page.
+        let html = r#"<table><tr><td style="color: #0a0a0a; background-color: #123456;">
+            <p style="color: #0a0a0a;">Dark on dark</p>
+        </td></tr></table>"#;
+        let diags = check_low_contrast(html);
+        assert_eq!(diags.len(), 1, "{diags:?}");
     }
 
     #[test]
