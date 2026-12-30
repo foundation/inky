@@ -1,5 +1,6 @@
 use regex::Regex;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use crate::InkyError;
 
@@ -37,35 +38,79 @@ impl IncludeResolver for FileIncludeResolver {
 
 const MAX_INCLUDE_DEPTH: usize = 10;
 
-/// Parse attributes from a tag string like `src="foo" title="bar"`.
-/// Returns a Vec of (name, value) pairs.
+/// One attribute: a name and a value in double or in single quotes.
+static ATTRIBUTE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(\w[\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')"#).unwrap());
+
+/// A `$name$` or `$name|default$` placeholder.
+static PLACEHOLDER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\$(\w[\w-]*)(?:\|([^$]*))?\$").unwrap());
+
+/// A `<layout ...>` tag and everything after it.
+static LAYOUT_TAG: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?s)<layout\s+((?:[^>]*?))\s*>(.*)"#).unwrap());
+
+/// `<yield>`, `<yield/>` or `<yield />`.
+static YIELD_TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<yield\s*/?\s*>").unwrap());
+
+/// `<include ...>` or `<include ... />`, with any attributes.
+static INCLUDE_TAG: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"<include\s+((?:[^>]*?))\s*/?\s*>"#).unwrap());
+
+/// The opening tag of a custom component: `<ink-NAME ...>`.
+static COMPONENT_OPEN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"<ink-([\w][\w-]*)(\s[^>]*)?>").unwrap());
+
+/// A self-closing custom component: `<ink-NAME ... />`.
+static COMPONENT_SELF_CLOSING: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"<ink-([\w][\w-]*)(\s[^>]*)?\s*/>").unwrap());
+
+/// Parse attributes from a tag string like `src="foo" title='bar'`.
+/// A value is in double or in single quotes. Returns a Vec of (name, value) pairs.
 fn parse_attributes(attrs_str: &str) -> Vec<(String, String)> {
-    let attr_re = Regex::new(r#"(\w[\w-]*)\s*=\s*"([^"]*)""#).unwrap();
-    attr_re
+    ATTRIBUTE
         .captures_iter(attrs_str)
-        .map(|cap| (cap[1].to_string(), cap[2].to_string()))
+        .map(|cap| {
+            let value = cap.get(2).or_else(|| cap.get(3)).map_or("", |m| m.as_str());
+            (cap[1].to_string(), value.to_string())
+        })
         .collect()
 }
 
 /// Replace `$name$` and `$name|default$` variable placeholders in content with provided values.
 /// If a variable is not provided and has a default (e.g. `$title|Untitled$`), the default is used.
 /// If a variable is not provided and has no default (e.g. `$title$`), it is left as-is.
+///
+/// The content is read once, so a value is never read again as a placeholder.
 fn replace_variables(content: &str, vars: &[(String, String)]) -> String {
-    let mut result = content.to_string();
+    let mut result = String::with_capacity(content.len());
+    let mut pos = 0;
 
-    // First, replace $name|default$ patterns where a value was provided
-    // Then replace simple $name$ patterns where a value was provided
-    for (name, value) in vars {
-        let default_re = Regex::new(&format!(r"\${}(?:\|[^$]*)?\$", regex::escape(name))).unwrap();
-        result = default_re
-            .replace_all(&result, regex::NoExpand(value.as_str()))
-            .to_string();
+    while let Some(caps) = PLACEHOLDER.captures_at(content, pos) {
+        let whole = caps.get(0).unwrap();
+        let provided = vars.iter().find(|(name, _)| name == &caps[1]);
+        let replacement = match (provided, caps.get(2)) {
+            (Some((_, value)), _) => Some(value.as_str()),
+            (None, Some(default)) => Some(default.as_str()),
+            (None, None) => None,
+        };
+
+        match replacement {
+            Some(text) => {
+                result.push_str(&content[pos..whole.start()]);
+                result.push_str(text);
+                pos = whole.end();
+            }
+            // Not a variable: a dollar amount, or a name nobody gave a value.
+            // Its closing `$` can open the next placeholder, so stop before it.
+            None => {
+                result.push_str(&content[pos..whole.end() - 1]);
+                pos = whole.end() - 1;
+            }
+        }
     }
 
-    // Replace any remaining $name|default$ with their default values
-    let default_re = Regex::new(r"\$(\w[\w-]*)\|([^$]*)\$").unwrap();
-    result = default_re.replace_all(&result, "$2").to_string();
-
+    result.push_str(&content[pos..]);
     result
 }
 
@@ -80,9 +125,7 @@ fn replace_variables(content: &str, vars: &[(String, String)]) -> String {
 ///
 /// If no `<layout>` tag is found, the content is returned as-is.
 pub fn process_layout(html: &str, base_path: &Path) -> Result<String, InkyError> {
-    let layout_re = Regex::new(r#"(?s)<layout\s+((?:[^>]*?))\s*>(.*)"#).unwrap();
-
-    if let Some(caps) = layout_re.captures(html) {
+    if let Some(caps) = LAYOUT_TAG.captures(html) {
         let attrs_str = &caps[1];
         let content = caps[2].trim();
 
@@ -113,15 +156,14 @@ pub fn process_layout(html: &str, base_path: &Path) -> Result<String, InkyError>
         let layout_html = replace_variables(&layout_html, &vars);
 
         // Replace <yield>, <yield/>, or <yield /> in the layout with the content
-        let yield_re = Regex::new(r"<yield\s*/?\s*>").unwrap();
-        if !yield_re.is_match(&layout_html) {
+        if !YIELD_TAG.is_match(&layout_html) {
             return Err(InkyError::Include(format!(
                 "Layout '{}' does not contain a <yield> tag",
                 layout_src
             )));
         }
 
-        Ok(yield_re
+        Ok(YIELD_TAG
             .replace(&layout_html, regex::NoExpand(content))
             .to_string())
     } else {
@@ -159,17 +201,14 @@ fn process_includes_recursive(
         )));
     }
 
-    // Match <include ...> and <include ... /> with any attributes
-    let re = Regex::new(r#"<include\s+((?:[^>]*?))\s*/?\s*>"#).unwrap();
-
-    if !re.is_match(html) {
+    if !INCLUDE_TAG.is_match(html) {
         return Ok(html.to_string());
     }
 
     let mut result = html.to_string();
 
     // Process one include at a time to handle nested includes correctly
-    while let Some(caps) = re.captures(&result) {
+    while let Some(caps) = INCLUDE_TAG.captures(&result) {
         let full_match = caps.get(0).unwrap();
         let attrs_str = &caps[1];
 
@@ -270,15 +309,11 @@ fn process_custom_components_recursive(
         )));
     }
 
-    // Match <ink-NAME ...> opening tags (not self-closing)
-    let open_re = Regex::new(r"<ink-([\w][\w-]*)(\s[^>]*)?>").unwrap();
-    let self_close_re = Regex::new(r"<ink-([\w][\w-]*)(\s[^>]*)?\s*/>").unwrap();
-
     let mut result = html.to_string();
 
     loop {
         // Try self-closing first: <ink-card title="Hello" />
-        if let Some(caps) = self_close_re.captures(&result) {
+        if let Some(caps) = COMPONENT_SELF_CLOSING.captures(&result) {
             let full = caps.get(0).unwrap();
             let name = &caps[1];
             let attrs_str = caps.get(2).map(|m| m.as_str()).unwrap_or("");
@@ -294,7 +329,7 @@ fn process_custom_components_recursive(
         }
 
         // Try opening tag with body: <ink-card>...</ink-card>
-        if let Some(caps) = open_re.captures(&result) {
+        if let Some(caps) = COMPONENT_OPEN.captures(&result) {
             let full = caps.get(0).unwrap();
             let name = caps[1].to_string();
             let attrs_str = caps.get(2).map(|m| m.as_str()).unwrap_or("").to_string();
@@ -387,8 +422,7 @@ fn resolve_component(
     let template = replace_variables(&template, &attrs);
 
     // Replace <yield> with inner content
-    let yield_re = Regex::new(r"<yield\s*/?\s*>").unwrap();
-    let resolved = yield_re
+    let resolved = YIELD_TAG
         .replace_all(&template, regex::NoExpand(inner_content))
         .to_string();
 
@@ -890,6 +924,63 @@ mod tests {
         let html = r#"<include src="greeting.inky" msg="Save $5 today">"#;
         let result = process_includes_with_resolver(html, &resolver).unwrap();
         assert_eq!(result, "<p>Save $5 today</p>");
+    }
+
+    #[test]
+    fn include_src_in_single_quotes_is_read() {
+        let mut files = HashMap::new();
+        files.insert("header.inky".to_string(), "<h1>Header</h1>".to_string());
+        let resolver = MapResolver { files };
+
+        let result = process_includes_with_resolver("<include src='header.inky'>", &resolver);
+        assert_eq!(result.unwrap(), "<h1>Header</h1>");
+    }
+
+    #[test]
+    fn include_variable_in_single_quotes_keeps_its_double_quotes() {
+        let mut files = HashMap::new();
+        files.insert("greeting.inky".to_string(), "<p>$msg$</p>".to_string());
+        let resolver = MapResolver { files };
+
+        let html = r#"<include src="greeting.inky" msg='Say "hi"'>"#;
+        let result = process_includes_with_resolver(html, &resolver).unwrap();
+        assert_eq!(result, r#"<p>Say "hi"</p>"#);
+    }
+
+    #[test]
+    fn custom_component_attribute_in_single_quotes_is_read() {
+        let mut files = HashMap::new();
+        files.insert("card.inky".to_string(), "<h2>$title$</h2>".to_string());
+        let resolver = MapResolver { files };
+
+        let result =
+            process_custom_components_with_resolver("<ink-card title='Hello' />", &resolver);
+        assert_eq!(result.unwrap(), "<h2>Hello</h2>");
+    }
+
+    #[test]
+    fn a_variable_value_is_not_read_again_as_a_placeholder() {
+        let vars = vec![
+            ("first".to_string(), "$second$".to_string()),
+            ("second".to_string(), "two".to_string()),
+            ("third".to_string(), "$price|none$".to_string()),
+        ];
+        let result = replace_variables("$first$ / $second$ / $third$", &vars);
+        assert_eq!(result, "$second$ / two / $price|none$");
+    }
+
+    #[test]
+    fn variables_and_defaults_in_one_text() {
+        let vars = vec![("name".to_string(), "Ada".to_string())];
+        let result = replace_variables("$name$, $name|you$, $role|guest$, $other$, $5", &vars);
+        assert_eq!(result, "Ada, Ada, guest, $other$, $5");
+    }
+
+    #[test]
+    fn a_dollar_amount_next_to_a_placeholder_does_not_hide_it() {
+        let vars = vec![("name".to_string(), "Ada".to_string())];
+        assert_eq!(replace_variables("$5$name$", &vars), "$5Ada");
+        assert_eq!(replace_variables("$5$tier|free$", &vars), "$5free");
     }
 
     #[test]
