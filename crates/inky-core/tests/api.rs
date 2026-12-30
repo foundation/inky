@@ -201,6 +201,54 @@ fn a_build_that_fails_answers_with_the_error_and_the_warnings() {
 
 // --- lists ---
 
+// --- build with files from memory ---
+
+struct Files(std::collections::HashMap<&'static str, &'static str>);
+
+impl inky_core::include::IncludeResolver for Files {
+    fn resolve(&self, path: &str) -> Result<String, InkyError> {
+        self.0
+            .get(path)
+            .map(|content| content.to_string())
+            .ok_or_else(|| InkyError::Include(format!("No file named {path}")))
+    }
+}
+
+#[test]
+fn a_build_reads_its_files_through_a_resolver() {
+    let files = Files(std::collections::HashMap::from([
+        ("shell.inky", "<main><yield></main>"),
+        ("header.inky", "<h1>$title$</h1>"),
+    ]));
+    let html =
+        r#"<layout src="shell.inky"><include src="header.inky" title="News"><callout>A</callout>"#;
+    let envelope = parsed(api::build_with_files(html, Some(&files), Some(PLAIN)));
+
+    assert_eq!(envelope["ok"], true, "{envelope}");
+    let html = envelope["html"].as_str().unwrap();
+    assert!(html.contains("<main>"), "{html}");
+    assert!(html.contains("<h1>News</h1>"), "{html}");
+    assert_eq!(
+        envelope["components"],
+        json!([{"tag": "callout", "count": 1, "html_element": false}])
+    );
+}
+
+#[test]
+fn a_build_names_a_file_that_the_resolver_does_not_have() {
+    let files = Files(std::collections::HashMap::new());
+    let envelope = parsed(api::build_with_files(
+        r#"<layout src="nope.inky"><p>x</p>"#,
+        Some(&files),
+        Some(PLAIN),
+    ));
+    assert_eq!(envelope["ok"], false);
+    assert_eq!(
+        envelope["error"],
+        "Failed to load layout 'nope.inky': No file named nope.inky"
+    );
+}
+
 #[test]
 fn migration_details_are_the_html_the_changes_and_the_notes() {
     let details = parsed(api::migrate_with_details(

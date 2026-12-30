@@ -134,6 +134,24 @@ pub fn build(
     base_path: Option<&std::path::Path>,
     options_json: Option<&str>,
 ) -> String {
+    match base_path {
+        Some(base) => {
+            let files = crate::include::FileIncludeResolver::new(base);
+            build_with_files(html, Some(&files), options_json)
+        }
+        None => build_with_files(html, None, options_json),
+    }
+}
+
+/// [`build`] with every file read through `files`: the layout, includes,
+/// custom components and linked stylesheets, by the path the template
+/// writes. A host without a file system gives the files from memory.
+#[cfg(feature = "pipeline")]
+pub fn build_with_files(
+    html: &str,
+    files: Option<&dyn crate::include::IncludeResolver>,
+    options_json: Option<&str>,
+) -> String {
     use crate::build::{BuildOptions, Builder};
 
     let fail = |message: &str, warnings: &[String]| {
@@ -153,7 +171,7 @@ pub fn build(
 
     // A build does not validate: callers that want the findings ask for them.
     let builder = Builder::new(&options).without_validation();
-    match builder.build(html, base_path, data) {
+    match builder.build_with_files(html, files, data) {
         Ok(built) => {
             let mut envelope = json!({
                 "ok": true,

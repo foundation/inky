@@ -125,6 +125,15 @@ fn replace_variables(content: &str, vars: &[(String, String)]) -> String {
 ///
 /// If no `<layout>` tag is found, the content is returned as-is.
 pub fn process_layout(html: &str, base_path: &Path) -> Result<String, InkyError> {
+    process_layout_with_resolver(html, &FileIncludeResolver::new(base_path))
+}
+
+/// Process a layout declaration with a custom resolver: the layout file is
+/// read through it, as includes and custom components are.
+pub fn process_layout_with_resolver(
+    html: &str,
+    resolver: &dyn IncludeResolver,
+) -> Result<String, InkyError> {
     if let Some(caps) = LAYOUT_TAG.captures(html) {
         let attrs_str = &caps[1];
         let content = caps[2].trim();
@@ -142,15 +151,9 @@ pub fn process_layout(html: &str, base_path: &Path) -> Result<String, InkyError>
             .filter(|(name, _)| name != "src")
             .collect();
 
-        let layout_path = base_path.join(&layout_src);
-        let layout_html = std::fs::read_to_string(&layout_path).map_err(|e| {
-            InkyError::Include(format!(
-                "Failed to load layout '{}' (resolved to '{}'): {}",
-                layout_src,
-                layout_path.display(),
-                e
-            ))
-        })?;
+        let layout_html = resolver
+            .resolve(&layout_src)
+            .map_err(|e| InkyError::Include(load_failure("load layout", &layout_src, e)))?;
 
         // Replace $name$ variables in the layout
         let layout_html = replace_variables(&layout_html, &vars);
@@ -169,6 +172,19 @@ pub fn process_layout(html: &str, base_path: &Path) -> Result<String, InkyError>
     } else {
         Ok(html.to_string())
     }
+}
+
+/// The message for a file that is not an include and could not be read:
+/// `Failed to {what} '{src}'` and the reason. A resolver reports the file as
+/// an include that failed; what it says after that (where it looked, and why
+/// it failed) is kept.
+pub(crate) fn load_failure(what: &str, src: &str, err: InkyError) -> String {
+    let message = err.to_string();
+    let reason = match message.strip_prefix(&format!("Failed to include '{src}'")) {
+        Some(rest) => rest.to_string(),
+        None => format!(": {message}"),
+    };
+    format!("Failed to {what} '{src}'{reason}")
 }
 
 /// Process all `<include src="...">` and `<include src="..." />` tags in the HTML,
@@ -235,13 +251,8 @@ fn process_includes_recursive(
             if parent.as_os_str().is_empty() {
                 process_includes_recursive(&content, resolver, depth + 1)?
             } else {
-                // Create a resolver for the included file's directory
-                // We need to figure out the full base path
-                // Since the resolver resolves relative to its base, we adjust
-                let nested_resolver = NestedResolver {
-                    parent: resolver,
-                    prefix: parent.to_string_lossy().to_string(),
-                };
+                // The included file names its own includes from its directory.
+                let nested_resolver = NestedResolver::new(resolver, &parent.to_string_lossy());
                 process_includes_recursive(&content, &nested_resolver, depth + 1)?
             }
         } else {
@@ -257,9 +268,19 @@ fn process_includes_recursive(
 }
 
 /// A resolver that prepends a prefix path for resolving nested includes.
-struct NestedResolver<'a> {
+pub(crate) struct NestedResolver<'a> {
     parent: &'a dyn IncludeResolver,
     prefix: String,
+}
+
+impl<'a> NestedResolver<'a> {
+    /// The files of one directory of `parent`.
+    pub(crate) fn new(parent: &'a dyn IncludeResolver, directory: &str) -> Self {
+        Self {
+            parent,
+            prefix: directory.to_string(),
+        }
+    }
 }
 
 impl<'a> IncludeResolver for NestedResolver<'a> {
@@ -838,6 +859,49 @@ mod tests {
             msg.starts_with("Failed to load layout 'nope.html'"),
             "message changed: {msg}"
         );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_layout_is_loaded_through_the_resolver() {
+        let mut files = HashMap::new();
+        files.insert(
+            "shell.inky".to_string(),
+            "<body><h1>$title$</h1><yield></body>".to_string(),
+        );
+        let resolver = MapResolver { files };
+
+        let html = r#"<layout src="shell.inky" title="News"><p>Body</p>"#;
+        let result = process_layout_with_resolver(html, &resolver).unwrap();
+        assert_eq!(result, "<body><h1>News</h1><p>Body</p></body>");
+    }
+
+    #[test]
+    fn a_layout_the_resolver_does_not_have_is_named_in_the_error() {
+        let resolver = MapResolver {
+            files: HashMap::new(),
+        };
+        let err = process_layout_with_resolver(r#"<layout src="nope.inky"><p>x</p>"#, &resolver)
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "Failed to load layout 'nope.inky': File not found: nope.inky"
+        );
+    }
+
+    #[test]
+    fn a_missing_layout_file_error_gives_the_path_and_the_reason_once() {
+        let dir = std::env::temp_dir().join("inky-layout-missing-file");
+        std::fs::create_dir_all(&dir).unwrap();
+        let msg = process_layout(r#"<layout src="nope.html"><p>x</p>"#, &dir)
+            .unwrap_err()
+            .to_string();
+        let expected = format!(
+            "Failed to load layout 'nope.html' (resolved to '{}'): ",
+            dir.join("nope.html").display()
+        );
+        assert!(msg.starts_with(&expected), "{msg}");
+        assert!(!msg.contains("Failed to include"), "{msg}");
         std::fs::remove_dir_all(&dir).ok();
     }
 

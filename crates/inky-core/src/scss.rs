@@ -7,6 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+use crate::include::{load_failure, FileIncludeResolver, IncludeResolver};
 use crate::InkyError;
 
 // Embed all SCSS files into the binary
@@ -183,6 +184,17 @@ impl grass::Fs for EmbeddedFs {
 ///
 /// Returns (html_with_scss_elements_removed, concatenated_user_scss, warnings).
 pub fn extract_scss_sources(html: &str, base_path: Option<&Path>) -> (String, String, Vec<String>) {
+    match base_path {
+        Some(base) => extract_scss_sources_with_files(html, Some(&FileIncludeResolver::new(base))),
+        None => extract_scss_sources_with_files(html, None),
+    }
+}
+
+/// [`extract_scss_sources`] with the linked files read through a resolver.
+pub fn extract_scss_sources_with_files(
+    html: &str,
+    files: Option<&dyn IncludeResolver>,
+) -> (String, String, Vec<String>) {
     let mut warnings: Vec<String> = Vec::new();
 
     let html_comment_re = Regex::new(r"(?s)<!--.*?-->").unwrap();
@@ -195,25 +207,17 @@ pub fn extract_scss_sources(html: &str, base_path: Option<&Path>) -> (String, St
     let html_no_comments = html_comment_re.replace_all(html, "");
 
     let mut linked = String::new();
-    if let Some(base) = base_path {
+    if let Some(files) = files {
         for cap in link_re.captures_iter(&html_no_comments) {
             let href = &cap[1];
-            let scss_path = base.join(href);
-            match std::fs::read_to_string(&scss_path) {
+            match files.resolve(href) {
                 Ok(content) => {
                     linked.push_str(&content);
                     if !content.ends_with('\n') {
                         linked.push('\n');
                     }
                 }
-                Err(e) => {
-                    warnings.push(format!(
-                        "Failed to read SCSS file '{}' (resolved to '{}'): {}",
-                        href,
-                        scss_path.display(),
-                        e
-                    ));
-                }
+                Err(e) => warnings.push(load_failure("read SCSS file", href, e)),
             }
         }
     }

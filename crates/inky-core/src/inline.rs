@@ -1,6 +1,7 @@
 use css_inline::CssInliner;
 use regex::Regex;
 
+use crate::include::{FileIncludeResolver, IncludeResolver};
 use crate::InkyError;
 
 /// Inline CSS into element `style=""` attributes.
@@ -12,9 +13,20 @@ use crate::InkyError;
 /// `base_path` is the directory used to resolve relative `href` paths in
 /// `<link>` tags. If `None`, link tags with relative paths won't resolve.
 pub fn inline_css(html: &str, base_path: Option<&std::path::Path>) -> Result<String, InkyError> {
+    match base_path {
+        Some(base) => inline_css_with_files(html, Some(&FileIncludeResolver::new(base))),
+        None => inline_css_with_files(html, None),
+    }
+}
+
+/// [`inline_css`] with the linked stylesheets read through a resolver.
+pub fn inline_css_with_files(
+    html: &str,
+    files: Option<&dyn IncludeResolver>,
+) -> Result<String, InkyError> {
     // Resolve <link rel="stylesheet"> tags to inline <style> blocks ourselves,
     // rather than relying on css_inline's file URL resolution which breaks on Windows.
-    let html = resolve_link_tags(html, base_path);
+    let html = resolve_link_tags(html, files);
 
     let inliner = CssInliner::options()
         .keep_style_tags(false)
@@ -35,17 +47,10 @@ pub fn inline_css(html: &str, base_path: Option<&std::path::Path>) -> Result<Str
 }
 
 /// Replace `<link rel="stylesheet" href="...">` tags with inline `<style>` blocks
-/// by reading the referenced CSS files from disk.
-fn resolve_link_tags(html: &str, base_path: Option<&std::path::Path>) -> String {
-    let base = match base_path {
-        Some(p) => {
-            if p.is_absolute() {
-                p.to_path_buf()
-            } else {
-                std::env::current_dir().unwrap_or_default().join(p)
-            }
-        }
-        None => return html.to_string(),
+/// by reading the referenced CSS files through the resolver.
+fn resolve_link_tags(html: &str, files: Option<&dyn IncludeResolver>) -> String {
+    let Some(files) = files else {
+        return html.to_string();
     };
 
     let link_re = Regex::new(r#"(?i)<link\s+[^>]*rel\s*=\s*["']stylesheet["'][^>]*>"#).unwrap();
@@ -60,8 +65,7 @@ fn resolve_link_tags(html: &str, base_path: Option<&std::path::Path>) -> String 
                 if href.starts_with("http://") || href.starts_with("https://") {
                     return full.to_string();
                 }
-                let css_path = base.join(href);
-                match std::fs::read_to_string(&css_path) {
+                match files.resolve(href) {
                     Ok(css) => format!("<style type=\"text/css\">{}</style>", css),
                     Err(_) => full.to_string(),
                 }

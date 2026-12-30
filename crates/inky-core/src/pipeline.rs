@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::include::{self, FileIncludeResolver, IncludeResolver, NestedResolver};
 use crate::{scss, Config, Inky, InkyError};
 
 pub use crate::error::PipelineError;
@@ -81,19 +82,48 @@ impl Pipeline {
         base_path: Option<&Path>,
         data: Option<&serde_json::Value>,
     ) -> Result<Processed, PipelineError> {
+        match base_path {
+            Some(base) => {
+                let files = FileIncludeResolver::new(base);
+                self.process_with_files(html, Some(&files), data)
+            }
+            None => self.process_with_files(html, None, data),
+        }
+    }
+
+    /// Run the full pipeline on one template, with every file it names read
+    /// through `files`: the layout, includes, custom components, linked SCSS
+    /// and linked CSS. A path is as the template writes it, relative to the
+    /// template. Custom components are asked for inside the components
+    /// directory (`components/card.inky`). `None` reads no files.
+    ///
+    /// This is how a host without a file system builds: it gives the files
+    /// from memory.
+    pub fn process_with_files(
+        &self,
+        html: &str,
+        files: Option<&dyn IncludeResolver>,
+        data: Option<&serde_json::Value>,
+    ) -> Result<Processed, PipelineError> {
         let mut warnings = Vec::new();
 
         // Layout → custom components → includes
-        let mut html = if let Some(base) = base_path {
-            let with_layout =
-                crate::include::process_layout(html, base).map_err(|e| fail(e, &mut warnings))?;
-            let with_components = crate::include::process_custom_components(
-                &with_layout,
-                base,
-                &self.options.components_dir,
-            )
-            .map_err(|e| fail(e, &mut warnings))?;
-            crate::include::process_includes(&with_components, base)
+        let mut html = if let Some(files) = files {
+            let with_layout = include::process_layout_with_resolver(html, files)
+                .map_err(|e| fail(e, &mut warnings))?;
+
+            let components_dir = self.options.components_dir.as_str();
+            let in_components_dir = NestedResolver::new(files, components_dir);
+            let components: &dyn IncludeResolver = if components_dir.is_empty() {
+                files
+            } else {
+                &in_components_dir
+            };
+            let with_components =
+                include::process_custom_components_with_resolver(&with_layout, components)
+                    .map_err(|e| fail(e, &mut warnings))?;
+
+            include::process_includes_with_resolver(&with_components, files)
                 .map_err(|e| fail(e, &mut warnings))?
         } else {
             html.to_string()
@@ -108,7 +138,8 @@ impl Pipeline {
         let assembled = html.clone();
 
         if self.options.framework_css != FrameworkCss::None {
-            let (cleaned, user_scss, scss_warnings) = scss::extract_scss_sources(&html, base_path);
+            let (cleaned, user_scss, scss_warnings) =
+                scss::extract_scss_sources_with_files(&html, files);
             warnings.extend(scss_warnings);
             html = cleaned;
 
@@ -122,14 +153,13 @@ impl Pipeline {
             html = scss::inject_css_into_html(&html, &css);
             html = inject_color_scheme_meta(&html);
         } else {
-            let (cleaned, _, scss_warnings) = scss::extract_scss_sources(&html, base_path);
+            let (cleaned, _, scss_warnings) = scss::extract_scss_sources_with_files(&html, files);
             warnings.extend(scss_warnings);
             html = cleaned;
         }
 
         let result = if self.options.inline_css {
-            self.inky
-                .transform_and_inline(&html, base_path)
+            crate::inline::inline_css_with_files(&self.inky.transform(&html), files)
                 .map_err(|e| fail(e, &mut warnings))?
         } else {
             self.inky.transform(&html)
@@ -324,6 +354,83 @@ mod tests {
 
     fn pipe() -> Pipeline {
         Pipeline::new(Config::default(), PipelineOptions::default())
+    }
+
+    /// Files held in memory, as a host without a file system gives them.
+    struct Files(std::collections::HashMap<&'static str, &'static str>);
+
+    impl crate::include::IncludeResolver for Files {
+        fn resolve(&self, path: &str) -> Result<String, InkyError> {
+            self.0
+                .get(path)
+                .map(|content| content.to_string())
+                .ok_or_else(|| InkyError::Include(format!("No file named {path}")))
+        }
+    }
+
+    fn memory_files() -> Files {
+        Files(std::collections::HashMap::from([
+            (
+                "shell.inky",
+                r#"<html><head><link rel="stylesheet" href="theme.scss"><link rel="stylesheet" href="extra.css"></head><body><yield></body></html>"#,
+            ),
+            ("partials/header.inky", "<h1>$title$</h1>"),
+            ("components/note.inky", r#"<p class="note"><yield></p>"#),
+            ("theme.scss", "$primary-color: #aa0000;\n"),
+            ("extra.css", ".note { letter-spacing: 3px; }"),
+        ]))
+    }
+
+    const MEMORY_TEMPLATE: &str = r##"<layout src="shell.inky">
+<container>
+<include src="partials/header.inky" title="News">
+<ink-note>Read this</ink-note>
+<button href="https://x.dev">Go</button>
+</container>"##;
+
+    #[test]
+    fn a_build_reads_every_file_through_the_resolver() {
+        let files = memory_files();
+        let out = pipe()
+            .process_with_files(MEMORY_TEMPLATE, Some(&files), None)
+            .unwrap();
+
+        assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+        assert!(out.html.contains("<h1"), "include: {}", out.html);
+        assert!(out.html.contains("News"), "include variable");
+        assert!(out.html.contains("Read this"), "custom component");
+        assert!(out.html.contains("letter-spacing:3px"), "linked CSS");
+        assert!(out.html.contains("background:#a00"), "linked SCSS");
+        assert!(!out.html.contains("theme.scss"), "the SCSS link is removed");
+    }
+
+    #[test]
+    fn a_linked_scss_file_the_resolver_does_not_have_is_a_warning() {
+        let mut files = memory_files();
+        files.0.remove("theme.scss");
+        let out = pipe()
+            .process_with_files(MEMORY_TEMPLATE, Some(&files), None)
+            .unwrap();
+        assert_eq!(
+            out.warnings,
+            vec!["Failed to read SCSS file 'theme.scss': No file named theme.scss".to_string()]
+        );
+    }
+
+    #[test]
+    fn a_components_directory_with_no_name_is_the_template_directory() {
+        let files = Files(std::collections::HashMap::from([(
+            "note.inky",
+            "<p>A note</p>",
+        )]));
+        let options = PipelineOptions {
+            components_dir: String::new(),
+            ..PipelineOptions::default()
+        };
+        let out = Pipeline::new(Config::default(), options)
+            .process_with_files("<ink-note />", Some(&files), None)
+            .unwrap();
+        assert!(out.html.contains("A note"), "{}", out.html);
     }
 
     #[test]

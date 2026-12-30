@@ -8,6 +8,7 @@
 use std::path::Path;
 
 use crate::catalog::{self, ComponentUse};
+use crate::include::{FileIncludeResolver, IncludeResolver};
 use crate::json::Fields;
 use crate::pipeline::{FrameworkCss, Pipeline, PipelineError, PipelineOptions};
 use crate::validate::{self, Diagnostic, ValidateOptions};
@@ -223,7 +224,24 @@ impl Builder {
         base_path: Option<&Path>,
         data: Option<&serde_json::Value>,
     ) -> Result<Built, PipelineError> {
-        let processed = self.pipeline.process(html, base_path, data)?;
+        match base_path {
+            Some(base) => {
+                let files = FileIncludeResolver::new(base);
+                self.build_with_files(html, Some(&files), data)
+            }
+            None => self.build_with_files(html, None, data),
+        }
+    }
+
+    /// Build one template with every file it names read through `files`.
+    /// See [`Pipeline::process_with_files`].
+    pub fn build_with_files(
+        &self,
+        html: &str,
+        files: Option<&dyn IncludeResolver>,
+        data: Option<&serde_json::Value>,
+    ) -> Result<Built, PipelineError> {
+        let processed = self.pipeline.process_with_files(html, files, data)?;
 
         let diagnostics = match &self.validate {
             Some(options) => {
