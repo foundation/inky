@@ -250,7 +250,6 @@ $button-font-size: (
 | `$hr-margin` | `20px` | HR margin |
 | `$hr-align` | `center` | HR alignment |
 | `$divider-border` | `1px solid $medium-gray` | Divider border (component) |
-| `$divider-margin` | `20px auto` | Divider margin (component) |
 
 ## Menu
 

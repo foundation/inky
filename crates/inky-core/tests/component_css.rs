@@ -395,6 +395,45 @@ fn a_fragment_keeps_a_style_block_inside_its_conditional_comment() {
     );
 }
 
+// --- divider ---
+
+#[test]
+fn a_built_divider_keeps_the_height_of_its_space() {
+    let html = build("<divider></divider>", PipelineOptions::default());
+    let style = style_of(&html, "divider-space");
+    for declaration in ["font-size:20px", "line-height:20px"] {
+        assert!(style.contains(declaration), "{declaration}: {style}");
+    }
+    assert_eq!(
+        html.matches(r#"class="divider-space""#).count(),
+        2,
+        "{html}"
+    );
+    assert_eq!(html.matches(r#"height="20""#).count(), 2, "{html}");
+}
+
+#[test]
+fn the_line_of_a_divider_has_no_margin() {
+    // A margin on a table cell does nothing.
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    let rule = css
+        .split('}')
+        .find(|rule| rule.trim_start().starts_with("table.divider th{"))
+        .unwrap_or_else(|| panic!("no rule for the line: {css}"));
+    assert!(rule.contains("border-top:1px solid"), "{rule}");
+    assert!(!rule.to_lowercase().contains("margin"), "{rule}");
+}
+
+#[test]
+fn the_stylesheet_has_no_variable_for_the_space_of_a_divider() {
+    // The space is the `spacing` attribute. `divider-margin` was a margin
+    // on a table cell, which does nothing.
+    assert!(scss::variable("divider-margin").is_err());
+    assert!(scss::variable("divider-spacing").is_err());
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    assert!(!css.contains("divider-space"), "{css}");
+}
+
 // --- dark mode ---
 
 /// The rules inside `@media (prefers-color-scheme: dark)`.

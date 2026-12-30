@@ -332,9 +332,14 @@ Output (responsive): generates two tables -- one with `hide-for-large` and one w
 
 ### `<divider>`
 
-A horizontal rule.
+A horizontal rule, with space above and below it.
 
-**Attributes:** `class`
+**Attributes:**
+
+| Attribute | Default | Description |
+|-----------|---------|-------------|
+| `spacing` | `20` | The space above and below the line, in pixels. `0` gives the line alone |
+| `class` | -- | `dotted` or `dashed` changes the line |
 
 ```html
 <divider></divider>
@@ -343,10 +348,16 @@ A horizontal rule.
 Output:
 
 ```html
-<table role="presentation" cellpadding="0" cellspacing="0" class="divider">
-  <tbody><tr><th>&nbsp;</th></tr></tbody>
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" class="divider">
+  <tbody>
+    <tr><td class="divider-space" height="20" style="font-size:20px;line-height:20px;">&nbsp;</td></tr>
+    <tr><th style="font-size:0;line-height:0;">&nbsp;</th></tr>
+    <tr><td class="divider-space" height="20" style="font-size:20px;line-height:20px;">&nbsp;</td></tr>
+  </tbody>
 </table>
 ```
+
+The space is a row with a height, written on the cell as `<spacer>` writes its own. A mail client keeps that height with any stylesheet and with none, which is not so for a margin. `<divider spacing="0">` gives the line alone, for a place that has its own `<spacer>` around the divider.
 
 ---
 

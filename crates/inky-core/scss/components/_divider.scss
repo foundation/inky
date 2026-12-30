@@ -8,7 +8,6 @@
 
 // Divider settings
 $divider-border: 1px solid $medium-gray !default;
-$divider-margin: 20px auto !default;
 
 @mixin divider-styles {
   width: 100%;
@@ -19,8 +18,6 @@ $divider-margin: 20px auto !default;
     font-size: 0;
     line-height: 0;
     border-top: $divider-border;
-    margin: $divider-margin;
-    Margin: $divider-margin;
   }
 
   &.dotted th {

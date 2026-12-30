@@ -10,6 +10,73 @@ fn transform(html: &str) -> String {
 
 const QUOTE_OPEN: &str = r#"<table role="presentation" class="blockquote" width="100%" cellpadding="0" cellspacing="0">"#;
 
+/// The table says its width, so that a line from a stylesheet that is not
+/// Inky's is as wide as the place it is in.
+const DIVIDER_OPEN: &str = r#"<table role="presentation" cellpadding="0" cellspacing="0" width="100%" class="divider" aria-hidden="true"><tbody>"#;
+
+/// The row of the line. Without a stylesheet it would be as high as a line
+/// of text, so it says that it has no height.
+const DIVIDER_LINE: &str = r#"<tr><th style="font-size:0;line-height:0;">&nbsp;</th></tr>"#;
+
+/// The divider's row of space, as `<spacer>` writes its own.
+fn divider_space(height: u32) -> String {
+    format!(
+        r#"<tr><td class="divider-space" height="{height}" style="font-size:{height}px;line-height:{height}px;">&nbsp;</td></tr>"#
+    )
+}
+
+#[test]
+fn a_divider_has_a_row_of_space_above_and_below_its_line() {
+    // The height is written on the cell, as for a spacer, so the space is
+    // the same with any stylesheet and with none. A margin on a table
+    // cell does nothing, and a margin on a table is not kept by every
+    // mail client.
+    let space = divider_space(20);
+    assert_eq!(
+        transform("<divider></divider>"),
+        format!("{DIVIDER_OPEN}{space}{DIVIDER_LINE}{space}</tbody></table>")
+    );
+}
+
+#[test]
+fn the_space_of_a_divider_is_an_attribute() {
+    let space = divider_space(8);
+    assert_eq!(
+        transform(r#"<divider spacing="8"></divider>"#),
+        format!("{DIVIDER_OPEN}{space}{DIVIDER_LINE}{space}</tbody></table>")
+    );
+}
+
+#[test]
+fn a_divider_without_space_is_the_line_alone() {
+    for source in [
+        r#"<divider spacing="0"></divider>"#,
+        r#"<divider spacing="0px"></divider>"#,
+        r#"<divider spacing=" 0 "></divider>"#,
+    ] {
+        assert_eq!(
+            transform(source),
+            format!("{DIVIDER_OPEN}{DIVIDER_LINE}</tbody></table>"),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn the_space_of_a_divider_cannot_add_markup_or_a_declaration() {
+    let html = transform(r#"<divider spacing="8;color:red&quot;><b>x"></divider>"#);
+    assert!(!html.contains("color:red"), "{html}");
+    assert!(!html.contains("<b>"), "{html}");
+}
+
+#[test]
+fn the_v1_line_keeps_its_one_row() {
+    assert_eq!(
+        transform("<h-line></h-line>"),
+        r#"<table role="presentation" cellpadding="0" cellspacing="0" class="h-line" aria-hidden="true"><tbody><tr><th>&nbsp;</th></tr></tbody></table>"#
+    );
+}
+
 #[test]
 fn blockquote_has_no_inline_look() {
     assert_eq!(

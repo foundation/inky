@@ -345,8 +345,15 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
     ComponentDef::new(
         |c| &c.divider,
         "v2",
-        "A horizontal line between two parts of the email.",
-        &[CLASS],
+        "A horizontal line between two parts of the email, with space above and below it.",
+        &[
+            attr_default(
+                "spacing",
+                "20",
+                "The space above and below the line, in pixels. 0 gives none.",
+            ),
+            CLASS,
+        ],
         "<divider></divider>",
     )
     .render(|el, _| divider::make_divider(el))
