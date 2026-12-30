@@ -394,6 +394,12 @@ html = inky.transform_with_data(
     '{"url": "https://example.com", "text": "Click"}'
 )
 
+# Hybrid output (fluid divs, with ghost tables for Outlook)
+html = inky.transform_hybrid('<row><column>Content</column></row>')
+
+# Plain text for a multipart email
+text = inky.to_plain_text(html)
+
 # Migrate
 html = inky.migrate('<columns large="6">Content</columns>')
 
@@ -444,7 +450,7 @@ except InkyBuildError as e:
 
 ### Errors
 
-General functions raise `InkyError` (a `RuntimeError` subclass) if the native call fails. `build` raises `InkyBuildError` (a subclass of `InkyError`) instead, which carries `.warnings`.
+General functions raise `InkyError` (a `RuntimeError` subclass) if the native call fails. `transform_with_data` raises one when the data is not valid JSON or the template has a syntax error. `build` raises `InkyBuildError` (a subclass of `InkyError`) instead, which carries `.warnings`.
 
 ---
 
@@ -496,6 +502,12 @@ html = Inky.transform_with_data(
     '{"url": "https://example.com", "text": "Click"}'
 )
 
+# Hybrid output (fluid divs, with ghost tables for Outlook)
+html = Inky.transform_hybrid('<row><column>Content</column></row>')
+
+# Plain text for a multipart email
+text = Inky.to_plain_text(html)
+
 # Migrate
 html = Inky.migrate('<columns large="6">Content</columns>')
 
@@ -546,7 +558,7 @@ end
 
 ### Errors
 
-General functions raise `Inky::Error` (a `StandardError` subclass) if the native call fails. `build` raises `Inky::BuildError` instead, which carries `#warnings`.
+General functions raise `Inky::Error` (a `StandardError` subclass) if the native call fails. `transform_with_data` raises one when the data is not valid JSON or the template has a syntax error. `build` raises `Inky::BuildError` instead, which carries `#warnings`.
 
 ---
 
