@@ -384,6 +384,21 @@
       "name": "card: data attribute passthrough",
       "input": "<card data-id=\"123\" title=\"Test\">Content</card>",
       "expected": "<table role=\"presentation\" data-id=\"123\" class=\"card\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"card-title\">Test</td></tr><tr><td class=\"card-body\">Content</td></tr></tbody></table>"
+    },
+    {
+      "name": "page: the table around the email",
+      "input": "<page><container>Hi</container></page>",
+      "expected": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" class=\"body\"><tbody><tr><td class=\"center\" align=\"center\" valign=\"top\"><center><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" align=\"center\" class=\"container float-center\"><tbody><tr><td class=\"container-inner\">Hi</td></tr></tbody></table></center></td></tr></tbody></table>"
+    },
+    {
+      "name": "page: with a class and another attribute",
+      "input": "<page class=\"dark\" dir=\"rtl\">Hi</page>",
+      "expected": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" dir=\"rtl\" class=\"body dark\"><tbody><tr><td class=\"center\" align=\"center\" valign=\"top\"><center>Hi</center></td></tr></tbody></table>"
+    },
+    {
+      "name": "divider: a plain hr is a divider",
+      "input": "<p>Above</p><hr><p>Below</p>",
+      "expected": "<p>Above</p><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"divider\" aria-hidden=\"true\"><tbody><tr><td class=\"divider-space\" height=\"20\" style=\"font-size:20px;line-height:20px;\">&nbsp;</td></tr><tr><th style=\"font-size:0;line-height:0;\">&nbsp;</th></tr><tr><td class=\"divider-space\" height=\"20\" style=\"font-size:20px;line-height:20px;\">&nbsp;</td></tr></tbody></table><p>Below</p>"
     }
   ]
 }

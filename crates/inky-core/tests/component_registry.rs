@@ -70,7 +70,7 @@ fn a_renamed_image_tag_is_transformed() {
 fn the_catalog_lists_the_other_name_as_configured() {
     let mut config = Config::default();
     config.components.h_line = "rule".into();
-    assert_eq!(in_catalog(&config, "divider").aliases, ["rule"]);
+    assert_eq!(in_catalog(&config, "divider").aliases, ["rule", "hr"]);
 }
 
 #[test]

@@ -27,6 +27,8 @@ pub struct ComponentNames {
     pub container: String,
     pub callout: String,
     pub inky: String,
+    /// The table around the whole email: `<page>`.
+    pub page: String,
     pub block_grid: String,
     pub menu: String,
     pub menu_item: String,
@@ -96,6 +98,7 @@ impl Default for ComponentNames {
             container: "container".into(),
             callout: "callout".into(),
             inky: "inky".into(),
+            page: "page".into(),
             block_grid: "block-grid".into(),
             menu: "menu".into(),
             menu_item: "item".into(),

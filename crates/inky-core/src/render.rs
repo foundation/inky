@@ -169,7 +169,21 @@ fn render_element(node: NodeRef<Node>, walk: Walk, out: &mut String) {
         } else {
             walk
         };
-        let inner = render_children_to_string(node, walk);
+        let inner = if def.role == Role::Page {
+            // The page table has a `<center>` around its content.
+            let mut inner = String::new();
+            let centered = Walk {
+                inside_center: true,
+                center_child: true,
+                ..walk
+            };
+            for child in node.children() {
+                render_node(child, centered, &mut inner);
+            }
+            inner
+        } else {
+            render_children_to_string(node, walk)
+        };
         let mut el = El::new(element, inner, def);
         if walk.center_child {
             el.extra_classes.push("float-center".to_string());

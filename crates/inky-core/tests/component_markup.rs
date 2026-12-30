@@ -342,3 +342,69 @@ fn the_space_around_a_code_is_not_a_part_of_it() {
         "{output}"
     );
 }
+
+// --- <page> ---
+
+/// The page table around what `<center>` makes of the content.
+fn page_table(attrs: &str, classes: &str, content: &str) -> String {
+    format!(
+        r#"<table role="presentation" cellpadding="0" cellspacing="0"{attrs} class="{classes}"><tbody><tr><td class="center" align="center" valign="top">{}</td></tr></tbody></table>"#,
+        transform(&format!("<center>{content}</center>"))
+    )
+}
+
+#[test]
+fn a_page_is_the_page_table_with_its_content_in_the_center() {
+    // What an author wrote by hand in every layout: the table as wide as the
+    // window, one cell, and `<center>` around the content.
+    let content = "<container><row><column>Hi</column></row></container>";
+    assert_eq!(
+        transform(&format!("<page>{content}</page>")),
+        page_table("", "body", content)
+    );
+}
+
+#[test]
+fn the_content_of_a_page_is_centered_as_inside_center() {
+    let html = transform("<page><container>Hi</container><p>Text</p></page>");
+    assert!(
+        html.contains(r#"align="center" class="container float-center""#),
+        "{html}"
+    );
+    assert!(
+        html.contains(r#"<p align="center" class="float-center">Text</p>"#),
+        "{html}"
+    );
+}
+
+#[test]
+fn a_page_keeps_its_class_and_its_other_attributes() {
+    assert_eq!(
+        transform(r#"<page class="dark" dir="rtl">Hi</page>"#),
+        page_table(r#" dir="rtl""#, "body dark", "Hi")
+    );
+}
+
+// --- <hr> ---
+
+#[test]
+fn a_plain_hr_is_a_divider() {
+    // A mail body that comes from Markdown has `<hr>`, and its author
+    // cannot write `<divider>`.
+    let divider = transform("<divider></divider>");
+    for hr in ["<hr>", "<hr/>", "<hr />", "<HR>"] {
+        assert_eq!(
+            transform(&format!("<p>Above</p>{hr}<p>Below</p>")),
+            format!("<p>Above</p>{divider}<p>Below</p>"),
+            "{hr}"
+        );
+    }
+}
+
+#[test]
+fn an_hr_takes_the_attributes_of_a_divider() {
+    assert_eq!(
+        transform(r#"<hr class="soft" spacing="8">"#),
+        transform(r#"<divider class="soft" spacing="8"></divider>"#)
+    );
+}

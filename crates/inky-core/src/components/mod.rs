@@ -15,6 +15,7 @@ mod hero;
 mod inky;
 mod menu;
 mod outlook;
+mod page;
 pub(crate) mod preview;
 pub(crate) mod registry;
 mod row;

@@ -9,8 +9,8 @@ use std::collections::HashMap;
 
 use super::{
     accordion, alert, badge, block_grid, blockquote, button, callout, card, code_box, column,
-    container, divider, hero, inky, menu, outlook, preview, row, social, spacer, video, wrapper,
-    ComponentFn,
+    container, divider, hero, inky, menu, outlook, page, preview, row, social, spacer, video,
+    wrapper, ComponentFn,
 };
 use crate::config::ComponentNames;
 
@@ -116,6 +116,8 @@ pub(crate) enum Role {
     Menu,
     /// Stays in the output and centers its children.
     Center,
+    /// Its children are rendered as the children of a `<center>`.
+    Page,
     /// Its `<td>` cells are protected from the HTML parser.
     BlockGrid,
     /// Taken out of the flow and placed first in the body.
@@ -227,6 +229,15 @@ impl ComponentDef {
 
 /// Every component, in the order of the component reference.
 pub(crate) static COMPONENTS: &[ComponentDef] = &[
+    ComponentDef::new(
+        |c| &c.page,
+        "v2",
+        "The table around the whole email: as wide as the window, with the background of the page and the content in the center. Write it once, in the body of the layout.",
+        &[CLASS],
+        "<page>\n  <container>\n    <row>\n      <column>Content</column>\n    </row>\n  </container>\n</page>",
+    )
+    .render(|el, _| page::make_page(el))
+    .role(Role::Page),
     ComponentDef::new(
         |c| &c.container,
         "v1",
@@ -383,10 +394,17 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "<divider></divider>",
     )
     .render(|el, _| divider::make_divider(el))
-    .aliases(&[Alias {
-        name: Name::Configured(|c| &c.h_line),
-        render: Some(|el, _| divider::make_h_line(el)),
-    }]),
+    .aliases(&[
+        Alias {
+            name: Name::Configured(|c| &c.h_line),
+            render: Some(|el, _| divider::make_h_line(el)),
+        },
+        // A mail body that comes from Markdown has `<hr>`.
+        Alias {
+            name: Name::Fixed("hr"),
+            render: None,
+        },
+    ]),
     ComponentDef::new(
         |c| &c.callout,
         "v1",

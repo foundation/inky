@@ -22,7 +22,7 @@ fn every_component_tag_is_in_the_catalog_once() {
     expected.push("raw");
     for tag in expected {
         // Other names of a tag are listed on its component, not as their own entry
-        if tag == "columns" || tag == "h-line" || tag == "preview" {
+        if tag == "columns" || tag == "h-line" || tag == "hr" || tag == "preview" {
             continue;
         }
         assert_eq!(
@@ -37,7 +37,7 @@ fn every_component_tag_is_in_the_catalog_once() {
 fn other_names_of_a_tag_are_listed_on_its_component() {
     let by_tag = |tag: &str| all().into_iter().find(|c| c.tag == tag).unwrap();
     assert_eq!(by_tag("column").aliases, ["columns"]);
-    assert_eq!(by_tag("divider").aliases, ["h-line"]);
+    assert_eq!(by_tag("divider").aliases, ["h-line", "hr"]);
     assert_eq!(by_tag("preheader").aliases, ["preview"]);
     assert!(by_tag("button").aliases.is_empty());
 }
@@ -95,6 +95,7 @@ fn the_components_that_v1_does_not_have_are_marked() {
             "image",
             "not-outlook",
             "outlook",
+            "page",
             "preheader",
             "social",
             "social-link",

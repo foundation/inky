@@ -411,11 +411,9 @@ A layout wraps your emails in shared HTML. Use `<yield>` where content should go
 </head>
 <body>
   <span class="preheader">$preheader|$</span>
-  <table class="body">
-    <tr><td class="center" align="center" valign="top">
-      <center><yield></center>
-    </td></tr>
-  </table>
+  <page>
+    <yield>
+  </page>
 </body>
 </html>
 ```

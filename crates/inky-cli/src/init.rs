@@ -172,16 +172,10 @@ const LAYOUT_DEFAULT: &str = r#"<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Tra
 </head>
 <body>
   <preheader>$preheader|$</preheader>
-  <table class="body" data-made-with-inky>
-    <tr>
-      <td class="center" align="center" valign="top">
-        <center>
-          <!-- email content goes here -->
-          <yield>
-        </center>
-      </td>
-    </tr>
-  </table>
+  <page data-made-with-inky>
+    <!-- email content goes here -->
+    <yield>
+  </page>
 </body>
 </html>
 "#;

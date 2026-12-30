@@ -1,7 +1,7 @@
 ---
 raw: true
 title: "Component Reference"
-description: "Reference for all 28 Inky components — container, row, column, button, callout, card, hero, social, and more."
+description: "Reference for all 30 Inky components — container, row, column, button, callout, card, hero, social, and more."
 nav_group: "Features"
 nav_order: 1
 ---
@@ -12,11 +12,46 @@ Every Inky component transforms simple HTML into email-safe table markup. All la
 
 The same reference is built into Inky: `inky components` lists every tag, `inky components <tag>` shows its attributes with an example, and `inky components --json` (or `components()` in a library) gives the list to a program.
 
-Five of the tags are also standard HTML: `<button>`, `<menu>`, `<center>`, `<video>` and `<blockquote>`. Inky replaces them with its own markup. To keep one as plain HTML, wrap it in [`<raw>`](#raw).
+Five of the tags are also standard HTML: `<button>`, `<menu>`, `<center>`, `<video>` and `<blockquote>`. Inky replaces them with its own markup. A plain `<hr>` is another name for [`<divider>`](#divider). To keep one of these as plain HTML, wrap it in [`<raw>`](#raw).
 
 ---
 
 ## Layout Components
+
+### `<page>`
+
+The table around the whole email. It is as wide as the window, it carries the background of the page (`$body-background`), and it puts its content in the center. Write it once, in the `<body>` of the email or of the layout, around everything but the `<preheader>`.
+
+**Attributes:** `class`. Any other attribute, such as `dir`, is kept on the table.
+
+```html
+<body>
+  <preheader>Your order has shipped.</preheader>
+  <page>
+    <container>
+      <row>
+        <column>Content</column>
+      </row>
+    </container>
+  </page>
+</body>
+```
+
+Output:
+
+```html
+<table role="presentation" cellpadding="0" cellspacing="0" class="body">
+  <tbody><tr><td class="center" align="center" valign="top">
+    <center>
+      <!-- the content, centered as inside <center> -->
+    </center>
+  </td></tr></tbody>
+</table>
+```
+
+Before `<page>`, every layout wrote this table by hand. A layout that still has the table needs no change. A part of an email that another system wraps (a fragment) has no `<page>`: the page is the other system's.
+
+---
 
 ### `<container>`
 
@@ -424,6 +459,8 @@ Output:
 ```
 
 The space is a row with a height, written on the cell as `<spacer>` writes its own. A mail client keeps that height with any stylesheet and with none, which is not so for a margin. `<divider spacing="0">` gives the line alone, for a place that has its own `<spacer>` around the divider.
+
+A plain `<hr>` is another name for `<divider>`. A mail body that comes from Markdown has `<hr>` for a line, and its author cannot write `<divider>`, so Inky builds the same divider from it. `<hr spacing="8">` and `<hr class="dashed">` work as on `<divider>`. To keep an `<hr>` as plain HTML, wrap it in [`<raw>`](#raw).
 
 ---
 

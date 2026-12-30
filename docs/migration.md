@@ -14,7 +14,7 @@ Inky v2 is a ground-up rewrite in Rust with significant improvements:
 
 - **10-100x faster** -- Rust core compiles to native binary, WASM, or shared library
 - **Cleaner syntax** -- attributes over classes, singular `<column>`, `sm`/`lg` shorthand
-- **New components** -- video, hero, social, card, alert, badge, code-box, accordion, blockquote, preheader
+- **New components** -- page, video, hero, social, card, alert, badge, code-box, accordion, blockquote, preheader
 - **CLI toolchain** -- `inky build`, `inky watch`, `inky validate`, `inky init`
 - **CSS inlining** -- built-in, enabled by default
 - **Framework CSS** -- SCSS framework with variable overrides, injected automatically
@@ -59,6 +59,8 @@ console.log(result.changes);   // ["<columns> -> <column>", ...]
 | `<columns>` | `<column>` | Plural to singular |
 | `</columns>` | `</column>` | Closing tag too |
 | `<h-line>` | `<divider>` | Renamed |
+| `<hr>` | `<divider>` | No change needed: a plain `<hr>` is built as a divider, with 20px of space above and below. Wrap it in `<raw>` to keep a plain one |
+| `<table class="body">…<center>` | `<page>` | Optional: the hand-written page table still works |
 | `large="6"` on `<column>` | `lg="6"` | Shorthand |
 | `small="12"` on `<column>` | `sm="12"` | Shorthand |
 | `<spacer size="16">` | `<spacer height="16">` | Clearer attribute name |
