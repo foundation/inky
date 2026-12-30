@@ -134,3 +134,45 @@ fn card_has_no_inline_look() {
         r#"<table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0"><tbody><tr><td class="card-image"><img src="a.jpg" alt="" width="100%" style="display: block; border: 0;"></td></tr><tr><td class="card-title">Title</td></tr><tr><td class="card-body">Body</td></tr></tbody></table>"#
     );
 }
+
+// --- every table holds up without a stylesheet ---
+
+/// The opening tags of the tables in the HTML, those for Outlook in
+/// conditional comments included.
+fn tables(html: &str) -> Vec<&str> {
+    html.match_indices("<table")
+        .map(|(at, _)| &html[at..at + html[at..].find('>').unwrap() + 1])
+        .collect()
+}
+
+#[test]
+fn every_table_of_a_component_has_no_cell_padding_or_spacing_of_its_own() {
+    use inky_core::config::OutputMode;
+    for output_mode in [OutputMode::Table, OutputMode::Hybrid] {
+        let config = inky_core::Config {
+            output_mode,
+            bulletproof_buttons: true,
+            ..inky_core::Config::default()
+        };
+        let inky = inky_core::Inky::with_config(config.clone());
+        for component in inky_core::catalog::components(&config) {
+            let html = inky.transform(component.example);
+            for table in tables(&html) {
+                assert!(
+                    table.contains(r#"cellpadding="0""#) && table.contains(r#"cellspacing="0""#),
+                    "<{}> in {output_mode:?} mode writes {table}",
+                    component.tag
+                );
+            }
+        }
+    }
+    // The second table of a spacer that has a size for each screen.
+    let html = inky_core::Inky::new().transform(r#"<spacer size-sm="10" size-lg="20"></spacer>"#);
+    assert_eq!(tables(&html).len(), 2);
+    for table in tables(&html) {
+        assert!(
+            table.contains(r#"cellpadding="0" cellspacing="0""#),
+            "{table}"
+        );
+    }
+}

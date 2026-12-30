@@ -20,15 +20,15 @@ Give Inky simple HTML like this:
 And get email-ready HTML like this:
 
 ```html
-<table role="presentation" align="center" class="container">
+<table role="presentation" cellpadding="0" cellspacing="0" align="center" class="container">
   <tbody><tr><td>
-    <table role="presentation" class="row">
+    <table role="presentation" cellpadding="0" cellspacing="0" class="row">
       <tbody><tr>
         <th class="small-12 large-6 columns first">
-          <table role="presentation"><tbody><tr><th>Left</th></tr></tbody></table>
+          <table role="presentation" cellpadding="0" cellspacing="0"><tbody><tr><th>Left</th></tr></tbody></table>
         </th>
         <th class="small-12 large-6 columns last">
-          <table role="presentation"><tbody><tr><th>Right</th></tr></tbody></table>
+          <table role="presentation" cellpadding="0" cellspacing="0"><tbody><tr><th>Right</th></tr></tbody></table>
         </th>
       </tr></tbody>
     </table>

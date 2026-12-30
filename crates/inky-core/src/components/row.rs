@@ -10,13 +10,13 @@ pub fn make_row(el: &El, config: &Config) -> String {
     match config.output_mode {
         OutputMode::Table => {
             format!(
-                r#"<table role="presentation"{} class="{}"><tbody><tr>{}</tr></tbody></table>"#,
+                r#"<table role="presentation" cellpadding="0" cellspacing="0"{} class="{}"><tbody><tr>{}</tr></tbody></table>"#,
                 attrs, classes, inner
             )
         }
         OutputMode::Hybrid => {
             format!(
-                r#"<!--[if mso]><table role="presentation" width="100%"{} class="{}"><tr><![endif]--><div class="{}" style="font-size:0;">{}</div><!--[if mso]></tr></table><![endif]-->"#,
+                r#"<!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" width="100%"{} class="{}"><tr><![endif]--><div class="{}" style="font-size:0;">{}</div><!--[if mso]></tr></table><![endif]-->"#,
                 attrs, classes, classes, inner
             )
         }

@@ -36,9 +36,12 @@ fn normalize_html(html: &str) -> String {
     result.trim().to_string()
 }
 
-/// Normalize v1 fixture HTML: strip role="presentation" since v1 expected output doesn't include it.
+/// Normalize v1 fixture HTML: strip role="presentation", cellpadding and
+/// cellspacing, since v1 expected output doesn't include them.
 fn normalize_v1_html(html: &str) -> String {
-    let html = html.replace(r#" role="presentation""#, "");
+    let html = html
+        .replace(r#" role="presentation""#, "")
+        .replace(r#" cellpadding="0" cellspacing="0""#, "");
     normalize_html(&html)
 }
 

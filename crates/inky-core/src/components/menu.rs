@@ -14,7 +14,7 @@ pub fn make_menu(el: &El) -> String {
     let class_str = classes.join(" ");
 
     format!(
-        r#"<table role="presentation"{} class="{}"><tbody><tr><td><table role="presentation"><tbody><tr>{}</tr></tbody></table></td></tr></tbody></table>"#,
+        r#"<table role="presentation" cellpadding="0" cellspacing="0"{} class="{}"><tbody><tr><td><table role="presentation" cellpadding="0" cellspacing="0"><tbody><tr>{}</tr></tbody></table></td></tr></tbody></table>"#,
         attrs, class_str, inner
     )
 }

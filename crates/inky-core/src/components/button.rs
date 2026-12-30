@@ -88,7 +88,7 @@ fn make_table_button(
     }
 
     format!(
-        r#"<table role="presentation" class="{}"><tbody><tr><td><table role="presentation"><tbody><tr><td>{}</td></tr></tbody></table></td>{}</tr></tbody></table>"#,
+        r#"<table role="presentation" cellpadding="0" cellspacing="0" class="{}"><tbody><tr><td><table role="presentation" cellpadding="0" cellspacing="0"><tbody><tr><td>{}</td></tr></tbody></table></td>{}</tr></tbody></table>"#,
         class_str, inner, expander
     )
 }

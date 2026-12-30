@@ -22,6 +22,8 @@ function normalize(html) {
   let s = html;
   // Strip v2 additions not in v1 expected output
   s = s.replace(/ role="presentation"/g, '');
+  // v2 writes cellpadding and cellspacing on every table; v1 did not
+  s = s.replace(/ cellpadding="0" cellspacing="0"/g, '');
   s = s.replace(/ aria-hidden="true"/g, '');
   // v1 added align="center" to deeply nested elements inside <center>;
   // v2 only adds it to direct children. Strip for comparison.

@@ -456,7 +456,7 @@ mod tests {
     fn container_keeps_the_align_of_its_author() {
         let result = transform(r#"<container align="left">content</container>"#);
         assert!(
-            result.starts_with(r#"<table role="presentation" align="left" class="container">"#),
+            result.starts_with(r#"<table role="presentation" cellpadding="0" cellspacing="0" align="left" class="container">"#),
             "{result}"
         );
     }
@@ -466,7 +466,7 @@ mod tests {
         let result = transform(r#"<container valign="top">content</container>"#);
         assert!(
             result.starts_with(
-                r#"<table role="presentation" valign="top" align="center" class="container">"#
+                r#"<table role="presentation" cellpadding="0" cellspacing="0" valign="top" align="center" class="container">"#
             ),
             "{result}"
         );
@@ -476,7 +476,7 @@ mod tests {
     fn wrapper_keeps_the_align_of_its_author() {
         let result = transform(r#"<wrapper align="left">content</wrapper>"#);
         assert!(
-            result.starts_with(r#"<table role="presentation" class="wrapper" align="left">"#),
+            result.starts_with(r#"<table role="presentation" cellpadding="0" cellspacing="0" class="wrapper" align="left">"#),
             "{result}"
         );
     }

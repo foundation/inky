@@ -15,13 +15,13 @@ pub fn make_spacer(el: &El) -> String {
         let mut html = String::new();
         if let Some(size) = &size_sm {
             html.push_str(&format!(
-                r#"<table role="presentation"{} class="{} hide-for-large" aria-hidden="true"><tbody><tr><td height="{}" style="font-size:{}px;line-height:{}px;">&nbsp;</td></tr></tbody></table>"#,
+                r#"<table role="presentation" cellpadding="0" cellspacing="0"{} class="{} hide-for-large" aria-hidden="true"><tbody><tr><td height="{}" style="font-size:{}px;line-height:{}px;">&nbsp;</td></tr></tbody></table>"#,
                 attrs, class_str, size, size, size
             ));
         }
         if let Some(size) = &size_lg {
             html.push_str(&format!(
-                r#"<table role="presentation"{} class="{} show-for-large" aria-hidden="true"><tbody><tr><td height="{}" style="font-size:{}px;line-height:{}px;">&nbsp;</td></tr></tbody></table>"#,
+                r#"<table role="presentation" cellpadding="0" cellspacing="0"{} class="{} show-for-large" aria-hidden="true"><tbody><tr><td height="{}" style="font-size:{}px;line-height:{}px;">&nbsp;</td></tr></tbody></table>"#,
                 attrs, class_str, size, size, size
             ));
         }
@@ -33,7 +33,7 @@ pub fn make_spacer(el: &El) -> String {
             .or_else(|| el.css_attr("size"))
             .unwrap_or_else(|| "16".to_string());
         format!(
-            r#"<table role="presentation"{} class="{}" aria-hidden="true"><tbody><tr><td height="{}" style="font-size:{}px;line-height:{}px;">&nbsp;</td></tr></tbody></table>"#,
+            r#"<table role="presentation" cellpadding="0" cellspacing="0"{} class="{}" aria-hidden="true"><tbody><tr><td height="{}" style="font-size:{}px;line-height:{}px;">&nbsp;</td></tr></tbody></table>"#,
             attrs, class_str, size, size, size
         )
     }

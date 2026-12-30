@@ -27,7 +27,7 @@ inky build src/ -o dist/ --hybrid
 In table mode (default), a container outputs:
 
 ```html
-<table role="presentation" align="center" class="container">
+<table role="presentation" cellpadding="0" cellspacing="0" align="center" class="container">
   <tbody><tr><td>...</td></tr></tbody>
 </table>
 ```
@@ -35,7 +35,7 @@ In table mode (default), a container outputs:
 In hybrid mode, the same container outputs:
 
 ```html
-<!--[if mso]><table role="presentation" width="580" align="center"><tr><td><![endif]-->
+<!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" width="580" align="center"><tr><td><![endif]-->
 <div class="container" style="max-width:580px;margin:0 auto;">...</div>
 <!--[if mso]></td></tr></table><![endif]-->
 ```

@@ -11,13 +11,13 @@ pub fn make_wrapper(el: &El, config: &Config) -> String {
         OutputMode::Table => {
             let align = author_align(el);
             format!(
-                r#"<table role="presentation"{} class="{}" align="{}"><tbody><tr><td class="wrapper-inner">{}</td></tr></tbody></table>"#,
+                r#"<table role="presentation" cellpadding="0" cellspacing="0"{} class="{}" align="{}"><tbody><tr><td class="wrapper-inner">{}</td></tr></tbody></table>"#,
                 attrs, classes, align, inner
             )
         }
         OutputMode::Hybrid => {
             format!(
-                r#"<!--[if mso]><table role="presentation" align="center"{} class="{}"><tr><td class="wrapper-inner"><![endif]--><div class="{}" style="width:100%;">{}</div><!--[if mso]></td></tr></table><![endif]-->"#,
+                r#"<!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" align="center"{} class="{}"><tr><td class="wrapper-inner"><![endif]--><div class="{}" style="width:100%;">{}</div><!--[if mso]></td></tr></table><![endif]-->"#,
                 attrs, classes, classes, inner
             )
         }

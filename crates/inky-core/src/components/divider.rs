@@ -5,7 +5,7 @@ use super::El;
 pub fn make_h_line(el: &El) -> String {
     let classes = build_classes("h-line", el);
     format!(
-        r#"<table role="presentation" class="{}" aria-hidden="true"><tbody><tr><th>&nbsp;</th></tr></tbody></table>"#,
+        r#"<table role="presentation" cellpadding="0" cellspacing="0" class="{}" aria-hidden="true"><tbody><tr><th>&nbsp;</th></tr></tbody></table>"#,
         classes
     )
 }
@@ -14,7 +14,7 @@ pub fn make_h_line(el: &El) -> String {
 pub fn make_divider(el: &El) -> String {
     let classes = build_classes("divider", el);
     format!(
-        r#"<table role="presentation" class="{}" aria-hidden="true"><tbody><tr><th>&nbsp;</th></tr></tbody></table>"#,
+        r#"<table role="presentation" cellpadding="0" cellspacing="0" class="{}" aria-hidden="true"><tbody><tr><th>&nbsp;</th></tr></tbody></table>"#,
         classes
     )
 }

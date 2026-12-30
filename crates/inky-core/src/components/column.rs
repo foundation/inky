@@ -62,7 +62,7 @@ pub fn transform_column_with_position(
             };
 
             format!(
-                r#"<th class="{}"{}><table role="presentation"><tbody><tr><th>{}</th>{}</tr></tbody></table></th>"#,
+                r#"<th class="{}"{}><table role="presentation" cellpadding="0" cellspacing="0"><tbody><tr><th>{}</th>{}</tr></tbody></table></th>"#,
                 classes.join(" "),
                 attrs_str,
                 inner,

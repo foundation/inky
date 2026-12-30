@@ -14,7 +14,7 @@ pub fn make_social(el: &El) -> String {
     let align = el.attr("align").unwrap_or_else(|| "center".to_string());
 
     format!(
-        r#"<table role="presentation"{} class="{}" align="{}"><tbody><tr><td><table role="presentation" align="{}"><tbody><tr>{}</tr></tbody></table></td></tr></tbody></table>"#,
+        r#"<table role="presentation" cellpadding="0" cellspacing="0"{} class="{}" align="{}"><tbody><tr><td><table role="presentation" cellpadding="0" cellspacing="0" align="{}"><tbody><tr>{}</tr></tbody></table></td></tr></tbody></table>"#,
         attrs, class_str, align, align, inner
     )
 }

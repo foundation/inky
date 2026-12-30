@@ -31,7 +31,7 @@ Centers content and sets the max width.
 Output:
 
 ```html
-<table role="presentation" align="center" class="container">
+<table role="presentation" cellpadding="0" cellspacing="0" align="center" class="container">
   <tbody><tr><td>Content here</td></tr></tbody>
 </table>
 ```
@@ -67,13 +67,13 @@ Use `class="collapse"` when you need columns to touch edge-to-edge (e.g., side-b
 Output:
 
 ```html
-<table role="presentation" class="row">
+<table role="presentation" cellpadding="0" cellspacing="0" class="row">
   <tbody><tr>
     <th class="small-12 large-6 columns first">
-      <table role="presentation"><tbody><tr><th>Left</th></tr></tbody></table>
+      <table role="presentation" cellpadding="0" cellspacing="0"><tbody><tr><th>Left</th></tr></tbody></table>
     </th>
     <th class="small-12 large-6 columns last">
-      <table role="presentation"><tbody><tr><th>Right</th></tr></tbody></table>
+      <table role="presentation" cellpadding="0" cellspacing="0"><tbody><tr><th>Right</th></tr></tbody></table>
     </th>
   </tr></tbody>
 </table>
@@ -137,7 +137,7 @@ Wraps content in a full-width background section. The wrapper expands to the ful
 Output:
 
 ```html
-<table role="presentation" class="wrapper header" align="center">
+<table role="presentation" cellpadding="0" cellspacing="0" class="wrapper header" align="center">
   <tbody><tr><td class="wrapper-inner">Content</td></tr></tbody>
 </table>
 ```
@@ -213,7 +213,7 @@ Equal-width item grid.
 Output:
 
 ```html
-<table role="presentation" class="block-grid up-3">
+<table role="presentation" cellpadding="0" cellspacing="0" class="block-grid up-3">
   <tbody><tr>
     <td>Item 1</td>
     <td>Item 2</td>
@@ -260,9 +260,9 @@ A bulletproof email button.
 Output:
 
 ```html
-<table role="presentation" class="button">
+<table role="presentation" cellpadding="0" cellspacing="0" class="button">
   <tbody><tr><td>
-    <table role="presentation"><tbody><tr><td>
+    <table role="presentation" cellpadding="0" cellspacing="0"><tbody><tr><td>
       <a href="https://example.com">Click Me</a>
     </td></tr></tbody></table>
   </td></tr></tbody>
@@ -321,7 +321,7 @@ Vertical whitespace.
 Output (simple):
 
 ```html
-<table role="presentation" class="spacer">
+<table role="presentation" cellpadding="0" cellspacing="0" class="spacer">
   <tbody><tr><td height="16" style="font-size:16px;line-height:16px;">&nbsp;</td></tr></tbody>
 </table>
 ```
@@ -343,7 +343,7 @@ A horizontal rule.
 Output:
 
 ```html
-<table role="presentation" class="divider">
+<table role="presentation" cellpadding="0" cellspacing="0" class="divider">
   <tbody><tr><th>&nbsp;</th></tr></tbody>
 </table>
 ```
@@ -368,7 +368,7 @@ A highlighted content box.
 Output:
 
 ```html
-<table role="presentation" class="callout">
+<table role="presentation" cellpadding="0" cellspacing="0" class="callout">
   <tbody><tr>
     <th class="callout-inner primary">Important message here.</th>
     <th class="expander"></th>
