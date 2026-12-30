@@ -12,9 +12,15 @@
 /bindings/node/inky.d.ts
 /bindings/node/inky_bg.wasm
 
+# WASM: where wasm-pack writes when it is run without --out-dir.
+# The build scripts write to /build.
+/crates/inky-wasm/pkg
+
 # Python
 /bindings/python/dist
 /bindings/python/src/*.egg-info
+__pycache__/
+*.pyc
 
 # Ruby
 /bindings/ruby/*.gem
@@ -34,9 +40,5 @@ Thumbs.db
 
 # Claude
 /.claude
-
-# Legacy
-test/fixtures/_build
+/.superpowers
 /docs/superpowers
-__pycache__/
-*.pyc
