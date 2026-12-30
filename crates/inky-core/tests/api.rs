@@ -238,6 +238,93 @@ fn the_later_of_two_scss_blocks_wins() {
 }
 
 #[test]
+fn a_scss_block_without_a_final_semicolon_sets_its_variable() {
+    let built = build(
+        r#"<html><head><style type="text/scss">$primary-color: #7c2d12</style></head><body><button href="https://example.com">Go</button></body></html>"#,
+        None,
+    );
+    let html = built["html"].as_str().unwrap();
+    assert!(html.contains("#7c2d12"), "{html}");
+    assert_eq!(built["warnings"], json!([]), "{built}");
+}
+
+#[test]
+fn a_scss_block_with_another_attribute_sets_its_variable() {
+    let built = build(
+        r#"<html><head><style id="theme" type="text/scss">$primary-color: #7c2d12;</style></head><body><button href="https://example.com">Go</button></body></html>"#,
+        None,
+    );
+    let html = built["html"].as_str().unwrap();
+    assert!(html.contains("#7c2d12"), "{html}");
+    assert!(!html.contains("$primary-color"), "{html}");
+}
+
+// --- what the Sass compiler says ---
+
+const THREE_VARIABLES: &str = r##"{"variables": {"primary-color": "#2563eb", "button-color": "#ffffff", "dark-mode": "false"}}"##;
+
+fn sass_error(html: &str) -> String {
+    let envelope = build(html, Some(THREE_VARIABLES));
+    assert_eq!(envelope["ok"], false, "{envelope}");
+    let error = envelope["error"].as_str().unwrap().to_string();
+    // Inky's own entry file, its path and its marker rule are not the
+    // author's to read.
+    for own in ["__entry", "embedded", "inky-framework-begins"] {
+        assert!(!error.contains(own), "{own} in: {error}");
+    }
+    error
+}
+
+#[test]
+fn a_sass_error_names_the_line_of_the_block() {
+    // The variables of the build are written before the block, and they
+    // are not lines of the block.
+    let error = sass_error("<style type=\"text/scss\">\n$a: 1;\n$c: {\n</style><p>x</p>");
+    assert!(error.contains("Expected expression"), "{error}");
+    assert!(error.contains("line 3 of the SCSS block"), "{error}");
+    assert!(error.contains("3 │ $c: {"), "{error}");
+}
+
+#[test]
+fn a_sass_error_names_the_block_when_there_are_two() {
+    let error = sass_error(
+        "<style type=\"text/scss\">$a: 1;\n$b: 2;</style><p>x</p><style type=\"text/scss\">$c: {\n</style>",
+    );
+    assert!(error.contains("line 1 of SCSS block 2"), "{error}");
+    // The line is shown as the author wrote it.
+    assert!(error.contains("1 │ $c: {"), "{error}");
+}
+
+#[test]
+fn a_sass_error_after_the_last_block_is_at_the_end_of_the_scss() {
+    let error = sass_error("<style type=\"text/scss\">.mine { color: red;</style><p>x</p>");
+    assert!(error.contains("the end of the SCSS"), "{error}");
+}
+
+#[test]
+fn a_value_the_stylesheet_cannot_use_names_the_file_of_inky() {
+    let error = sass_error("<style type=\"text/scss\">$global-gutter: blue;</style><p>x</p>");
+    assert!(error.contains("settings/_settings.scss"), "{error}");
+    assert!(error.contains("value of a variable"), "{error}");
+}
+
+#[test]
+fn what_the_sass_says_with_warn_and_debug_is_a_warning_of_the_build() {
+    let html = "<style type=\"text/scss\">\n@warn \"the theme is old\";\n@debug 1px + 2px;\n</style><p>x</p>";
+    for round in ["first build", "same Sass again"] {
+        let built = build(html, Some(THREE_VARIABLES));
+        assert_eq!(
+            built["warnings"],
+            json!([
+                "Sass @warn in line 2 of the SCSS block: the theme is old",
+                "Sass @debug in line 3 of the SCSS block: 3px",
+            ]),
+            "{round}"
+        );
+    }
+}
+
+#[test]
 fn every_build_option_and_the_data_are_known() {
     let built = build(
         "<p>{{ a }}</p>",

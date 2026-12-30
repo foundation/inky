@@ -596,6 +596,7 @@ dependencies = [
 name = "inky-core"
 version = "2.0.0-beta.13"
 dependencies = [
+ "codemap",
  "css-inline",
  "ego-tree",
  "grass",

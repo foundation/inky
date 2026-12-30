@@ -10,6 +10,13 @@ use std::sync::LazyLock;
 use crate::include::{load_failure, FileIncludeResolver, IncludeResolver};
 use crate::InkyError;
 
+mod author;
+mod cache;
+mod report;
+
+pub use author::AuthorSass;
+use author::SASS_SEPARATOR;
+
 // Embed all SCSS files into the binary
 const SCSS_FILES: &[(&str, &str)] = &[
     ("inky.scss", include_str!("../scss/inky.scss")),
@@ -114,9 +121,8 @@ struct EmbeddedFs {
 }
 
 impl EmbeddedFs {
-    /// Build the embedded FS with a synthetic entry file that prepends
-    /// the user's SCSS and then imports the framework.
-    fn with_entry(user_scss: &str, stylesheet: &str) -> Self {
+    /// The files of the framework and the entry file of one compile.
+    fn with_entry(entry: &str) -> Self {
         let mut files = HashMap::new();
         let mut dirs = HashSet::new();
 
@@ -137,8 +143,7 @@ impl EmbeddedFs {
             files.insert(full_path, content.as_bytes().to_vec());
         }
 
-        let entry_contents = format!("{}\n@import '{}';\n", user_scss, stylesheet);
-        files.insert(root.join(ENTRY_FILENAME), entry_contents.into_bytes());
+        files.insert(root.join(ENTRY_FILENAME), entry.as_bytes().to_vec());
 
         EmbeddedFs { files, dirs }
     }
@@ -199,47 +204,70 @@ pub fn extract_scss_sources_with_files(
     html: &str,
     files: Option<&dyn IncludeResolver>,
 ) -> (String, String, Vec<String>) {
+    let (cleaned, sass, warnings) = extract_author_sass(html, files);
+    (cleaned, sass.into_source(), warnings)
+}
+
+/// [`extract_scss_sources_with_files`], with where each piece of the Sass
+/// is from, so that the compiler's messages can name the place.
+pub(crate) fn extract_author_sass(
+    html: &str,
+    files: Option<&dyn IncludeResolver>,
+) -> (String, AuthorSass, Vec<String>) {
+    static RE_COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<!--.*?-->").unwrap());
+    static RE_LINK: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"<link\s+[^>]*href\s*=\s*["']([^"']+\.scss)["'][^>]*/?\s*>"#).unwrap()
+    });
+
     let mut warnings: Vec<String> = Vec::new();
 
-    let html_comment_re = Regex::new(r"(?s)<!--.*?-->").unwrap();
-    let style_re =
-        Regex::new(r#"(?si)<style\s+type\s*=\s*["']text/scss["']\s*>(.*?)</style>"#).unwrap();
-    let link_re =
-        Regex::new(r#"<link\s+[^>]*href\s*=\s*["']([^"']+\.scss)["'][^>]*/?\s*>"#).unwrap();
-
     // Strip HTML comments so we don't extract from commented-out examples.
-    let html_no_comments = html_comment_re.replace_all(html, "");
+    let html_no_comments = RE_COMMENT.replace_all(html, "");
 
-    let mut linked = String::new();
+    let mut sass = AuthorSass::default();
     if let Some(files) = files {
-        for cap in link_re.captures_iter(&html_no_comments) {
+        for cap in RE_LINK.captures_iter(&html_no_comments) {
             let href = &cap[1];
             match files.resolve(href) {
-                Ok(content) => {
-                    linked.push_str(&content);
-                    if !content.ends_with('\n') {
-                        linked.push('\n');
-                    }
-                }
+                Ok(content) => sass.push_file(href, &content),
                 Err(e) => warnings.push(load_failure("read SCSS file", href, e)),
             }
         }
     }
-
-    let mut inline = String::new();
-    for cap in style_re.captures_iter(&html_no_comments) {
-        inline.push_str(&cap[1]);
-        if !cap[1].ends_with('\n') {
-            inline.push('\n');
+    for cap in RE_STYLE.captures_iter(&html_no_comments) {
+        if is_scss_block(&cap) {
+            sass.push_block(&cap[2]);
         }
     }
 
-    let mut combined = linked;
-    combined.push_str(&inline);
+    let cleaned = RE_STYLE.replace_all(html, |block: &regex::Captures| {
+        if is_scss_block(block) {
+            String::new()
+        } else {
+            block[0].to_string()
+        }
+    });
+    let cleaned = RE_LINK.replace_all(&cleaned, "").to_string();
+    (cleaned, sass, warnings)
+}
 
-    let cleaned = style_re.replace_all(html, "").to_string();
-    let cleaned = link_re.replace_all(&cleaned, "").to_string();
-    (cleaned, combined, warnings)
+/// A `<style>` block: its attributes, then its content.
+static RE_STYLE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?si)<style(\s[^>]*)?>(.*?)</style\s*>").unwrap());
+
+/// Whether a `<style>` block is SCSS: its `type` is `text/scss`, with or
+/// without quotes, among any other attributes. A type may carry a
+/// parameter (`text/scss; charset=utf-8`).
+fn is_scss_block(block: &regex::Captures) -> bool {
+    static RE_SCSS_TYPE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r#"(?i)(?:^|\s)type\s*=\s*(?:"\s*text/scss\s*(?:;[^"]*)?"|'\s*text/scss\s*(?:;[^']*)?'|text/scss(?:;\S*)?(?:\s|$))"#,
+        )
+        .unwrap()
+    });
+    block
+        .get(1)
+        .is_some_and(|attributes| RE_SCSS_TYPE.is_match(attributes.as_str()))
 }
 
 /// Which part of the Inky stylesheet a build uses.
@@ -296,27 +324,64 @@ pub fn compile_framework_scss(user_scss: &str) -> Result<String, InkyError> {
 /// They are written before the user SCSS, so a `<style type="text/scss">`
 /// block in the template still wins. Each value must be one plain SCSS value
 /// (see [`variables_scss`]). [`FrameworkCss::None`] compiles to no CSS.
+///
+/// What the Sass says with `@warn` and `@debug` is not part of the answer:
+/// a build has it in its warnings.
 pub fn compile_css(
     user_scss: &str,
     mode: FrameworkCss,
     variables: &[(String, String)],
 ) -> Result<String, InkyError> {
+    compile(&AuthorSass::given(user_scss), mode, variables, "").map(|compiled| compiled.css)
+}
+
+/// What a compile gives: the CSS, and what the Sass said with `@warn` and
+/// `@debug`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Compiled {
+    pub css: String,
+    pub notes: Vec<String>,
+}
+
+/// Compile the entry file of a build: the variables, the Sass of the
+/// author, Sass of Inky's own (`own`), then the framework.
+fn compile(
+    sass: &AuthorSass,
+    mode: FrameworkCss,
+    variables: &[(String, String)],
+    own: &str,
+) -> Result<Compiled, InkyError> {
     let stylesheet = match mode {
         FrameworkCss::Full => "inky",
         FrameworkCss::Components => "inky-components",
-        FrameworkCss::None => return Ok(String::new()),
+        FrameworkCss::None => return Ok(Compiled::default()),
     };
-    check_variable_names(variables, user_scss)?;
-    let source = format!("{}{}", variables_scss(variables)?, user_scss);
-    let embedded_fs = EmbeddedFs::with_entry(&source, stylesheet);
-    let entry_path = format!("{}/{}", EMBEDDED_ROOT, ENTRY_FILENAME);
-    let options = grass::Options::default()
-        .style(grass::OutputStyle::Compressed)
-        .fs(&embedded_fs);
+    check_variable_names(variables, sass.source())?;
+    let entry = format!(
+        "{}{}\n{SASS_SEPARATOR}{own}\n{SASS_SEPARATOR}@import '{stylesheet}';\n",
+        variables_scss(variables)?,
+        sass.source(),
+    );
+    // The messages name the pieces of the Sass, so two sources with the
+    // same text in other pieces are not the same compile.
+    let key = format!("{entry}\u{0}{}", sass.layout());
+    cache::compiled(stylesheet, &key, || {
+        let embedded_fs = EmbeddedFs::with_entry(&entry);
+        let entry_path = format!("{}/{}", EMBEDDED_ROOT, ENTRY_FILENAME);
+        let places = report::Entry { variables, sass };
+        let notes = report::Notes::of(&places);
+        let options = grass::Options::default()
+            .style(grass::OutputStyle::Compressed)
+            .fs(&embedded_fs)
+            .logger(&notes);
 
-    let css =
-        grass::from_path(&entry_path, &options).map_err(|e| InkyError::Scss(e.to_string()))?;
-    Ok(css.replace(" !important", "!important"))
+        let css = grass::from_path(&entry_path, &options)
+            .map_err(|e| InkyError::Scss(places.error(&e)))?;
+        Ok(Compiled {
+            css: css.replace(" !important", "!important"),
+            notes: notes.into_said(),
+        })
+    })
 }
 
 /// A rule that marks where the SCSS of the author ends and the framework
@@ -325,17 +390,33 @@ pub fn compile_css(
 const BOUNDARY_SCSS: &str = "inky-framework-begins { top: 0; }";
 const BOUNDARY_CSS: &str = "inky-framework-begins{top:0}";
 
+/// The CSS of a build in two parts, and what its Sass said.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct CssParts {
+    /// The CSS of the author's own Sass.
+    pub author: String,
+    /// The CSS of the framework.
+    pub framework: String,
+    /// The `@warn` and `@debug` messages of the Sass.
+    pub notes: Vec<String>,
+}
+
 /// Like [`compile_css`], in two parts: the CSS of the author's own SCSS,
 /// and the CSS of the framework.
 pub(crate) fn compile_css_parts(
-    user_scss: &str,
+    sass: &AuthorSass,
     mode: FrameworkCss,
     variables: &[(String, String)],
-) -> Result<(String, String), InkyError> {
-    let css = compile_css(&format!("{user_scss}\n{BOUNDARY_SCSS}"), mode, variables)?;
-    Ok(match css.split_once(BOUNDARY_CSS) {
+) -> Result<CssParts, InkyError> {
+    let Compiled { css, notes } = compile(sass, mode, variables, BOUNDARY_SCSS)?;
+    let (author, framework) = match css.split_once(BOUNDARY_CSS) {
         Some((author, framework)) => (author.to_string(), framework.to_string()),
         None => (String::new(), css),
+    };
+    Ok(CssParts {
+        author,
+        framework,
+        notes,
     })
 }
 
@@ -656,6 +737,84 @@ $global-width: 640px;
         assert!(scss.contains("$global-width: 640px;"));
         assert!(!cleaned.contains("text/scss"));
         assert!(cleaned.contains("<p>Hello</p>"));
+    }
+
+    #[test]
+    fn sass_without_a_final_semicolon_compiles() {
+        // Sass allows the last declaration of a file to have no semicolon,
+        // and the Sass of an author is not the end of the file here.
+        let css = compile_framework_scss("$primary-color: #7c2d12").unwrap();
+        assert!(css.contains("#7c2d12"), "the variable is not applied");
+
+        let sass = AuthorSass::given("$primary-color: #7c2d12");
+        let parts = compile_css_parts(&sass, FrameworkCss::Full, &[]).unwrap();
+        assert_eq!(parts.author, "");
+        assert!(
+            parts.framework.contains("#7c2d12"),
+            "the variable is not applied"
+        );
+    }
+
+    #[test]
+    fn blocks_join_when_one_has_no_final_semicolon() {
+        let html = r#"<style type="text/scss">$primary-color: #7c2d12</style>
+<style type="text/scss">$secondary-color: #14532d // green
+</style><style type="text/scss">.mine { color: $primary-color }</style>"#;
+        let (_, scss, _) = extract_scss_sources(html, None);
+        let css = compile_framework_scss(&scss).unwrap();
+        assert!(css.contains(".mine{color:#7c2d12}"), "{scss}");
+        assert!(css.contains("#14532d"), "{scss}");
+    }
+
+    #[test]
+    fn a_linked_file_without_a_final_semicolon_joins_a_block() {
+        let dir = std::env::temp_dir().join("inky-test-scss-no-semicolon");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("theme.scss"), "$primary-color: #7c2d12").unwrap();
+
+        let html = r#"<link rel="stylesheet" href="theme.scss"><style type="text/scss">$secondary-color: #14532d</style>"#;
+        let (_, scss, warnings) = extract_scss_sources(html, Some(&dir));
+        assert_eq!(warnings, Vec::<String>::new());
+        let css = compile_framework_scss(&scss).unwrap();
+        assert!(css.contains("#7c2d12") && css.contains("#14532d"), "{scss}");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_scss_block_is_read_however_its_tag_is_written() {
+        for tag in [
+            r#"<style type="text/scss">"#,
+            "<style type='text/scss'>",
+            "<STYLE TYPE=\"TEXT/SCSS\" >",
+            "<style\n  type=\"text/scss\"\n>",
+            "<style type=text/scss>",
+            r#"<style media="all" type="text/scss">"#,
+            r#"<style type="text/scss" id="theme">"#,
+            r#"<style type="text/scss; charset=utf-8">"#,
+            r#"<style id=theme type=text/scss data-x>"#,
+        ] {
+            let html = format!("<p>a</p>{tag}$primary-color: #7c2d12;</style><p>b</p>");
+            let (cleaned, scss, _) = extract_scss_sources(&html, None);
+            assert_eq!(scss.trim(), "$primary-color: #7c2d12;", "{tag}");
+            assert_eq!(cleaned, "<p>a</p><p>b</p>", "{tag}");
+        }
+    }
+
+    #[test]
+    fn a_style_block_of_another_type_is_not_scss() {
+        for tag in [
+            "<style>",
+            r#"<style type="text/css">"#,
+            r#"<style data-type="text/scss">"#,
+            r#"<style type="text/scssx">"#,
+            r#"<style title="type=text/scss">"#,
+        ] {
+            let html = format!("{tag}p {{ color: red; }}</style>");
+            let (cleaned, scss, _) = extract_scss_sources(&html, None);
+            assert_eq!(scss, "", "{tag}");
+            assert_eq!(cleaned, html, "{tag}");
+        }
     }
 
     #[test]

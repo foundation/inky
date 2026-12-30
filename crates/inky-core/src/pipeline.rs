@@ -156,21 +156,21 @@ impl Pipeline {
             self.options.framework_css == FrameworkCss::Components && self.options.inline_css;
 
         if self.options.framework_css != FrameworkCss::None {
-            let (cleaned, user_scss, scss_warnings) =
-                scss::extract_scss_sources_with_files(&html, files);
+            let (cleaned, sass, scss_warnings) = scss::extract_author_sass(&html, files);
             warnings.extend(scss_warnings);
             html = cleaned;
 
-            let (author_css, css) = scss::compile_css_parts(
-                &user_scss,
-                self.options.framework_css,
-                &self.options.variables,
-            )
-            .map_err(|e| fail(e, &mut warnings))?;
+            let scss::CssParts {
+                author: author_css,
+                framework: css,
+                notes,
+            } = scss::compile_css_parts(&sass, self.options.framework_css, &self.options.variables)
+                .map_err(|e| fail(e, &mut warnings))?;
+            warnings.extend(notes);
             // After the compile: SCSS that does not compile is an error,
             // and a note about one of its variables would only be noise.
             warnings.extend(crate::theme_variables::unknown_variable_warnings(
-                &user_scss,
+                sass.source(),
             ));
             let css = if self.options.trim_css {
                 // The classes are those of the output, so the components

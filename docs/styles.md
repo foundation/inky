@@ -30,6 +30,10 @@ Only variables you override are changed — everything else keeps its default va
 
 A template can have more than one block: one in the `<head>` of its layout and one in its own body, for example. When two blocks set the same variable, the later one in the email wins, so a template can change the theme of its layout. A linked `.scss` file is read before every block, wherever its `<link>` tag is, so a block wins over the file.
 
+When the Sass has an error, the build fails and the error names the line as you wrote it: "line 3 of the SCSS block", "line 3 of SCSS block 2" when the email has more than one, or "line 3 of theme.scss" for a linked file. An error in a line of Inky's own stylesheet most often comes from the value of a variable, such as a color where the stylesheet adds two sizes.
+
+What your Sass says with `@warn` and `@debug` is in the warnings of the build, with the same line: `Sass @warn in line 2 of the SCSS block: the theme is old`.
+
 A block that sets a variable the stylesheet does not have, and does not use it in its own Sass, changes nothing. The build says so in a warning, and names the nearest variable: `$buton-radius` gives "Did you mean 'button-radius'?". A variable that you define and use yourself is fine.
 
 ### Variables without a stylesheet
