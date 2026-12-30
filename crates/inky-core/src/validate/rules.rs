@@ -3,7 +3,7 @@
 use std::sync::LazyLock;
 
 use super::context::{OutputContext, SourceContext};
-use super::{output, source, spam, Diagnostic, Severity};
+use super::{attributes, output, source, spam, Diagnostic, Severity};
 
 /// Where a rule looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,6 +130,13 @@ static RULES: &[Rule] = &[
         "A tag is neither an HTML element nor an Inky component, so it is passed through unchanged. Usually a misspelled component.",
         "",
         source::check_unknown_tag,
+    ),
+    source_rule(
+        "unknown-attribute",
+        Warning,
+        "A component has an attribute that it does not read, so the attribute is copied to the output and does nothing. Usually a misspelled attribute, or one that does not exist.",
+        "",
+        attributes::check_unknown_attribute,
     ),
     source_rule(
         "column-size",
@@ -359,6 +366,7 @@ mod tests {
         let sample = match id {
             "v1-syntax" => "<columns large=\"6\">Hi</columns>".to_string(),
             "unknown-tag" => "<buton href=\"https://example.com\">Hi</buton>".to_string(),
+            "unknown-attribute" => "<column colour=\"red\">Hi</column>".to_string(),
             "column-size" => "<column lg=\"13\">Hi</column>".to_string(),
             "missing-container" => "<row></row>".to_string(),
             "missing-lang" => "<html><body><p>Hi</p></body></html>".to_string(),
@@ -441,7 +449,7 @@ mod tests {
         let listed: Vec<&str> = rules().iter().map(|r| r.id).collect();
         let table: Vec<&str> = RULES.iter().map(|r| r.info.id).collect();
         assert_eq!(listed, table);
-        assert_eq!(listed.len(), 30);
+        assert_eq!(listed.len(), 31);
     }
 
     #[test]

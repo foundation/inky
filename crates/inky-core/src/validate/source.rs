@@ -304,9 +304,9 @@ fn name_ends_as_a_tag(index: &SourceIndex, tag: &super::locate::SourceTag) -> bo
         .is_some_and(|c| c.is_whitespace() || c == '/' || c == '>')
 }
 
-/// The component name closest to a misspelled one, when it is close enough
-/// to be a likely typo.
-fn nearest_name<'a>(name: &str, candidates: &[&'a str]) -> Option<&'a str> {
+/// The name closest to a misspelled one, when it is close enough to be a
+/// likely typo.
+pub(super) fn nearest_name<'a>(name: &str, candidates: &[&'a str]) -> Option<&'a str> {
     let limit = if name.chars().count() <= 4 { 1 } else { 2 };
     crate::suggest::nearest(name, candidates, limit)
 }

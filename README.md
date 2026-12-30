@@ -83,7 +83,7 @@ The full build pipeline (layouts, includes, data merge, framework CSS, component
 - **Template friendly** — auto-preserves ERB, Jinja2, Handlebars, and other merge tag syntax
 - **Plain text generation** — auto-generate `.txt` multipart email version (`--plain-text`)
 - **Spam checker** — `inky spam-check` detects common spam triggers
-- **28 validation rules** — links, accessibility, rendering quirks, Gmail clipping, spam detection. Each finding has a line, a column and a fix
+- **31 validation rules** — links, accessibility, misspelled attributes, rendering quirks, Gmail clipping, spam detection. Each finding has a line, a column and a fix
 - **Built for AI agents** — `inky components --json` and `inky rules --json` give the facts, every finding says how to fix it, and each package ships an `AGENTS.md`
 - **Parts of an email** — `--fragment` and `--components-css` build a block for a system that has its own layout
 - **Per-template data** — point `--data` at a directory to auto-pair JSON files with templates

@@ -27,7 +27,7 @@ inky components blockquote   # attributes, defaults and an example
 inky components --json       # the same list for a program
 ```
 
-From a library, call `components()`. A tag or an attribute that is not in this list is not an Inky feature. Inky passes an unknown tag through unchanged, and the validator reports it as `unknown-tag` with the nearest name.
+From a library, call `components()`. A tag or an attribute that is not in this list is not an Inky feature. Inky passes an unknown tag through unchanged and copies an unknown attribute to the output, where it does nothing. The validator reports them as `unknown-tag` and `unknown-attribute`, with the nearest name.
 
 Options are attributes, not classes: `<button color="secondary" size="large">`, `<callout color="success">`, `<column sm="12" lg="6">`.
 

@@ -225,6 +225,7 @@ There is one finding for each element, so three images without `alt` give three 
 |------|----------|----------------|
 | `v1-syntax` | warning | Deprecated v1 syntax |
 | `unknown-tag` | warning | A tag that is neither HTML nor an Inky component, usually a misspelled one. The fix names the nearest tag |
+| `unknown-attribute` | warning | An attribute on a component that the component does not read, such as `<button colr="alert">` or `<column offset="2">`. The fix names the nearest attribute, or lists the ones the component reads |
 | `column-size` | warning | A column size that is not a whole number between 1 and the number of grid columns |
 | `video-no-src` | error | `<video>` without `src` |
 | `hero-no-background` | warning | `<hero>` without `background` |
