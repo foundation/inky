@@ -53,6 +53,8 @@ Write the name without the `$`. A value is one plain CSS value: a color, a size,
 
 Inky also refuses a name the stylesheet does not have, and suggests the nearest one: `primary-colour` gives "Did you mean 'primary-color'?". A variable that your own `<style type="text/scss">` block assigns is accepted.
 
+`inky variables` lists every variable with its default, and `inky variables primary-color` shows one. In a library, `variables()` gives the same list: `name`, `default`, `group` and, for some, a `description`.
+
 A `<style type="text/scss">` block in the template still wins over these variables.
 
 ### Component styles only
@@ -70,6 +72,15 @@ inky build part.inky --fragment --components-css
 | Full (default) | -- | `true` or `"full"` | Everything |
 | Components | `--components-css` | `"components"` | Grid and components, no page or typography rules |
 | None | `--no-framework-css` | `false` or `"none"` | No Inky styles |
+
+**Your own tables and images keep their look.** With the component styles and CSS inlining, the rules for bare `table`, `tr`, `td`, `th` and `img` tags go to the markup that the components write, and not to a table or an image that you wrote. This also holds for one inside a `<column>` or a `<callout>`. So a detail table in a receipt gets no `padding:0` or `text-align:left` in its `style` attributes, and the CSS of the email around it decides how it looks. A class of the framework on your own tag, such as `text-right`, still works. With the full stylesheet, every table gets these rules, as before. Without inlining, the rules stay in the `<style>` block as ordinary rules, which the CSS of the host can override.
+
+### The CSS that is left over
+
+Inlining cannot put every rule into a `style` attribute: media queries and the dark mode rules stay in a `<style>` block. Two options are for a host that puts the result into a page of its own.
+
+- `--separate-css` (config key and library option `separate_css`) takes the `<style>` blocks out of the HTML. The CLI writes their CSS to a `.css` file beside the HTML file. A library gives it in the `css` field of the result, so the host can put it in the `<head>` of its page. A block inside a conditional comment (`<!--[if mso]>`) stays in the HTML. When the CLI writes to stdout, the CSS stays in the HTML.
+- `--trim-css` (config key and library option `trim_css`) leaves out the rules of the stylesheet for classes that the email does not use. A part with one `<badge>` then has no leftover CSS, where it had 6 KB before; a part with a `<row>` and a `<column small="6">` keeps the `small-6` rule and not the other eleven. A rule without a class is always kept. Do not use it when classes are added to the HTML after the build, for example by a merge tag that your sending platform fills in.
 
 ## Global
 
@@ -320,9 +331,14 @@ Dark mode styles are included automatically when you override any of these varia
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `$dark-mode` | `true` | `false` leaves every dark mode rule out, for an email that has one look only |
 | `$dark-body-background` | `#1a1a1a` | Dark mode page background |
 | `$dark-container-background` | `#2d2d2d` | Dark mode container background |
 | `$dark-font-color` | `#f0f0f0` | Dark mode text color |
 | `$dark-muted-color` | `#a0a0a0` | Dark mode muted text color |
 | `$dark-border-color` | `#444444` | Dark mode border color |
 | `$dark-link-color` | `#5ab5f7` | Dark mode link color |
+
+With the component styles only, the text around a component has the color of the email that holds it. A component that gets a dark background (container, wrapper, callout, alert) therefore sets the color of its own text to `$dark-font-color`, so the text can be read whatever that email does.
+
+When the email around your part has no dark look, turn the dark rules off: `--var dark-mode=false`, or `"variables": {"dark-mode": "false"}`.

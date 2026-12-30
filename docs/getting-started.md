@@ -144,6 +144,10 @@ inky build email.inky --var primary-color=#ff6600 --var global-radius=6px
 # Build a part of an email: no <html>, <head> or <body> in the output
 inky build part.inky --fragment --components-css
 
+# Keep only the rules for the classes the email uses, and write the
+# CSS that cannot be inlined to part.css
+inky build part.inky -o part.html --fragment --components-css --trim-css --separate-css
+
 # Custom column count (default: 12)
 inky build email.inky --columns 16
 
@@ -181,7 +185,7 @@ inky watch src/emails -o dist
 inky watch src/emails -o dist --data data/
 ```
 
-Watches all `.inky` and `.html` files, plus any referenced partials and layouts. When a partial or layout changes, all templates rebuild. When a single template changes, only that file rebuilds. `watch` and `serve` accept the same build flags as `build` (`--data`, `--columns`, `--hybrid`, `--bulletproof-buttons`, `--no-inline-css`, `--no-framework-css`, `--components-css`, `--var`, `--disable` and `--fragment`), print the same validation diagnostics, and exit with an error at startup if `--data` points to a missing or unparseable path. If a rebuild fails after a file change, the previous output is kept rather than replaced with an empty file. If the data cannot be read after a change, the error is printed and the templates keep the last data that was read.
+Watches all `.inky` and `.html` files, plus any referenced partials and layouts. When a partial or layout changes, all templates rebuild. When a single template changes, only that file rebuilds. `watch` and `serve` accept the same build flags as `build` (`--data`, `--columns`, `--hybrid`, `--bulletproof-buttons`, `--no-inline-css`, `--no-framework-css`, `--components-css`, `--var`, `--disable`, `--fragment`, `--trim-css` and `--separate-css`), print the same validation diagnostics, and exit with an error at startup if `--data` points to a missing or unparseable path. If a rebuild fails after a file change, the previous output is kept rather than replaced with an empty file. If the data cannot be read after a change, the error is printed and the templates keep the last data that was read.
 
 ### `inky validate`
 
@@ -224,6 +228,7 @@ There is one finding for each element, so three images without `alt` give three 
 | `column-size` | warning | A column size that is not a whole number between 1 and the number of grid columns |
 | `video-no-src` | error | `<video>` without `src` |
 | `hero-no-background` | warning | `<hero>` without `background` |
+| `invalid-color` | warning | A color attribute of a component (`color`, `text-color`, `bg-color`, `background`) whose value is not a CSS color, such as `<badge color="success">` |
 | `social-link-no-platform` | warning | `<social-link>` without `platform` |
 | `generic-link-text` | warning | Link text such as "click here" |
 | `missing-alt` | warning | Images without `alt` text |
@@ -260,6 +265,16 @@ List the validation rules, or explain one.
 inky rules                 # every rule with its severity
 inky rules missing-alt     # what the rule checks and how to fix it
 inky rules --json          # the list for a program
+```
+
+### `inky variables`
+
+List the variables of the stylesheet, or show one. These are the names that `--var` and the `variables` key of the configuration file take.
+
+```bash
+inky variables                 # every variable with its default, by group
+inky variables primary-color   # one variable
+inky variables --json          # the list for a program
 ```
 
 ### `inky components`
@@ -570,7 +585,9 @@ Optional fields:
 - `variables` — theme variables for the stylesheet, as plain values. See [Variables without a stylesheet](styles.md#variables-without-a-stylesheet)
 - `fragment` — `true` when the templates are parts of an email: the output has no `<html>`, `<head>` or `<body>`, and the rules for a whole email are skipped
 - `disable_rules` — validation rules to turn off, by id (`inky rules` lists them)
+- `trim_css` — `true` leaves out the rules of the stylesheet for classes that the email does not use
+- `separate_css` — `true` writes the CSS that cannot be inlined to a `.css` file beside each HTML file, not into the HTML. See [The CSS that is left over](styles.md#the-css-that-is-left-over)
 
 With this in place, just run `inky build` or `inky watch` with no arguments.
 
-CLI flags always override config file values. A value of the wrong kind, such as `"columns": "twelve"`, stops the command with an error that names the key.
+CLI flags always override config file values. A value of the wrong kind, such as `"columns": "twelve"`, stops the command with an error that names the key. A key that is not an option gives a warning that names it, with the nearest option when there is one.

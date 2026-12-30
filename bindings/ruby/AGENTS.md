@@ -63,7 +63,9 @@ inky validate part.inky --fragment
 ```
 
 - `--fragment` (library option `fragment`) gives output with no `<html>`, `<head>` or `<body>`, and skips the rules that only make sense for a whole email.
-- `--components-css` (library option `framework_css: "components"`) uses the styles of the grid and the components only. It leaves out the typography and page styles, so plain text keeps the look of the email around it.
+- `--components-css` (library option `framework_css: "components"`) uses the styles of the grid and the components only. It leaves out the typography and page styles, so plain text keeps the look of the email around it. A table or an image that you write yourself keeps that look too: the styles of the components do not reach it.
+- A build option that Inky does not know is a warning in the result, not an error: read `warnings` after a build.
+- For a part that a host puts in its own page: `separate_css` gives the CSS that cannot be inlined in the `css` field of the result (`--separate-css` writes a `.css` file), and `trim_css` (`--trim-css`) keeps only the rules for the classes in use. `"variables": {"dark-mode": "false"}` leaves the dark mode rules out.
 
 ## Values that come from people
 
@@ -82,7 +84,9 @@ Change the look with variables, not with new CSS:
 inky build email.inky --var primary-color=#F97318 --var global-radius=6px
 ```
 
-In a project, put overrides in the theme stylesheet or under `variables` in `inky.config.json`. The styles guide lists the variables.
+In a project, put overrides in the theme stylesheet or under `variables` in `inky.config.json`. `inky variables` lists every variable with its default (library function `variables()`).
+
+A color attribute of a component (`color`, `text-color`, `bg-color`, `background`) takes a CSS color such as `#1a73b5`, not a name such as `success`. The names are for `<callout color="success">`, `<button color="alert">` and `<alert type="warning">`.
 
 ## Preheader
 
@@ -93,7 +97,7 @@ Put the inbox preview text in `<preheader>`. It can be anywhere in the template:
 The guides are in the `docs` folder of the Inky repository, https://github.com/foundation/inky:
 
 - Components: `docs/components.md`, or `inky components`
-- Styles and variables: `docs/styles.md`
+- Styles and variables: `docs/styles.md`, or `inky variables`
 - Data merging: `docs/data-merging.md`
 - Library functions: `docs/bindings.md`
 - Moving from v1: `docs/migration.md`

@@ -33,6 +33,7 @@ Every binding provides these functions:
 | `validate(html, options?)` | Validate template, returns array of diagnostics |
 | `components()` | The component reference: every tag with its attributes and an example |
 | `rules()` | The validation rules: what each checks and how to fix it |
+| `variables()` | The variables of the stylesheet: what the `variables` option of `build` can set |
 | `version()` | Get the Inky engine version |
 
 Every binding also provides `build`, described below.
@@ -86,6 +87,8 @@ An option that is not valid raises `InvalidArgumentException` (PHP), `Error` (No
 
 `rules()` returns one entry for each validation rule: `id`, `severity`, `stage` (`"source"` or `"output"`), `summary`, `fix` and `whole_email` (`true` for a rule that `fragment` skips).
 
+`variables()` returns one entry for each variable of the stylesheet, in the order of the stylesheet: `name` (without the `$`), `default`, `group` (`"Global"`, `"Button"`, `"Dark mode"`) and, for some, a `description`. A `default` is a value such as `#1a73b5`, or an expression that names other variables, such as `$light-gray`. In an attribute entry of `components()`, `value` is `"color"` for an attribute that takes a CSS color.
+
 Use them to show a reference in your own tool, to check a tag name before you write it, or to give an AI agent the facts in place of a guess.
 
 ## Build Pipeline
@@ -105,9 +108,13 @@ Every language's `build` takes the same three inputs — `html`, an optional `ba
 | `hybrid` | bool | `false` | `--hybrid` |
 | `bulletproof_buttons` | bool | `false` | `--bulletproof-buttons` |
 | `plain_text` | bool | `false` | `--plain-text` |
+| `separate_css` | bool | `false` | `--separate-css`: take the `<style>` blocks out of the HTML and give their CSS in the `css` field of the result |
+| `trim_css` | bool | `false` | `--trim-css`: leave out the rules of the stylesheet for classes that the email does not use |
 | `data` | object/map | none | `--data` (as parsed JSON, not a file path) |
 
-The result has `html`, `text` (when `plain_text` is on), `warnings`, and `components`: the components the template used, in the order they first appear, each with `tag`, `count` and `html_element`. `html_element` is `true` for a standard HTML tag that Inky replaced with its own markup (`<button>`, `<menu>`, `<center>`, `<video>`, `<blockquote>`).
+An option that Inky does not know is not an error. The build goes on, and `warnings` starts with a note for each one: `Unknown build option 'framwork_css'. Did you mean 'framework_css'? It was ignored.`
+
+The result has `html`, `text` (when `plain_text` is on), `css` (when `separate_css` is on), `warnings`, and `components`: the components the template used, in the order they first appear, each with `tag`, `count` and `html_element`. `html_element` is `true` for a standard HTML tag that Inky replaced with its own markup (`<button>`, `<menu>`, `<center>`, `<video>`, `<blockquote>`).
 
 **Building a part of an email.** When another system wraps the result in its own layout, build a fragment with the component styles only:
 
@@ -119,7 +126,9 @@ $result = Inky::build($html, null, [
 ]);
 ```
 
-`"components"` keeps the grid and every component, with their responsive and dark mode rules, and leaves out the typography and the rules for bare elements such as `body`, `h1` and `p`. Text that is not an Inky component keeps the look of the email around it. `variables` takes plain values such as a color or a size. Inky refuses a value that could add CSS of its own, so a value from a settings screen is safe to pass. See [Style Reference](styles.md#component-styles-only).
+`"components"` keeps the grid and every component, with their responsive and dark mode rules, and leaves out the typography and the rules for bare elements such as `body`, `h1` and `p`. Text that is not an Inky component keeps the look of the email around it. So does a table or an image that the template writes itself: with CSS inlining, the rules for bare `table`, `tr`, `td`, `th` and `img` tags go only to the markup of the components.
+
+The CSS that cannot be inlined (media queries, dark mode) is in a `<style>` block at the end of the fragment. With `'separate_css' => true` the HTML has no `<style>` block and the CSS is in `$result->css`, for the `<head>` of your own page. `'trim_css' => true` keeps only the rules for the classes that the fragment uses. To leave the dark mode rules out, pass `'variables' => ['dark-mode' => 'false']`. `variables` takes plain values such as a color or a size. Inky refuses a value that could add CSS of its own, so a value from a settings screen is safe to pass. See [Style Reference](styles.md#component-styles-only).
 
 **`basePath` resolution:** `basePath` is a single directory. Every `src`/`href` the pipeline resolves — the layout, includes, custom components, and linked SCSS/CSS files — resolves relative to `basePath`, regardless of which file references it. A partial included from a layout, and a `<link>` inside that partial, both resolve against `basePath`, not against the layout's or partial's own directory. Pass `null`/`nil`/`None`/`""` to disable filesystem resolution entirely (stdin-style input with no layouts/includes/components).
 
@@ -185,6 +194,7 @@ const partial = inky.validate(html, { fragment: true, disable: ["insecure-link"]
 // The component reference, the rules, and the components a template uses
 const components = inky.components();
 const rules = inky.rules();
+const variables = inky.variables();   // [{ name: "primary-color", default: "#1a73b5", group: "Global" }, ...]
 const used = inky.componentsUsed('<callout>Hi</callout><blockquote>Q</blockquote>');
 // [{ tag: "callout", count: 1, html_element: false },
 //  { tag: "blockquote", count: 1, html_element: true }]
@@ -358,6 +368,7 @@ $diagnostics = Inky::validate($html, ['fragment' => true, 'disable' => ['insecur
 // The component reference and the rules
 $components = Inky::components();
 $rules = Inky::rules();
+$variables = Inky::variables();   // [['name' => 'primary-color', 'default' => '#1a73b5', 'group' => 'Global'], ...]
 
 // Version
 echo Inky::version(); // "2.0.0"
@@ -459,6 +470,7 @@ diagnostics = inky.validate(html, fragment=True, disable=["insecure-link"])
 # The component reference and the rules
 components = inky.components()
 rules = inky.rules()
+variables = inky.variables()   # [{"name": "primary-color", "default": "#1a73b5", "group": "Global"}, ...]
 
 # Version
 print(inky.version())  # "2.0.0"
@@ -567,6 +579,7 @@ diagnostics = Inky.validate(html, fragment: true, disable: ["insecure-link"])
 # The component reference and the rules
 components = Inky.components
 rules = Inky.rules
+variables = Inky.variables   # [{ name: "primary-color", default: "#1a73b5", group: "Global" }, ...]
 
 # Version
 puts Inky.version  # "2.0.0"
@@ -672,6 +685,7 @@ diagnostics, err = inky.ValidateWithOptions(html, &inky.ValidateOptions{
 // Reference lists
 components, err := inky.Components() // []ComponentInfo: Tag, Summary, Attributes, Example...
 rules, err := inky.Rules()           // []RuleInfo: ID, Severity, Summary, Fix, WholeEmail
+variables, err := inky.Variables()   // []VariableInfo: Name, Default, Group, Description
 
 // Version
 fmt.Println(inky.Version()) // "2.0.0"
