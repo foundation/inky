@@ -217,6 +217,38 @@ rescue Inky::BuildError => e
   assert_true "BuildError two-arg raise message", e.message == "x"
 end
 
+# --- transform_with_data, transform_hybrid, to_plain_text ---
+
+puts "data merge, hybrid and plain text:"
+
+result = Inky.transform_with_data(
+  '<button href="{{ url }}">{{ text }}</button>',
+  '{"url": "https://example.com", "text": "Click"}'
+)
+assert_true "data merge fills the link", result.include?('href="https://example.com"')
+assert_true "data merge fills the text", result.include?("Click")
+assert_true "data merge leaves no blanks", !result.include?("{{")
+
+[
+  ["bad data is an error", "<p>{{ name }}</p>", "{not json"],
+  ["a bad template is an error", "<p>{% if %}</p>", "{}"],
+].each do |name, html, data|
+  begin
+    Inky.transform_with_data(html, data)
+    assert_true name, false
+  rescue Inky::Error => e
+    assert_true name, e.message.include?("could not merge the data"), e.message
+  end
+end
+
+result = Inky.transform_hybrid("<container><row><column>Content</column></row></container>")
+assert_true "hybrid has ghost tables for Outlook", result.include?("<!--[if mso]>")
+assert_true "hybrid keeps the content", result.include?("Content")
+
+result = Inky.to_plain_text('<h1>Welcome</h1><p>Hello <a href="https://example.com">there</a></p>')
+assert_true "plain text keeps the words and the link", result.include?("Hello there (https://example.com)")
+assert_true "plain text has no tags", !result.include?("<")
+
 # --- Summary ---
 
 puts

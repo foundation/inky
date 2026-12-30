@@ -221,6 +221,36 @@ assert_true("lists the rules", by_id["missing-alt"]["severity"] == "warning")
 details = inky.migrate_with_details("<columns><blockquote>Q</blockquote></columns>")
 assert_true("migrate notes a taken-over tag", len(details["notes"]) == 1 and "<blockquote>" in details["notes"][0])
 
+# --- transform_with_data, transform_hybrid, to_plain_text ---
+
+print("data merge, hybrid and plain text:")
+
+result = inky.transform_with_data(
+    '<button href="{{ url }}">{{ text }}</button>',
+    '{"url": "https://example.com", "text": "Click"}',
+)
+assert_true("data merge fills the link", 'href="https://example.com"' in result)
+assert_true("data merge fills the text", "Click" in result)
+assert_true("data merge leaves no blanks", "{{" not in result)
+
+for name, html, data in [
+    ("bad data is an error", "<p>{{ name }}</p>", "{not json"),
+    ("a bad template is an error", "<p>{% if %}</p>", "{}"),
+]:
+    try:
+        inky.transform_with_data(html, data)
+        assert_true(name, False)
+    except inky.InkyError as e:
+        assert_true(name, "could not merge the data" in str(e), str(e))
+
+result = inky.transform_hybrid("<container><row><column>Content</column></row></container>")
+assert_true("hybrid has ghost tables for Outlook", "<!--[if mso]>" in result)
+assert_true("hybrid keeps the content", "Content" in result)
+
+result = inky.to_plain_text('<h1>Welcome</h1><p>Hello <a href="https://example.com">there</a></p>')
+assert_true("plain text keeps the words and the link", "Hello there (https://example.com)" in result)
+assert_true("plain text has no tags", "<" not in result)
+
 # --- Summary ---
 
 print()

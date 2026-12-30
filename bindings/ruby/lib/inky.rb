@@ -68,6 +68,9 @@ module Inky
     extern "char* inky_transform(const char*)"
     extern "char* inky_transform_with_columns(const char*, unsigned int)"
     extern "char* inky_transform_inline(const char*)"
+    extern "char* inky_transform_with_data(const char*, const char*)"
+    extern "char* inky_transform_hybrid(const char*)"
+    extern "char* inky_to_plain_text(const char*)"
     extern "char* inky_migrate(const char*)"
     extern "char* inky_migrate_with_details(const char*)"
     extern "char* inky_validate(const char*)"
@@ -119,6 +122,44 @@ module Inky
   def self.transform_inline(html)
     check_html!(html)
     string_result(Native.inky_transform_inline(html))
+  end
+
+  # Merge JSON data into a template, transform it and inline its CSS.
+  #
+  # @param html [String] Inky template HTML with MiniJinja tags such as {{ name }}
+  # @param data_json [String] The data as a JSON string
+  # @return [String] Transformed HTML with the data merged in and CSS inlined
+  # @raise [Inky::Error] The data is not valid JSON, or the template has a syntax error
+  def self.transform_with_data(html, data_json)
+    check_html!(html)
+    raise TypeError, "data_json must be a String, got #{data_json.class}" unless data_json.is_a?(String)
+
+    ptr = Native.inky_transform_with_data(html, data_json)
+    # The library gives no result when it cannot merge, and no reason.
+    if ptr.null?
+      raise Error, "inky could not merge the data: the data is not valid JSON, " \
+                   "or the template has a syntax error"
+    end
+
+    string_result(ptr)
+  end
+
+  # Transform Inky HTML into hybrid output (divs, with ghost tables for Outlook).
+  #
+  # @param html [String] Inky template HTML
+  # @return [String] Transformed HTML
+  def self.transform_hybrid(html)
+    check_html!(html)
+    string_result(Native.inky_transform_hybrid(html))
+  end
+
+  # Convert HTML to plain text, for the text part of a multipart email.
+  #
+  # @param html [String] Inky template HTML, or HTML that is already transformed
+  # @return [String] Plain text
+  def self.to_plain_text(html)
+    check_html!(html)
+    string_result(Native.inky_to_plain_text(html))
   end
 
   # Migrate v1 Inky syntax to v2.

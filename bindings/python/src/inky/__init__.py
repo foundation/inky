@@ -77,6 +77,15 @@ def _get_lib():
     _lib.inky_transform_inline.argtypes = [ctypes.c_char_p]
     _lib.inky_transform_inline.restype = ctypes.c_void_p
 
+    _lib.inky_transform_with_data.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+    _lib.inky_transform_with_data.restype = ctypes.c_void_p
+
+    _lib.inky_transform_hybrid.argtypes = [ctypes.c_char_p]
+    _lib.inky_transform_hybrid.restype = ctypes.c_void_p
+
+    _lib.inky_to_plain_text.argtypes = [ctypes.c_char_p]
+    _lib.inky_to_plain_text.restype = ctypes.c_void_p
+
     _lib.inky_migrate.argtypes = [ctypes.c_char_p]
     _lib.inky_migrate.restype = ctypes.c_void_p
 
@@ -176,6 +185,59 @@ def transform_inline(html: str) -> str:
     """
     lib = _get_lib()
     return _call_str(lib.inky_transform_inline, html.encode("utf-8"))
+
+
+def transform_with_data(html: str, data_json: str) -> str:
+    """Merge JSON data into a template, transform it and inline its CSS.
+
+    Args:
+        html: Inky template HTML with MiniJinja tags such as ``{{ name }}``.
+        data_json: The data as a JSON string.
+
+    Returns:
+        Transformed HTML with the data merged in and CSS inlined.
+
+    Raises:
+        InkyError: The data is not valid JSON, or the template has a syntax error.
+    """
+    lib = _get_lib()
+    ptr = lib.inky_transform_with_data(html.encode("utf-8"), data_json.encode("utf-8"))
+    # The library gives no result when it cannot merge, and no reason.
+    if not ptr:
+        raise InkyError(
+            "inky could not merge the data: the data is not valid JSON, "
+            "or the template has a syntax error"
+        )
+    try:
+        return ctypes.string_at(ptr).decode("utf-8")
+    finally:
+        lib.inky_free(ptr)
+
+
+def transform_hybrid(html: str) -> str:
+    """Transform Inky HTML into hybrid output (divs, with ghost tables for Outlook).
+
+    Args:
+        html: Inky template HTML.
+
+    Returns:
+        Transformed HTML string.
+    """
+    lib = _get_lib()
+    return _call_str(lib.inky_transform_hybrid, html.encode("utf-8"))
+
+
+def to_plain_text(html: str) -> str:
+    """Convert HTML to plain text, for the text part of a multipart email.
+
+    Args:
+        html: Inky template HTML, or HTML that is already transformed.
+
+    Returns:
+        Plain text.
+    """
+    lib = _get_lib()
+    return _call_str(lib.inky_to_plain_text, html.encode("utf-8"))
 
 
 def migrate(html: str) -> str:
