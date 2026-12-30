@@ -1,5 +1,19 @@
 use crate::scanner::{scan, Attr, Doc, Quote, Token};
 
+/// The v1 tag names and their v2 names: `(v1, v2)`. Migrate renames them, and
+/// the `v1-syntax` rule reports them.
+pub(crate) const V1_TAGS: &[(&str, &str)] = &[("columns", "column"), ("h-line", "divider")];
+
+/// The v1 attribute names: `(v2 tag, v1 attribute, v2 attribute)`. Migrate
+/// renames them, and the `v1-syntax` rule reports them.
+pub(crate) const V1_ATTRS: &[(&str, &str, &str)] = &[
+    ("column", "large", "lg"),
+    ("column", "small", "sm"),
+    ("spacer", "size", "height"),
+    ("spacer", "size-sm", "sm"),
+    ("spacer", "size-lg", "lg"),
+];
+
 /// Migrate v1 Inky syntax to v2 syntax.
 ///
 /// This is a text-level conversion — it does NOT produce table output.
@@ -9,18 +23,14 @@ pub fn migrate(html: &str) -> MigrateResult {
     let mut doc = scan(html);
     let mut changes = Vec::new();
 
-    // 1. <columns> → <column> (plural → singular)
-    rename_tag(&mut doc, "columns", "column", &mut changes);
-    // 2. <h-line> → <divider>
-    rename_tag(&mut doc, "h-line", "divider", &mut changes);
-    // 3. Attribute renames on <column>: large→lg, small→sm
-    rename_attr_on_tag(&mut doc, "column", "large", "lg", &mut changes);
-    rename_attr_on_tag(&mut doc, "column", "small", "sm", &mut changes);
-    // 4./5. <spacer> size→height, size-sm→sm, size-lg→lg
-    rename_attr_on_tag(&mut doc, "spacer", "size", "height", &mut changes);
-    rename_attr_on_tag(&mut doc, "spacer", "size-sm", "sm", &mut changes);
-    rename_attr_on_tag(&mut doc, "spacer", "size-lg", "lg", &mut changes);
-    // 6.–8. class → attribute migrations
+    // Tags first: the attribute renames name the v2 tag.
+    for (from, to) in V1_TAGS {
+        rename_tag(&mut doc, from, to, &mut changes);
+    }
+    for (tag, from, to) in V1_ATTRS {
+        rename_attr_on_tag(&mut doc, tag, from, to, &mut changes);
+    }
+    // class → attribute migrations
     migrate_classes(
         &mut doc,
         "button",

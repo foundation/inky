@@ -124,7 +124,7 @@ fn each_v1_tag_is_reported_with_its_position_and_fix() {
     );
     let large: Vec<_> = found
         .iter()
-        .filter(|d| d.message.starts_with("large="))
+        .filter(|d| d.message.starts_with(r#"<columns large="...">"#))
         .collect();
     assert_eq!(large.len(), 1);
     assert_eq!(large[0].line, Some(3));

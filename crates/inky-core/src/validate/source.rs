@@ -6,6 +6,7 @@ use super::context::SourceContext;
 use super::locate::{SourceIndex, Target};
 use super::Diagnostic;
 use crate::components::{names_of, Role};
+use crate::migrate::{V1_ATTRS, V1_TAGS};
 
 const MIGRATE_HINT: &str = "or run `inky migrate`";
 
@@ -30,28 +31,25 @@ pub(crate) fn check_v1_syntax(ctx: &SourceContext) -> Vec<Diagnostic> {
     };
 
     for tag in index.tags.iter().filter(|tag| !tag.in_raw) {
-        match tag.name.as_str() {
-            "columns" => warn(tag, "<columns>", "rename the tag to <column>".into()),
-            "h-line" => warn(tag, "<h-line>", "rename the tag to <divider>".into()),
-            _ => {}
-        }
-        if matches!(tag.name.as_str(), "column" | "columns") {
-            for (old, new) in [("large", "lg"), ("small", "sm")] {
-                if tag.attrs.iter().any(|(n, v)| n == old && v.is_some()) {
-                    warn(
-                        tag,
-                        &format!(r#"{old}="...""#),
-                        format!(r#"rename the attribute to {new}="...""#),
-                    );
-                }
-            }
-        }
-        if tag.name == "spacer" && tag.attrs.iter().any(|(n, v)| n == "size" && v.is_some()) {
+        // The attribute list names the v2 tag, so read a v1 tag as its v2 name.
+        let renamed = V1_TAGS.iter().find(|(old, _)| tag.name == *old);
+        if let Some((old, new)) = renamed {
             warn(
                 tag,
-                r#"<spacer size="...">"#,
-                r#"rename the attribute to height="...""#.into(),
+                &format!("<{old}>"),
+                format!("rename the tag to <{new}>"),
             );
+        }
+        let v2_name = renamed.map_or(tag.name.as_str(), |(_, new)| new);
+
+        for (_, old, new) in V1_ATTRS.iter().filter(|(on, _, _)| *on == v2_name) {
+            if tag.attrs.iter().any(|(n, v)| n == old && v.is_some()) {
+                warn(
+                    tag,
+                    &format!(r#"<{} {old}="...">"#, tag.name),
+                    format!(r#"rename the attribute to {new}="...""#),
+                );
+            }
         }
     }
 
@@ -732,6 +730,47 @@ mod tests {
         assert!(diags
             .iter()
             .any(|d| d.rule == "v1-syntax" && d.message.contains("size")));
+    }
+
+    #[test]
+    fn v1_spacer_sizes_for_one_screen_are_reported() {
+        for (old, new) in [("size-sm", "sm"), ("size-lg", "lg")] {
+            let html = format!(r#"<spacer {old}="20"></spacer>"#);
+            let diags = run(check_v1_syntax, &html);
+            assert_eq!(diags.len(), 1, "{old}: {diags:?}");
+            assert!(diags[0].message.contains(old), "{}", diags[0].message);
+            let fix = diags[0].fix.as_deref().unwrap_or_default();
+            assert!(fix.contains(&format!(r#"{new}="...""#)), "{fix}");
+        }
+    }
+
+    #[test]
+    fn every_name_that_migrate_renames_is_reported() {
+        use crate::migrate::{V1_ATTRS, V1_TAGS};
+
+        for (old, _) in V1_TAGS {
+            let diags = run(check_v1_syntax, &format!("<{old}></{old}>"));
+            assert_eq!(diags.len(), 1, "<{old}>: {diags:?}");
+        }
+        for (tag, old, _) in V1_ATTRS {
+            let diags = run(check_v1_syntax, &format!(r#"<{tag} {old}="1"></{tag}>"#));
+            assert_eq!(diags.len(), 1, "<{tag} {old}>: {diags:?}");
+        }
+    }
+
+    #[test]
+    fn a_v1_attribute_on_a_v1_tag_is_reported_with_the_tag() {
+        let diags = run(check_v1_syntax, r#"<columns large="6"></columns>"#);
+        let messages: Vec<&str> = diags.iter().map(|d| d.message.as_str()).collect();
+        assert_eq!(diags.len(), 2, "{messages:?}");
+        assert!(
+            messages[0].starts_with("<columns> is v1 syntax"),
+            "{messages:?}"
+        );
+        assert!(
+            messages[1].starts_with(r#"<columns large="..."> is v1 syntax"#),
+            "{messages:?}"
+        );
     }
 
     #[test]
