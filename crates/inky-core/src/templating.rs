@@ -42,31 +42,13 @@ pub fn render_template(
         .map_err(|e| InkyError::Template(format!("Template render error: {}", e)))
 }
 
-/// Escape a string for HTML text and for a quoted attribute. The engine's
-/// own escape also encodes `/`, which would write every link of an email as
-/// `https:&#x2f;&#x2f;...`: valid, but a form that spam filters distrust.
-fn escape_html(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for ch in text.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#x27;"),
-            _ => out.push(ch),
-        }
-    }
-    out
-}
-
 /// Write a value into the email: a string is escaped unless the template
 /// marked it as HTML. Other values are written by the engine.
 fn format_value(out: &mut Output, state: &mut State, value: &Value) -> Result<(), Error> {
     match value.as_str() {
-        Some(text) if !value.is_safe() && matches!(state.auto_escape(), AutoEscape::Html) => {
-            out.write_str(&escape_html(text)).map_err(Error::from)
-        }
+        Some(text) if !value.is_safe() && matches!(state.auto_escape(), AutoEscape::Html) => out
+            .write_str(&crate::escape::merged(text))
+            .map_err(Error::from),
         _ => minijinja::escape_formatter(out, state, value),
     }
 }
@@ -82,7 +64,7 @@ fn escape_filter(value: Value) -> Value {
         None if value.is_undefined() || value.is_none() => String::new(),
         None => value.to_string(),
     };
-    Value::from_safe_string(escape_html(&text))
+    Value::from_safe_string(crate::escape::merged(&text))
 }
 
 #[cfg(test)]

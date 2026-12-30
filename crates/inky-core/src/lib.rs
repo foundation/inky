@@ -8,6 +8,7 @@ pub mod color;
 pub mod components;
 pub mod config;
 mod error;
+mod escape;
 pub mod include;
 #[cfg(feature = "css-inlining")]
 pub mod inline;
@@ -21,6 +22,7 @@ mod render;
 mod scanner;
 #[cfg(feature = "pipeline")]
 pub mod scss;
+mod suggest;
 #[cfg(feature = "templating")]
 pub mod templating;
 pub mod validate;

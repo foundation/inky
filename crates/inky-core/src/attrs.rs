@@ -28,18 +28,7 @@ pub fn get_attr(element: &ElementRef, name: &str) -> Option<String> {
 
 /// Encode a decoded value so that it adds no markup where it is written.
 pub fn escape_html(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    for ch in value.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '"' => out.push_str("&quot;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '\u{a0}' => out.push_str("&nbsp;"),
-            _ => out.push(ch),
-        }
-    }
-    out
+    crate::escape::markup(value)
 }
 
 /// Keep one CSS value: everything before the first `;`, without braces.

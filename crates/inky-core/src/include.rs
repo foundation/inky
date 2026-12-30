@@ -357,21 +357,22 @@ fn process_custom_components_recursive(
 
             // Find matching closing tag with depth tracking
             let close_tag = format!("</ink-{}>", name);
-            let nested_open =
-                Regex::new(&format!(r"<ink-{}(?:\s[^>]*)?>", regex::escape(&name))).unwrap();
-            let nested_close = Regex::new(&format!(r"</ink-{}>", regex::escape(&name))).unwrap();
 
             let mut depth_count = 1;
             let mut pos = full.end();
             let close_end;
 
             loop {
-                let next_open = nested_open
-                    .find(&result[pos..])
+                // The next opening tag of the same component, and the next
+                // closing tag.
+                let next_open = COMPONENT_OPEN
+                    .captures_iter(&result[pos..])
+                    .find(|open| open[1] == name)
+                    .map(|open| open.get(0).unwrap())
                     .map(|m| (pos + m.start(), pos + m.end()));
-                let next_close = nested_close
-                    .find(&result[pos..])
-                    .map(|m| (pos + m.start(), pos + m.end()));
+                let next_close = result[pos..]
+                    .find(&close_tag)
+                    .map(|at| (pos + at, pos + at + close_tag.len()));
 
                 match (next_open, next_close) {
                     (Some((os, oe)), Some((cs, ce))) => {

@@ -95,7 +95,7 @@ fn render_node(node: NodeRef<Node>, walk: Walk, out: &mut String) {
             out.push_str(comment);
             out.push_str("-->");
         }
-        Node::Text(text) => out.push_str(&escape_text(text)),
+        Node::Text(text) => out.push_str(&crate::escape::text(text)),
         Node::Element(_) => render_element(node, walk, out),
         // Document/Fragment roots are handled by render(); PIs are dropped
         // (html5ever already parses them as comments in HTML documents).
@@ -132,7 +132,7 @@ fn render_element(node: NodeRef<Node>, walk: Walk, out: &mut String) {
             out.push_str(key);
             if !value.is_empty() {
                 out.push_str("=\"");
-                out.push_str(&escape_attr(value));
+                out.push_str(&crate::escape::attribute(value));
                 out.push('"');
             }
         }
@@ -206,7 +206,7 @@ fn render_element(node: NodeRef<Node>, walk: Walk, out: &mut String) {
         out.push_str(key);
         if !value.is_empty() {
             out.push_str("=\"");
-            out.push_str(&escape_attr(&value));
+            out.push_str(&crate::escape::attribute(&value));
             out.push('"');
         }
     }
@@ -254,35 +254,6 @@ fn render_children_to_string(node: NodeRef<Node>, walk: Walk) -> String {
     let mut out = String::new();
     for child in node.children() {
         render_node(child, child_walk, &mut out);
-    }
-    out
-}
-
-/// Escape text-node content the same way html5ever's serializer does.
-fn escape_text(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for ch in text.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '\u{a0}' => out.push_str("&nbsp;"),
-            _ => out.push(ch),
-        }
-    }
-    out
-}
-
-/// Escape attribute values the same way html5ever's serializer does.
-fn escape_attr(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    for ch in value.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '"' => out.push_str("&quot;"),
-            '\u{a0}' => out.push_str("&nbsp;"),
-            _ => out.push(ch),
-        }
     }
     out
 }

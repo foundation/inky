@@ -308,31 +308,7 @@ fn name_ends_as_a_tag(index: &SourceIndex, tag: &super::locate::SourceTag) -> bo
 /// to be a likely typo.
 fn nearest_name<'a>(name: &str, candidates: &[&'a str]) -> Option<&'a str> {
     let limit = if name.chars().count() <= 4 { 1 } else { 2 };
-    candidates
-        .iter()
-        .map(|candidate| (edit_distance(name, candidate), *candidate))
-        .filter(|(distance, _)| *distance <= limit)
-        .min_by_key(|(distance, _)| *distance)
-        .map(|(_, candidate)| candidate)
-}
-
-/// Levenshtein distance between two short names.
-fn edit_distance(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.iter().enumerate() {
-        let mut previous = row[0];
-        row[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let current = row[j + 1];
-            row[j + 1] = (previous + usize::from(ca != cb))
-                .min(row[j] + 1)
-                .min(current + 1);
-            previous = current;
-        }
-    }
-    row[b.len()]
+    crate::suggest::nearest(name, candidates, limit)
 }
 
 // --- Column sizes ---

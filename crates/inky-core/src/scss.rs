@@ -409,37 +409,14 @@ fn check_variable_names(variables: &[(String, String)], user_scss: &str) -> Resu
         if known.contains(&name.as_str()) || user_scss.contains(&format!("${name}:")) {
             continue;
         }
-        let nearest = known
-            .iter()
-            .map(|candidate| (edit_distance(name, candidate), *candidate))
-            .filter(|(distance, _)| *distance <= 3)
-            .min_by_key(|(distance, _)| *distance)
-            .map(|(_, candidate)| format!(" Did you mean '{candidate}'?"))
+        let nearest = crate::suggest::nearest(name, &known, 3)
+            .map(|candidate| format!(" Did you mean '{candidate}'?"))
             .unwrap_or_default();
         return Err(InkyError::Scss(format!(
             "The stylesheet has no variable '{name}'.{nearest} The variables are listed in docs/styles.md"
         )));
     }
     Ok(())
-}
-
-/// Levenshtein distance between two short names.
-fn edit_distance(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.iter().enumerate() {
-        let mut previous = row[0];
-        row[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let current = row[j + 1];
-            row[j + 1] = (previous + usize::from(ca != cb))
-                .min(row[j] + 1)
-                .min(current + 1);
-            previous = current;
-        }
-    }
-    row[b.len()]
 }
 
 /// Inject compiled CSS into HTML as a `<style>` block.
