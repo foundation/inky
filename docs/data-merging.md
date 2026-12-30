@@ -248,7 +248,7 @@ For the full pipeline (layouts, includes, framework CSS, and everything else `in
 result = inky.build(html, base_path="src/emails", data={"user": {"name": "Alice"}})
 ```
 
-See [Language Bindings](bindings.md#build-pipeline) for `build`'s full option list and per-language signatures (Node.js/WASM has no `build`; use `transformWithData` there, or the CLI for the full pipeline).
+See [Language Bindings](bindings.md#build-pipeline) for `build`'s full option list and per-language signatures (in Node.js, `basePath` is a key of the options object).
 
 ## When NOT to Use Data Merging
 

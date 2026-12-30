@@ -8,7 +8,9 @@ All notable changes to the Inky project will be documented in this file.
 
 - `inky watch` and `inky serve` take the build flags of `inky build`: `--components-css`, `--var`, `--disable` and `--fragment` are new for them. Before, these could only be set for them in `inky.config.json`.
 - `inline_css` in `inky.config.json`: `false` is the same as `--no-inline-css`.
+- **Node: `build(html, options)` runs the whole pipeline of `inky build` in the Node package.** The files of the template come from `basePath`, a directory, or from `files`, an object of path to content: `inky.build(source, { basePath: "src/emails", data, plain_text: true })`. The result has `html`, `text`, `warnings` and `components`, and is the same email as the CLI gives. A failed build throws an `Error` that has `warnings`. Before, the Node package had no `build`, because the WebAssembly module cannot read files. The module grows from 3.6 MB to 5.6 MB, as it now holds the SCSS compiler.
 - Python and Ruby: `transform_with_data`, `transform_hybrid` and `to_plain_text`. The documentation listed them, but the packages did not have them. `transform_with_data` raises `InkyError` (Python) or `Inky::Error` (Ruby) when the data is not valid JSON or the template has a syntax error.
+- Rust API: `Pipeline::process_with_files` runs a build with every file read through an `IncludeResolver`: the layout, includes, custom components, linked SCSS and linked CSS. A host without a file system can give the files from memory. `process_layout_with_resolver`, `extract_scss_sources_with_files` and `inline_css_with_files` are the single steps. Before, the layout and the linked stylesheets were read from disk directly, so only includes and custom components could come from a resolver.
 - Rust API: `inky_core::build` has `BuildOptions`, `Builder` and `Built`: one build of one template, with validation, the plain text version and the components used. `inky_core::api` has the functions that answer in JSON, as the language bindings give them.
 
 ### Changed
@@ -31,6 +33,7 @@ All notable changes to the Inky project will be documented in this file.
 ### Fixed
 
 - `<include>`, `<layout>` and custom component tags read an attribute in single quotes: `<include src='header.inky'>`. Before, the build stopped with "Include tag is missing src attribute", and a variable in single quotes was not passed on.
+- `inky validate` reports `size-sm` and `size-lg` on `<spacer>` as `v1-syntax`. `inky migrate` renamed them, but the rule did not know them: the v1 names were listed twice. Both now read one list. The message for a v1 attribute names its tag: `<columns large="..."> is v1 syntax`, where it said `large="..." is v1 syntax`.
 - A variable value that looks like a placeholder is left as it is. Before, `<include src="a.inky" note="$other$">` could have `$other$` replaced by another variable, and a value such as `$price|none$` became `none`.
 - `inky watch` and `inky serve` see changes to a data file that is named without a directory (`--data data.json`). Before, the file was not watched, and a warning said so.
 - `inky watch` does not rebuild in a loop when the output directory is inside the data directory.

@@ -8,7 +8,7 @@ nav_order: 2
 
 # Language Bindings
 
-Inky provides official bindings for Node.js, PHP, Python, Ruby, and Go. All bindings expose the same core transform/validate/migrate API, and PHP, Python, Ruby, and Go additionally expose the full `build` pipeline in-process (see [Build Pipeline](#build-pipeline) below).
+Inky provides official bindings for Node.js, PHP, Python, Ruby, and Go. All bindings expose the same core transform/validate/migrate API and the full `build` pipeline in-process (see [Build Pipeline](#build-pipeline) below).
 
 For complete working examples with build scripts and email sending, see:
 [Node.js](https://github.com/foundation/inky-example-node) |
@@ -35,7 +35,7 @@ Every binding provides these functions:
 | `rules()` | The validation rules: what each checks and how to fix it |
 | `version()` | Get the Inky engine version |
 
-PHP, Python, Ruby, and Go also provide `build`, described below.
+Every binding also provides `build`, described below.
 
 An AI agent that writes templates should read the [guide for AI agents](agents.md). Each package ships it as `AGENTS.md`.
 
@@ -92,7 +92,7 @@ Use them to show a reference in your own tool, to check a tag name before you wr
 
 `build` runs the same pipeline as `inky build`: layout resolution, custom `<ink-*>` components, includes, template data merge, framework SCSS compilation and injection, component transform, CSS inlining, and output cleanup. A library consumer calling `build` produces byte-identical output to the CLI.
 
-Every language's `build` takes the same three inputs — `html`, an optional `basePath`, and an options object/map — and the option keys are identical across languages:
+Every language's `build` takes the same three inputs — `html`, an optional `basePath`, and an options object/map — and the option keys are identical across languages. In Node.js, `basePath` is a key of the options object, next to `files` (see [Node.js](#nodejs)):
 
 | Option | Type | Default | Same as CLI flag |
 |--------|------|---------|-------------------|
@@ -125,7 +125,7 @@ $result = Inky::build($html, null, [
 
 On failure, `build` raises a language-specific typed exception carrying the non-fatal warnings collected before the failure (e.g. an unreadable linked SCSS file) — the same warnings a successful build would report. See each language's section for the exact exception type.
 
-**Node.js/WASM does not expose `build`** — it has no filesystem access, so it can't resolve layouts, includes, or linked SCSS/CSS. Use the `inky` CLI for the full pipeline from a Node project (e.g. shell out to `inky build`), or the Node/WASM binding directly for `transform`/`transformInline`/`transformWithData`/`transformHybrid`/`toPlainText`/`migrate`/`validate`, which remain available in-process. Node has `componentsUsed(html)` in place of the `components` field of a build result. A resolver-callback design for in-process pipeline support in Node is planned but not yet implemented.
+**Node.js builds from a directory or from memory.** The WebAssembly module cannot read files itself, so the Node package gives them to it: from `basePath`, a directory on disk, or from `files`, an object of path to content. The result is the same email, byte for byte, as `inky build` gives. Node also has `componentsUsed(html)` for a template you do not build.
 
 ---
 
@@ -134,8 +134,6 @@ On failure, `build` raises a language-specific typed exception carrying the non-
 **Package:** [`@foundation/inky`](https://www.npmjs.com/package/@foundation/inky) on npm
 **Engine:** WASM (compiled from Rust via wasm-bindgen)
 **Requires:** Node.js (any recent version)
-
-No `build` — see [Build Pipeline](#build-pipeline) above for why, and shell out to the `inky` CLI when you need the full pipeline from Node.
 
 ### Install
 
@@ -193,6 +191,44 @@ const used = inky.componentsUsed('<callout>Hi</callout><blockquote>Q</blockquote
 console.log(inky.version()); // "2.0.0"
 ```
 
+### Build pipeline
+
+`build` takes the template and one options object. The template's files come from a directory:
+
+```js
+const fs = require("node:fs");
+
+const source = fs.readFileSync("src/emails/welcome.inky", "utf8");
+try {
+  const result = inky.build(source, {
+    basePath: "src/emails",
+    data: { user: { name: "Alice" } },
+    plain_text: true,
+  });
+  console.log(result.html);
+  console.log(result.text);       // undefined unless plain_text: true was passed
+  console.log(result.warnings);   // string[]
+  console.log(result.components); // [{ tag, count, html_element }]
+} catch (e) {
+  console.error(e.message, e.warnings);
+}
+```
+
+Or from memory, where there is no disk to read, or the templates live in a database:
+
+```js
+const result = inky.build('<layout src="shell.inky"><ink-card title="Hi">Welcome</ink-card>', {
+  files: {
+    "shell.inky": "<html><body><container><yield></container></body></html>",
+    "components/card.inky": "<callout><h2>$title$</h2><yield></callout>",
+  },
+});
+```
+
+A key of `files` is the path as the template writes it: `<include src="partials/header.inky">` reads `"partials/header.inky"`, and `<ink-card>` reads `"components/card.inky"`. An include inside `partials/header.inky` is looked up in `partials/`. Give `basePath` or `files`, not both. With neither, a build reads no files.
+
+`build` throws an `Error` when the build fails, for example for a layout that is not there. The error has `warnings`: the notes collected before the failure.
+
 ### TypeScript
 
 Type definitions are included. Key types:
@@ -208,6 +244,9 @@ interface MigrateResult { html: string; changes: string[]; notes: string[]; }
 interface ComponentInfo { tag: string; summary: string; since: "v1" | "v2"; aliases: string[];
   html_element: boolean; attributes: ComponentAttribute[]; example: string; }
 interface ComponentUse { tag: string; count: number; html_element: boolean; }
+interface BuildOptions { basePath?: string; files?: Record<string, string>;
+  data?: Record<string, unknown>; plain_text?: boolean; /* and the other build options */ }
+interface BuildResult { html: string; text?: string; warnings: string[]; components: ComponentUse[]; }
 interface RuleInfo { id: string; severity: "warning" | "error"; stage: "source" | "output";
   summary: string; fix: string; whole_email: boolean; }
 ```

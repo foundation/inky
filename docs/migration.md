@@ -211,7 +211,7 @@ Custom CSS classes that aren't migration targets are preserved in the `class` at
 
 ## Breaking Changes
 
-1. **v1 syntax isn't fully supported, but it doesn't hard-fail the build either.** A handful of common v1 patterns (`<columns>`, `<h-line>`, `large="..."`/`small="..."` on `<column>`, `<spacer size="...">`) are still accepted as compatibility aliases and just produce a `v1-syntax` warning from `inky build`/`inky validate`. Other v1 patterns — class-based styling like `<button class="small alert expand">`, `<center><menu>` wrapping — aren't recognized at all and are silently treated as plain CSS classes, with none of the v1 behavior and no warning. Run `inky migrate` first rather than relying on the aliases or the warning to catch everything.
+1. **v1 syntax isn't fully supported, but it doesn't hard-fail the build either.** A handful of common v1 patterns (`<columns>`, `<h-line>`, `large="..."`/`small="..."` on `<column>`, `size="..."`/`size-sm="..."`/`size-lg="..."` on `<spacer>`) are still accepted as compatibility aliases and just produce a `v1-syntax` warning from `inky build`/`inky validate`. Other v1 patterns — class-based styling like `<button class="small alert expand">`, `<center><menu>` wrapping — aren't recognized at all and are silently treated as plain CSS classes, with none of the v1 behavior and no warning. Run `inky migrate` first rather than relying on the aliases or the warning to catch everything.
 
 2. **`.inky` file extension** -- Source templates should use `.inky`. The CLI auto-generates `.html` output files. Both `.inky` and `.html` are accepted as input.
 

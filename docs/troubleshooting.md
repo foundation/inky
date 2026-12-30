@@ -17,10 +17,10 @@ Common issues and how to fix them.
 ### "v1-syntax" warning
 
 ```sh
-  warn welcome.inky [v1-syntax] <columns> is v1 syntax — use <column> instead, or run `inky migrate`
+  warn welcome.inky [v1-syntax] <columns> is v1 syntax — rename the tag to <column>, or run `inky migrate`
 ```
 
-**Cause:** You're using v1 syntax. `<columns>`, `<h-line>`, `large="..."`/`small="..."` on `<column>`, and `<spacer size="...">` are still accepted as v1-compatibility aliases, so the build doesn't fail — `inky build`/`inky validate` just flags them with a `v1-syntax` warning. Other v1 patterns (class-based button/callout/menu styling like `class="small alert expand"`, `<center><menu>` wrapping) aren't detected by this warning at all: they're silently treated as plain CSS classes with none of the v1 styling behavior, which is usually not what you want.
+**Cause:** You're using v1 syntax. `<columns>`, `<h-line>`, `large="..."`/`small="..."` on `<column>`, and `size="..."`/`size-sm="..."`/`size-lg="..."` on `<spacer>` are still accepted as v1-compatibility aliases, so the build doesn't fail — `inky build`/`inky validate` just flags them with a `v1-syntax` warning. Other v1 patterns (class-based button/callout/menu styling like `class="small alert expand"`, `<center><menu>` wrapping) aren't detected by this warning at all: they're silently treated as plain CSS classes with none of the v1 styling behavior, which is usually not what you want.
 
 **Fix:** Run the migrator so every v1 pattern — flagged or not — is converted:
 
