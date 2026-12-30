@@ -572,6 +572,7 @@ name = "inky"
 version = "2.0.0-beta.12"
 dependencies = [
  "inky-core",
+ "js-sys",
  "wasm-bindgen",
 ]
 

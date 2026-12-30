@@ -5,6 +5,9 @@
  * Build that module first: bin/build-node.sh
  */
 
+const fs = require("node:fs");
+const path = require("node:path");
+
 let wasm;
 
 try {
@@ -150,6 +153,65 @@ function rules() {
 }
 
 /**
+ * The function that gives a build its files: from a `files` object, from the
+ * directory `basePath`, or nothing when a build reads no files.
+ */
+function fileReader(options) {
+  const { files, basePath } = options;
+  if (files != null && basePath != null && basePath !== "") {
+    throw new TypeError("build takes files or basePath, not both");
+  }
+  if (files != null) {
+    // "partials/../nav.inky" and "./nav.inky" name the same file as "nav.inky".
+    const byPath = new Map(Object.entries(files).map(([name, content]) => [path.posix.normalize(name), content]));
+    return (name) => {
+      const content = byPath.get(path.posix.normalize(name));
+      // No entry means no such file. Bytes are read as UTF-8 text.
+      if (content == null) return undefined;
+      return content instanceof Uint8Array ? Buffer.from(content).toString("utf8") : String(content);
+    };
+  }
+  if (basePath != null && basePath !== "") {
+    return (name) => fs.readFileSync(path.resolve(basePath, name), "utf8");
+  }
+  return undefined;
+}
+
+/**
+ * Run the build pipeline of `inky build` on one template: layout, includes
+ * and custom components, data merge, the Inky stylesheet, the component
+ * transform, CSS inlining and cleanup.
+ *
+ * The template's files come from `basePath` (a directory on disk) or from
+ * `files` (an object of path to content). Every path is as the template
+ * writes it, relative to that directory. A custom component `<ink-card>` is
+ * the file `components/card.inky`.
+ *
+ * @param {string} html - Inky template HTML
+ * @param {object} [options] - `basePath` or `files`, and the build options:
+ *   `inline_css`, `framework_css`, `variables`, `fragment`, `components_dir`,
+ *   `columns`, `hybrid`, `bulletproof_buttons`, `plain_text` and `data`
+ * @returns {{ html: string, text?: string, warnings: string[],
+ *   components: Array<{ tag: string, count: number, html_element: boolean }> }}
+ * @throws {Error} When the build fails. The error has `warnings`: the notes
+ *   collected before the failure.
+ */
+function build(html, options = {}) {
+  const { files, basePath, ...buildOptions } = options;
+  const result = JSON.parse(wasm.build(html, JSON.stringify(buildOptions), fileReader({ files, basePath })));
+  if (!result.ok) {
+    const error = new Error(result.error);
+    error.warnings = result.warnings || [];
+    throw error;
+  }
+  const built = { html: result.html, warnings: result.warnings, components: result.components };
+  if (result.text !== undefined) {
+    built.text = result.text;
+  }
+  return built;
+}
+
+/**
  * Get the Inky version.
  * @returns {string}
  */
@@ -170,4 +232,5 @@ module.exports = {
   componentsUsed,
   rules,
   version,
+  build,
 };

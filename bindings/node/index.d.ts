@@ -59,6 +59,41 @@ export interface ComponentUse {
   html_element: boolean;
 }
 
+export interface BuildOptions {
+  /** A directory on disk that the template's files are read from. */
+  basePath?: string;
+  /** The template's files, as path to content. Not together with `basePath`. */
+  files?: Record<string, string | Uint8Array>;
+  /** Merge variables for the template. */
+  data?: Record<string, unknown>;
+  inline_css?: boolean;
+  /** `true` or `"full"`, `"components"`, `false` or `"none"`. */
+  framework_css?: boolean | "full" | "components" | "none";
+  /** Theme variables for the stylesheet, as plain values. */
+  variables?: Record<string, string>;
+  /** The template is a part of an email: no `<html>`, `<head>` or `<body>`. */
+  fragment?: boolean;
+  components_dir?: string;
+  columns?: number;
+  hybrid?: boolean;
+  bulletproof_buttons?: boolean;
+  /** Also give the plain text version, as `text`. */
+  plain_text?: boolean;
+}
+
+export interface BuildResult {
+  html: string;
+  /** The plain text version, when `plain_text` is on. */
+  text?: string;
+  warnings: string[];
+  components: ComponentUse[];
+}
+
+/** What `build` throws: an `Error` with the notes collected before the failure. */
+export interface BuildError extends Error {
+  warnings: string[];
+}
+
 export interface RuleInfo {
   id: string;
   severity: "warning" | "error";
@@ -115,6 +150,15 @@ export function componentsUsed(html: string): ComponentUse[];
 
 /** The validation rules: what each checks and how to fix it. */
 export function rules(): RuleInfo[];
+
+/**
+ * Run the build pipeline of `inky build` on one template: layout, includes
+ * and custom components, data merge, the Inky stylesheet, the component
+ * transform, CSS inlining and cleanup. The template's files come from
+ * `basePath` or from `files`.
+ * Throws a `BuildError` when the build fails.
+ */
+export function build(html: string, options?: BuildOptions): BuildResult;
 
 /** Get the Inky version. */
 export function version(): string;

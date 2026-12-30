@@ -16,6 +16,7 @@ const {
   componentsUsed,
   rules,
   version,
+  build,
 } = require("./index");
 
 let passed = 0;
@@ -324,6 +325,113 @@ console.log("version:");
   assert("returns a string", typeof v === "string");
   assert("looks like semver", /^\d+\.\d+\.\d+/.test(v));
   assert("is 2.x", v.startsWith("2."));
+}
+
+// --- build ---
+
+console.log("build:");
+
+{
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+
+  const shell =
+    '<html><head><link rel="stylesheet" href="theme.scss"><link rel="stylesheet" href="extra.css"></head><body><yield></body></html>';
+  const files = {
+    "shell.inky": shell,
+    "partials/header.inky": '<h1>$title$</h1><include src="nav.inky">',
+    "partials/nav.inky": "<p>Menu</p>",
+    "components/note.inky": '<p class="note"><yield></p>',
+    "theme.scss": "$primary-color: #aa0000;\n",
+    "extra.css": ".note { letter-spacing: 3px; }",
+  };
+  const template = [
+    '<layout src="shell.inky">',
+    "<container>",
+    '<include src="partials/header.inky" title="Hello {{ name }}">',
+    "<ink-note>Read this</ink-note>",
+    '<button href="https://example.com">Go</button>',
+    "</container>",
+  ].join("\n");
+
+  const check = (label, result) => {
+    assert(`${label}: no warnings`, result.warnings.length === 0, result.warnings.join("; "));
+    assert(`${label}: layout`, result.html.includes("<body"));
+    assert(`${label}: include with a variable and data`, result.html.includes("Hello Ada"));
+    assert(`${label}: include inside an include`, result.html.includes("Menu"));
+    assert(`${label}: custom component`, result.html.includes("Read this"));
+    assert(`${label}: linked SCSS`, result.html.includes("background:#a00"));
+    assert(`${label}: linked CSS`, result.html.includes("letter-spacing:3px"));
+    assert(`${label}: plain text`, typeof result.text === "string" && result.text.includes("Read this"));
+    assert(
+      `${label}: components used`,
+      result.components.some((c) => c.tag === "button" && c.count === 1 && c.html_element === true)
+    );
+  };
+
+  const options = { data: { name: "Ada" }, plain_text: true };
+
+  // Files from memory
+  const fromMemory = build(template, { ...options, files });
+  check("files", fromMemory);
+
+  // Files from a directory
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "inky-node-build-"));
+  for (const [name, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), content);
+  }
+  const fromDisk = build(template, { ...options, basePath: dir });
+  check("basePath", fromDisk);
+  assertEqual("files and basePath give the same email", fromMemory.html, fromDisk.html);
+
+  // No files at all
+  const plain = build('<button href="https://example.com">Go</button>', { framework_css: false });
+  assert("a build without files transforms", plain.html.includes('class="button"'));
+  assert("text is left out unless asked for", plain.text === undefined);
+
+  // Errors
+  const failure = (label, run, pattern) => {
+    try {
+      run();
+      assert(label, false, "no error");
+    } catch (e) {
+      assert(label, e instanceof Error && pattern.test(e.message), e.message);
+      return e;
+    }
+  };
+  const missing = '<layout src="nope.inky"><p>x</p>';
+  failure("a layout that is not in files is an error", () => build(missing, { files: {} }), /^Failed to load layout 'nope\.inky'/);
+  const onDisk = failure(
+    "a layout that is not on disk is an error",
+    () => build(missing, { basePath: dir }),
+    /^Failed to load layout 'nope\.inky'/
+  );
+  assert("a build error has the warnings", onDisk && Array.isArray(onDisk.warnings));
+  failure("an option of the wrong kind is an error", () => build("<p>x</p>", { framework_css: "tiny" }), /tiny/);
+  failure(
+    "files and basePath together are refused",
+    () => build("<p>x</p>", { files: {}, basePath: dir }),
+    /files.*basePath|basePath.*files/
+  );
+
+  const unreadable = build('<html><head><link rel="stylesheet" href="gone.scss"></head><body><p>x</p></body></html>', {
+    files: {},
+  });
+  assert(
+    "a linked SCSS file that is missing is a warning",
+    unreadable.warnings.length === 1 && unreadable.warnings[0].startsWith("Failed to read SCSS file 'gone.scss'"),
+    unreadable.warnings.join("; ")
+  );
+
+  const fromBuffer = build('<include src="a.inky">', {
+    files: { "a.inky": new Uint8Array(Buffer.from("<p>From a buffer</p>")) },
+    framework_css: false,
+  });
+  assert("bytes in files are read as text", fromBuffer.html.includes("From a buffer"));
+
+  fs.rmSync(dir, { recursive: true, force: true });
 }
 
 // --- Summary ---
