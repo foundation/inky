@@ -13,6 +13,22 @@ use super::{
 };
 use crate::config::ComponentNames;
 
+/// What the value of an attribute is, when it is more than text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
+#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+pub enum ValueKind {
+    Text,
+    /// A CSS color, written into a style of the output.
+    Color,
+}
+
+impl ValueKind {
+    fn is_text(&self) -> bool {
+        *self == Self::Text
+    }
+}
+
 /// One attribute of a component.
 #[derive(Debug, Clone, Copy)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize))]
@@ -22,6 +38,22 @@ pub struct AttributeInfo {
     #[cfg_attr(feature = "serialize", serde(skip_serializing_if = "Option::is_none"))]
     pub default: Option<&'static str>,
     pub description: &'static str,
+    /// `"color"` for an attribute that takes a CSS color.
+    #[cfg_attr(
+        feature = "serialize",
+        serde(skip_serializing_if = "ValueKind::is_text")
+    )]
+    pub value: ValueKind,
+}
+
+impl AttributeInfo {
+    /// The attribute takes a CSS color.
+    const fn color(self) -> Self {
+        Self {
+            value: ValueKind::Color,
+            ..self
+        }
+    }
 }
 
 const fn attr(name: &'static str, description: &'static str) -> AttributeInfo {
@@ -29,6 +61,7 @@ const fn attr(name: &'static str, description: &'static str) -> AttributeInfo {
         name,
         default: None,
         description,
+        value: ValueKind::Text,
     }
 }
 
@@ -41,6 +74,7 @@ const fn attr_default(
         name,
         default: Some(default),
         description,
+        value: ValueKind::Text,
     }
 }
 
@@ -278,12 +312,14 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
                 "bg-color",
                 "#1a73b5",
                 "Background color of a bulletproof button.",
-            ),
+            )
+            .color(),
             attr_default(
                 "text-color",
                 "#ffffff",
                 "Text color of a bulletproof button.",
-            ),
+            )
+            .color(),
             attr_default("width", "200", "Width in pixels of a bulletproof button."),
             attr_default("height", "40", "Height in pixels of a bulletproof button."),
             CLASS,
@@ -436,7 +472,7 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             ),
             attr_default("href", "#", "The address of the profile."),
             attr("icon", "The address of an icon image to show."),
-            attr_default("color", "the color of the platform", "The link color."),
+            attr_default("color", "the color of the platform", "The link color.").color(),
         ],
         "<social>\n  <social-link platform=\"github\" href=\"https://github.com/example\">GitHub</social-link>\n</social>",
     )
@@ -460,7 +496,7 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "A notice banner in the color of its type.",
         &[
             attr_default("type", "info", "info, success, warning or error."),
-            attr_default("color", "the color of the type", "The background color."),
+            attr_default("color", "the color of the type", "The background color.").color(),
             CLASS,
         ],
         "<alert type=\"warning\">Your card expires this month.</alert>",
@@ -471,8 +507,8 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "v2",
         "A small pill label, for a status or a tag.",
         &[
-            attr_default("color", "#333333", "The background color."),
-            attr_default("text-color", "#fefefe", "The text color."),
+            attr_default("color", "#333333", "The background color.").color(),
+            attr_default("text-color", "#fefefe", "The text color.").color(),
             CLASS,
         ],
         "<badge color=\"#c0392b\">New</badge>",
@@ -507,11 +543,12 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
                 "cite",
                 "The address of the source: it makes the author a link. A cite that is not an address is used as the author.",
             ),
-            attr_default("color", "#cacaca", "The color of the rule."),
+            attr_default("color", "#cacaca", "The color of the rule.").color(),
             attr(
                 "background",
                 "A background color; the quote then gets padding on every side.",
-            ),
+            )
+            .color(),
             CLASS,
         ],
         "<blockquote author=\"Ada Lovelace\" cite=\"https://example.com/notes\">\n  <p>The engine weaves algebraic patterns.</p>\n</blockquote>",

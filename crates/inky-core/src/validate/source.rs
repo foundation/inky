@@ -504,6 +504,53 @@ pub(crate) fn check_hero_no_background(ctx: &SourceContext) -> Vec<Diagnostic> {
     })
 }
 
+/// A color attribute whose value is not a CSS color. The component writes
+/// the value into a style as it is, so `color="success"` gives a
+/// declaration that every client drops. A value that a template tag or an
+/// include variable fills in is not known yet, and is not checked.
+pub(crate) fn check_invalid_color(ctx: &SourceContext) -> Vec<Diagnostic> {
+    use crate::components::{ValueKind, COMPONENTS};
+
+    let names = &ctx.config.components;
+    let mut found = Vec::new();
+    for def in COMPONENTS {
+        let colors: Vec<&str> = def
+            .attributes
+            .iter()
+            .filter(|attribute| attribute.value == ValueKind::Color)
+            .map(|attribute| attribute.name)
+            .collect();
+        if colors.is_empty() {
+            continue;
+        }
+        let mut tags = vec![def.tag(names)];
+        tags.extend(def.alias_names(names));
+        for tag in tags {
+            found.extend(each_component(ctx, tag, |_, el| {
+                colors.iter().find_map(|name| {
+                    let value = el.value().attr(name)?;
+                    let filled_in_later = ["{{", "{%", "<%", "$"]
+                        .iter()
+                        .any(|mark| value.contains(mark));
+                    if value.trim().is_empty()
+                        || filled_in_later
+                        || crate::color::is_css_color(value)
+                    {
+                        return None;
+                    }
+                    Some(Diagnostic::warning(
+                        "invalid-color",
+                        format!(
+                            "<{tag} {name}=\"{value}\"> is not a CSS color — the value is written into the email as it is"
+                        ),
+                    ))
+                })
+            }));
+        }
+    }
+    found
+}
+
 pub(crate) fn check_social_link_no_platform(ctx: &SourceContext) -> Vec<Diagnostic> {
     each_component(ctx, &ctx.config.components.social_link, |i, el| {
         el.value()

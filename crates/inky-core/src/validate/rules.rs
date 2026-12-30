@@ -181,6 +181,13 @@ static RULES: &[Rule] = &[
         source::check_hero_no_background,
     ),
     source_rule(
+        "invalid-color",
+        Warning,
+        "A color attribute of a component has a value that is not a CSS color, so no client shows the color.",
+        "Use a CSS color such as #1a73b5 or rgb(26, 115, 181).",
+        source::check_invalid_color,
+    ),
+    source_rule(
         "social-link-no-platform",
         Warning,
         "A <social-link> has no platform, so it gets no icon or color.",
@@ -352,6 +359,7 @@ mod tests {
             "missing-preheader" => "<p>Hi</p>".to_string(),
             "video-no-src" => "<video></video>".to_string(),
             "hero-no-background" => "<hero></hero>".to_string(),
+            "invalid-color" => "<badge color=\"success\">New</badge>".to_string(),
             "social-link-no-platform" => {
                 "<social-link href=\"https://example.com\"></social-link>".to_string()
             }
@@ -425,7 +433,7 @@ mod tests {
         let listed: Vec<&str> = rules().iter().map(|r| r.id).collect();
         let table: Vec<&str> = RULES.iter().map(|r| r.info.id).collect();
         assert_eq!(listed, table);
-        assert_eq!(listed.len(), 28);
+        assert_eq!(listed.len(), 29);
     }
 
     #[test]

@@ -370,3 +370,77 @@ fn an_assembled_email_without_a_container_is_reported_once() {
     assert_eq!(find(&diags, "missing-container").len(), 1);
     assert_eq!(find(&diags, "missing-preheader").len(), 1);
 }
+
+// --- a color attribute that is not a color ---
+
+#[test]
+fn a_color_attribute_that_is_not_a_color_is_reported() {
+    let html = "<badge color=\"success\">ok</badge>\n<alert color=\"#12\">x</alert>\n<blockquote background=\"very light\">q</blockquote>";
+    let diags = run(html, &ValidateOptions::default());
+    let found = find(&diags, "invalid-color");
+    assert_eq!(found.len(), 3, "{found:?}");
+    // The findings come in the order of the component table.
+    let badge = found
+        .iter()
+        .find(|d| d.message.starts_with("<badge"))
+        .unwrap();
+    assert_eq!(badge.line, Some(1));
+    assert_eq!(
+        badge.message,
+        "<badge color=\"success\"> is not a CSS color — the value is written into the email as it is"
+    );
+    assert_eq!(
+        badge.fix.as_deref(),
+        Some("Use a CSS color such as #1a73b5 or rgb(26, 115, 181).")
+    );
+    let mut lines: Vec<_> = found.iter().map(|d| d.line).collect();
+    lines.sort();
+    assert_eq!(lines, [Some(1), Some(2), Some(3)]);
+}
+
+#[test]
+fn every_form_of_a_css_color_is_accepted() {
+    let colors = [
+        "#fff",
+        "#FFFA",
+        "#1a73b5",
+        "#1a73b580",
+        "red",
+        "RebeccaPurple",
+        "transparent",
+        "currentColor",
+        "inherit",
+        "rgb(26, 115, 181)",
+        "rgba(0,0,0,.5)",
+        "hsl(210 75% 40%)",
+        "oklch(60% 0.15 250)",
+        "var(--brand)",
+        " #333333 ",
+    ];
+    for color in colors {
+        let html = format!("<badge color=\"{color}\" text-color=\"{color}\">ok</badge>");
+        let diags = run(&html, &ValidateOptions::default());
+        assert!(find(&diags, "invalid-color").is_empty(), "{color}");
+    }
+}
+
+#[test]
+fn a_color_that_a_template_tag_or_an_empty_value_gives_is_not_checked() {
+    for value in [
+        "{{ brand }}",
+        "<%= color %>",
+        "{% if a %}red{% endif %}",
+        "",
+    ] {
+        let html = format!("<badge color=\"{value}\">ok</badge>");
+        let diags = run(&html, &ValidateOptions::default());
+        assert!(find(&diags, "invalid-color").is_empty(), "{value}");
+    }
+}
+
+#[test]
+fn an_attribute_that_takes_a_name_is_not_a_color_attribute() {
+    let html = "<callout color=\"success\">x</callout><button href=\"https://example.com\" color=\"alert\">Go</button>";
+    let diags = run(html, &ValidateOptions::default());
+    assert!(find(&diags, "invalid-color").is_empty());
+}
