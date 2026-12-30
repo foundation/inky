@@ -155,5 +155,8 @@ fn build_and_write(
     if let Some(text) = &built.plain_text {
         util::write_file(&dest.with_extension("txt"), text).map_err(io)?;
     }
+    if let Some(css) = &built.css {
+        util::write_file(&dest.with_extension("css"), css).map_err(io)?;
+    }
     Ok(dest)
 }

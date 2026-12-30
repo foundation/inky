@@ -437,6 +437,19 @@ assert_contains "rules --json: has whole_email" "$OUTPUT" '"whole_email"'
 $INKY rules nope >/dev/null 2>&1
 assert_exit "rules: unknown rule exits 1" "$?" 1
 
+OUTPUT=$($INKY variables 2>&1)
+assert_contains "variables: lists a variable" "$OUTPUT" "primary-color"
+assert_contains "variables: shows the default" "$OUTPUT" "#1a73b5"
+assert_contains "variables: shows the group" "$OUTPUT" "Dark mode"
+OUTPUT=$($INKY variables dark-font-color 2>&1)
+assert_contains "variables <name>: says what it colors" "$OUTPUT" "The color of text."
+assert_not_contains "variables <name>: shows that one only" "$OUTPUT" "primary-color"
+OUTPUT=$($INKY variables '$primary-color' --json 2>/dev/null)
+assert_contains "variables --json: has the default" "$OUTPUT" '"default": "#1a73b5"'
+OUTPUT=$($INKY variables primary-colour 2>&1)
+assert_exit "variables: unknown variable exits 1" "$?" 1
+assert_contains "variables: the nearest name is suggested" "$OUTPUT" "primary-color"
+
 OUTPUT=$($INKY components 2>&1)
 assert_contains "components: lists a component" "$OUTPUT" "<callout>"
 assert_contains "components: marks a v2 tag" "$OUTPUT" "new in v2"
@@ -514,6 +527,37 @@ echo "$FRAGMENT" > "$TMPDIR/cfg-off/part.inky"
 $INKY build "$TMPDIR/cfg-off/part.inky" -o "$TMPDIR/cfg-off/part.html" >/dev/null 2>&1
 assert_exit "config: framework_css false exits 0" "$?" 0
 assert_not_contains "config: framework_css false gives no styles" "$(cat "$TMPDIR/cfg-off/part.html")" "background:"
+
+# A key of the config file that is not an option is named
+mkdir -p "$TMPDIR/cfg-typo"
+echo '{ "framwork_css": false, "src": "src" }' > "$TMPDIR/cfg-typo/inky.config.json"
+echo "$FRAGMENT" > "$TMPDIR/cfg-typo/part.inky"
+OUTPUT=$($INKY build "$TMPDIR/cfg-typo/part.inky" -o "$TMPDIR/cfg-typo/part.html" 2>&1)
+assert_exit "config: an unknown key still builds" "$?" 0
+assert_contains "config: an unknown key is named" "$OUTPUT" "Unknown build option 'framwork_css'. Did you mean 'framework_css'?"
+assert_not_contains "config: a path key is known" "$OUTPUT" "'src'"
+
+# The leftover CSS in a file of its own, and only the rules in use
+BADGE='<row><column small="6"><badge>new</badge></column></row>'
+OUTPUT=$(echo "$BADGE" | $INKY build --fragment --components-css 2>/dev/null)
+assert_contains "build: the leftover CSS has every grid rule" "$OUTPUT" "small-5"
+OUTPUT=$(echo "$BADGE" | $INKY build --fragment --components-css --trim-css 2>/dev/null)
+assert_contains "build --trim-css: keeps the rules in use" "$OUTPUT" "small-6"
+assert_not_contains "build --trim-css: leaves out the others" "$OUTPUT" "small-5"
+
+mkdir -p "$TMPDIR/css-apart"
+echo "$BADGE" > "$TMPDIR/css-apart/part.inky"
+$INKY build "$TMPDIR/css-apart/part.inky" -o "$TMPDIR/css-apart/part.html" --fragment --components-css --separate-css >/dev/null 2>&1
+assert_exit "build --separate-css exits 0" "$?" 0
+assert_not_contains "build --separate-css: the HTML has no style block" "$(cat "$TMPDIR/css-apart/part.html")" "<style"
+assert_file_exists "build --separate-css: the CSS file is written" "$TMPDIR/css-apart/part.css"
+assert_contains "build --separate-css: the CSS file has the rules" "$(cat "$TMPDIR/css-apart/part.css" 2>/dev/null)" "@media"
+OUTPUT=$(echo "$BADGE" | $INKY build --fragment --components-css --separate-css 2>/dev/null)
+assert_contains "build --separate-css: without a file the CSS stays in the HTML" "$OUTPUT" "<style"
+
+# A color attribute that is not a color
+OUTPUT=$(echo '<badge color="success">ok</badge>' | $INKY validate --fragment 2>&1)
+assert_contains "validate: a color that is not a color is reported" "$OUTPUT" "invalid-color"
 
 # A config file that cannot be read is an error, not a silent fall back to the defaults
 mkdir -p "$TMPDIR/cfg-bad"

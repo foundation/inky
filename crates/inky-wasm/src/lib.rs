@@ -116,6 +116,14 @@ pub fn rules() -> String {
     api::rules()
 }
 
+/// The variables of the stylesheet that the `variables` option of `build`
+/// can set, as a JSON array: for each one its `name`, `default`, `group`
+/// and, for some, a `description`.
+#[wasm_bindgen]
+pub fn variables() -> String {
+    api::variables()
+}
+
 /// The files of a build, read by a JavaScript function `(path) => string`.
 /// The function gives the content of the file, or `undefined` or `null`
 /// when there is no such file. It may throw.

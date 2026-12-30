@@ -179,6 +179,54 @@ fn build_options_of_the_wrong_kind_are_refused() {
 }
 
 #[test]
+fn a_build_option_it_does_not_know_is_a_warning() {
+    let built = build(
+        "<p>x</p>",
+        Some(r#"{"dark_mode": false, "framwork_css": "none", "fragment": true}"#),
+    );
+    assert_eq!(built["ok"], true, "{built}");
+    let warnings: Vec<&str> = built["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w.as_str().unwrap())
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            "Unknown build option 'dark_mode'. It was ignored.",
+            "Unknown build option 'framwork_css'. Did you mean 'framework_css'? It was ignored.",
+        ]
+    );
+}
+
+#[test]
+fn every_build_option_and_the_data_are_known() {
+    let built = build(
+        "<p>{{ a }}</p>",
+        Some(
+            r#"{"columns": 12, "hybrid": false, "bulletproof_buttons": false, "inline_css": true,
+                "framework_css": "none", "variables": {}, "components_dir": "components",
+                "fragment": true, "plain_text": false, "disable_rules": [], "data": {"a": "b"}}"#,
+        ),
+    );
+    assert_eq!(built["warnings"], json!([]), "{built}");
+}
+
+#[test]
+fn a_build_that_fails_still_names_the_options_it_does_not_know() {
+    let built = build(
+        "<p>x</p>",
+        Some(r#"{"no_such_option": 1, "variables": {"no-such-variable": "1"}}"#),
+    );
+    assert_eq!(built["ok"], false, "{built}");
+    assert_eq!(
+        built["warnings"][0],
+        "Unknown build option 'no_such_option'. It was ignored."
+    );
+}
+
+#[test]
 fn a_build_accepts_an_empty_list_where_an_object_is_meant() {
     // A language with one array type sends `[]` for "nothing".
     assert_eq!(build("<p>x</p>", Some("[]"))["ok"], true);
@@ -263,6 +311,28 @@ fn migration_details_are_the_html_the_changes_and_the_notes() {
 }
 
 #[test]
+fn the_variables_are_a_list() {
+    let variables = parsed(api::variables());
+    let primary = variables
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["name"] == "primary-color")
+        .expect("primary-color");
+    assert_eq!(
+        *primary,
+        json!({"name": "primary-color", "default": "#1a73b5", "group": "Global"})
+    );
+    let dark = variables
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["name"] == "dark-font-color")
+        .expect("dark-font-color");
+    assert_eq!(dark["description"], "The color of text.");
+}
+
+#[test]
 fn the_components_and_the_rules_are_lists() {
     let components = parsed(api::components());
     assert!(components
@@ -281,4 +351,19 @@ fn the_components_and_the_rules_are_lists() {
         .unwrap()
         .iter()
         .any(|r| r["id"] == "missing-alt"));
+}
+
+#[test]
+fn a_build_can_give_the_leftover_css_apart_from_the_html() {
+    let html = r##"<p>Hello <badge color="#136933">ok</badge></p>"##;
+    let options = r#"{"fragment": true, "framework_css": "components", "separate_css": true, "trim_css": true}"#;
+    let built = build(html, Some(options));
+    assert_eq!(built["ok"], true);
+    assert_eq!(built["warnings"], json!([]));
+    assert!(!built["html"].as_str().unwrap().contains("<style"));
+    let css = built["css"].as_str().expect("css");
+    assert!(!css.contains("small-"), "{css}");
+
+    let together = build(html, Some(r#"{"fragment": true}"#));
+    assert!(together.get("css").is_none());
 }

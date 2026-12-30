@@ -7,6 +7,8 @@ pub mod catalog;
 pub mod color;
 pub mod components;
 pub mod config;
+#[cfg(feature = "pipeline")]
+mod css;
 mod error;
 mod escape;
 pub mod include;

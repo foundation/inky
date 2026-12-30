@@ -341,6 +341,16 @@ pub extern "C" fn inky_rules() -> *mut c_char {
     ffi_result(api::rules)
 }
 
+/// The variables of the stylesheet that the `variables` option of
+/// `inky_build` can set, as a JSON array: for each one its `name`, its
+/// `default` (a value, or an expression that names other variables), its
+/// `group` (`Global`, `Button`, `Dark mode`) and, for some, a `description`.
+/// Caller must free the returned string with inky_free().
+#[no_mangle]
+pub extern "C" fn inky_variables() -> *mut c_char {
+    ffi_result(api::variables)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -710,6 +720,19 @@ mod tests {
         let env = call_validate("<p>x</p>", Some(r#"{"disable": ["nope"]}"#));
         assert_eq!(env["ok"], false);
         assert!(env["error"].as_str().unwrap().contains("nope"));
+    }
+
+    #[test]
+    fn variables_are_listed() {
+        let variables = json_of(inky_variables());
+        let names: Vec<&str> = variables
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["name"].as_str().unwrap())
+            .collect();
+        assert!(names.contains(&"primary-color"), "{names:?}");
+        assert!(names.contains(&"dark-font-color"), "{names:?}");
     }
 
     #[test]

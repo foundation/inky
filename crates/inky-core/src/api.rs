@@ -90,6 +90,13 @@ pub fn rules() -> String {
     list(validate::rules())
 }
 
+/// The variables of the stylesheet that a build can set, as a JSON list:
+/// `name`, `default`, `group` and, for some, `description`.
+#[cfg(feature = "pipeline")]
+pub fn variables() -> String {
+    list(crate::scss::variables())
+}
+
 /// Transform a template and move the CSS of its `<style>` blocks into
 /// `style` attributes. CSS that cannot be inlined is left in its block: the
 /// answer is then the transformed template.
@@ -168,6 +175,9 @@ pub fn build_with_files(
     let data = Fields::of(&value)
         .ok()
         .and_then(|fields| fields.value("data"));
+    // The notes about keys that are not options come first.
+    let unknown = BuildOptions::unknown_keys(&value, &["data"]);
+    let with_unknown = |warnings: &[String]| [unknown.as_slice(), warnings].concat();
 
     // A build does not validate: callers that want the findings ask for them.
     let builder = Builder::new(&options).without_validation();
@@ -176,14 +186,17 @@ pub fn build_with_files(
             let mut envelope = json!({
                 "ok": true,
                 "html": built.html,
-                "warnings": built.warnings,
+                "warnings": with_unknown(&built.warnings),
                 "components": built.components,
             });
+            if let Some(css) = built.css {
+                envelope["css"] = css.into();
+            }
             if let Some(text) = built.plain_text {
                 envelope["text"] = text.into();
             }
             envelope.to_string()
         }
-        Err(e) => fail(&e.to_string(), &e.warnings),
+        Err(e) => fail(&e.to_string(), &with_unknown(&e.warnings)),
     }
 }

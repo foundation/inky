@@ -37,7 +37,6 @@ fn destination(input: &Input, dir: Option<&Path>, output: Option<&Path>) -> Dest
 }
 
 pub fn cmd_build(project: &Project, strict: bool, json: bool) -> Outcome {
-    let builder = project.builder();
     let data = project.data_source()?;
     let output = project.output.as_deref();
     let inputs = Inputs::gather(project.input.as_deref(), output)?;
@@ -45,6 +44,16 @@ pub fn cmd_build(project: &Project, strict: bool, json: bool) -> Outcome {
         return Ok(());
     }
     let dir = inputs.dir.as_deref();
+    let to_files = !json
+        && inputs
+            .items
+            .iter()
+            .all(|input| matches!(destination(input, dir, output), Dest::File(_)));
+    let builder = if to_files {
+        project.builder()
+    } else {
+        project.builder_without_files()
+    };
 
     let mut reporter = Reporter::new(json);
     for input in &inputs.items {
@@ -63,6 +72,9 @@ pub fn cmd_build(project: &Project, strict: bool, json: bool) -> Outcome {
                     util::write_file(&dest, &built.html)?;
                     if let Some(text) = &built.plain_text {
                         util::write_file(&dest.with_extension("txt"), text)?;
+                    }
+                    if let Some(css) = &built.css {
+                        util::write_file(&dest.with_extension("css"), css)?;
                     }
                     written = Some(dest);
                 }

@@ -39,7 +39,7 @@ pub fn cmd_serve(project: Project, host: String, port: u16) -> Outcome {
     }
     let input = std::fs::canonicalize(&input).unwrap_or(input);
 
-    let builder = project.builder();
+    let builder = project.builder_without_files();
 
     // Build all templates into memory
     let templates: Templates = Arc::new(RwLock::new(HashMap::new()));

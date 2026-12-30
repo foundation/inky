@@ -8,11 +8,21 @@
 ////
 
 // Dark mode settings
+
+// The rules for a reader who asks for a dark theme. `false` leaves them
+// out, for an email that has one look only.
+$dark-mode: true !default;
+// The background of the page.
 $dark-body-background: #1a1a1a !default;
+// The background of the container, the wrappers and the `dark-bg` class.
 $dark-container-background: #2d2d2d !default;
+// The color of text.
 $dark-font-color: #f0f0f0 !default;
+// The color of secondary text: subheaders and the author of a quote.
 $dark-muted-color: #a0a0a0 !default;
+// The color of borders: dividers, callouts, cards and quotes.
 $dark-border-color: #444444 !default;
+// The color of links.
 $dark-link-color: #5ab5f7 !default;
 
 // Color scheme meta support
@@ -20,6 +30,7 @@ $dark-link-color: #5ab5f7 !default;
 //   <meta name="color-scheme" content="light dark">
 //   <meta name="supported-color-schemes" content="light dark">
 
+@if $dark-mode {
 @media (prefers-color-scheme: dark) {
   // Body and container backgrounds
   @if $inky-page-styles {
@@ -46,6 +57,20 @@ $dark-link-color: #5ab5f7 !default;
 
   .subheader {
     color: $dark-muted-color!important;
+  }
+
+  // Without the page styles, text has the color of the email around the
+  // component. A component that gets a dark background here sets the color
+  // of its own text, so that the text can be read whatever that email does.
+  @if not $inky-page-styles {
+    .container,
+    .wrapper-inner,
+    th.callout-inner,
+    td.alert-inner {
+      &, h1, h2, h3, h4, h5, h6, p, li, td, th {
+        color: $dark-font-color!important;
+      }
+    }
   }
 
   // Links
@@ -154,6 +179,7 @@ $dark-link-color: #5ab5f7 !default;
   .dark-shown {
     display: block!important;
   }
+}
 }
 
 // Light-only / dark-only visibility helpers (outside media query)

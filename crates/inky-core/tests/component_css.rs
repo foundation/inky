@@ -394,3 +394,159 @@ fn a_fragment_keeps_a_style_block_inside_its_conditional_comment() {
         "{html}"
     );
 }
+
+// --- dark mode ---
+
+/// The rules inside `@media (prefers-color-scheme: dark)`.
+fn dark_rules(css: &str) -> &str {
+    let Some(start) = css.find("@media (prefers-color-scheme: dark){") else {
+        return "";
+    };
+    let body = &css[start..];
+    &body[..body.find("}}").map_or(body.len(), |end| end + 2)]
+}
+
+/// True when a rule of `rules` has `selector` in its selector list and
+/// holds `declaration`.
+fn a_rule_sets(rules: &str, selector: &str, declaration: &str) -> bool {
+    rules.split('}').any(|rule| {
+        let Some((selectors, declarations)) = rule.rsplit_once('{') else {
+            return false;
+        };
+        selectors.split(',').any(|one| one.trim() == selector) && declarations.contains(declaration)
+    })
+}
+
+#[test]
+fn a_component_that_goes_dark_sets_the_color_of_its_own_text() {
+    // Without the page styles the text has the color of the email around
+    // the component, which may be a dark one.
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    let dark = dark_rules(&css);
+    for selector in [
+        "th.callout-inner",
+        "th.callout-inner p",
+        "th.callout-inner h1",
+        "th.callout-inner li",
+        "td.alert-inner",
+        "td.alert-inner p",
+        ".container",
+        ".container td",
+        ".wrapper-inner",
+    ] {
+        assert!(
+            a_rule_sets(dark, selector, "color:#f0f0f0!important"),
+            "{selector}: {dark}"
+        );
+    }
+}
+
+#[test]
+fn the_dark_text_color_follows_its_variable() {
+    let css = css(FrameworkCss::Components, &[("dark-font-color", "#ffeecc")]).unwrap();
+    assert!(a_rule_sets(
+        dark_rules(&css),
+        "th.callout-inner p",
+        "color:#fec!important"
+    ));
+}
+
+#[test]
+fn the_whole_stylesheet_colors_dark_text_through_its_page_rules() {
+    let css = css(FrameworkCss::Full, &[]).unwrap();
+    let dark = dark_rules(&css);
+    assert!(a_rule_sets(dark, "th", "color:#f0f0f0!important"), "{dark}");
+    assert!(!dark.contains("th.callout-inner p"), "{dark}");
+}
+
+#[test]
+fn the_dark_mode_variable_leaves_the_dark_rules_out() {
+    for mode in [FrameworkCss::Full, FrameworkCss::Components] {
+        let on = css(mode, &[]).unwrap();
+        assert!(on.contains("prefers-color-scheme: dark"));
+        let off = css(mode, &[("dark-mode", "false")]).unwrap();
+        assert!(!off.contains("prefers-color-scheme"), "{off}");
+        // Content for dark mode only stays hidden.
+        assert!(off.contains(".dark-shown{display:none}"), "{off}");
+    }
+}
+
+#[test]
+fn a_build_without_dark_mode_gets_no_color_scheme_meta_tags() {
+    let html = build(
+        "<html><head></head><body><container><p>x</p></container></body></html>",
+        PipelineOptions {
+            variables: vec![("dark-mode".to_string(), "false".to_string())],
+            ..PipelineOptions::default()
+        },
+    );
+    assert!(!html.contains("color-scheme"), "{html}");
+}
+
+// --- the list of variables ---
+
+fn variable(name: &str) -> &'static scss::VariableInfo {
+    scss::variables()
+        .iter()
+        .find(|variable| variable.name == name)
+        .unwrap_or_else(|| panic!("no variable {name}"))
+}
+
+#[test]
+fn the_variables_are_listed_with_their_default_and_group() {
+    let primary = variable("primary-color");
+    assert_eq!(primary.default, "#1a73b5");
+    assert_eq!(primary.group, "Global");
+
+    assert_eq!(variable("grid-column-count").group, "Grid");
+    assert_eq!(variable("card-padding").group, "Card");
+    // A default may be another variable, or more than one line long.
+    assert_eq!(variable("body-background").default, "$light-gray");
+    let padding = variable("button-padding");
+    assert!(
+        padding.default.starts_with("( tiny: 4px 8px 4px 8px,"),
+        "{}",
+        padding.default
+    );
+    assert!(!padding.default.contains('\n'));
+}
+
+#[test]
+fn the_dark_mode_variables_say_what_they_color() {
+    let font = variable("dark-font-color");
+    assert_eq!(font.group, "Dark mode");
+    assert_eq!(font.default, "#f0f0f0");
+    assert_eq!(font.description.as_deref(), Some("The color of text."));
+    for name in [
+        "dark-mode",
+        "dark-body-background",
+        "dark-container-background",
+        "dark-muted-color",
+        "dark-border-color",
+        "dark-link-color",
+    ] {
+        assert!(variable(name).description.is_some(), "{name}");
+        assert_eq!(variable(name).group, "Dark mode", "{name}");
+    }
+}
+
+#[test]
+fn a_comment_above_a_variable_is_its_description() {
+    assert_eq!(
+        variable("inky-page-styles").description.as_deref(),
+        Some("Rules for the page itself (html, body) and for plain text elements. The components-only stylesheet turns them off.")
+    );
+    // A heading is not a description.
+    assert_eq!(variable("grid-column-count").description, None);
+}
+
+#[test]
+fn each_variable_is_listed_once_and_can_be_set() {
+    let mut names: Vec<&str> = scss::variables().iter().map(|v| v.name.as_str()).collect();
+    let listed = names.len();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), listed);
+    assert_eq!(names, scss::variable_names());
+    assert!(listed > 140, "{listed}");
+}

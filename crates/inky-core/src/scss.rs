@@ -315,6 +315,26 @@ pub fn compile_css(
     Ok(css.replace(" !important", "!important"))
 }
 
+/// A rule that marks where the SCSS of the author ends and the framework
+/// begins. The author's SCSS is written first, so that it can set the
+/// variables of the framework.
+const BOUNDARY_SCSS: &str = "inky-framework-begins { top: 0; }";
+const BOUNDARY_CSS: &str = "inky-framework-begins{top:0}";
+
+/// Like [`compile_css`], in two parts: the CSS of the author's own SCSS,
+/// and the CSS of the framework.
+pub(crate) fn compile_css_parts(
+    user_scss: &str,
+    mode: FrameworkCss,
+    variables: &[(String, String)],
+) -> Result<(String, String), InkyError> {
+    let css = compile_css(&format!("{user_scss}\n{BOUNDARY_SCSS}"), mode, variables)?;
+    Ok(match css.split_once(BOUNDARY_CSS) {
+        Some((author, framework)) => (author.to_string(), framework.to_string()),
+        None => (String::new(), css),
+    })
+}
+
 /// Turn theme variables into SCSS assignments (`$name: value;`).
 ///
 /// The values become SCSS source, and they may come from a settings screen
@@ -383,40 +403,144 @@ fn value_problem(value: &str) -> Option<String> {
     None
 }
 
-/// The variables the framework stylesheet reads: every `$name` assigned at
-/// the top level of its files.
-pub fn variable_names() -> Vec<&'static str> {
-    static NAMES: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
-        let re = Regex::new(r"(?m)^\$([a-z][a-z0-9-]*)\s*:").unwrap();
-        let mut names: Vec<&'static str> = SCSS_FILES
+/// One variable of the framework stylesheet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
+pub struct VariableInfo {
+    /// The name, without the `$`.
+    pub name: String,
+    /// The default as the stylesheet writes it: a value, or an expression
+    /// that may name other variables (`$light-gray`).
+    pub default: String,
+    /// The part of the stylesheet the variable belongs to: `Global`,
+    /// `Button`, `Dark mode`.
+    pub group: String,
+    /// What the variable is for, when the stylesheet says so.
+    #[cfg_attr(feature = "serialize", serde(skip_serializing_if = "Option::is_none"))]
+    pub description: Option<String>,
+}
+
+/// The variables a build can set: every `$name: value !default` at the top
+/// level of the framework stylesheet, in the order of the stylesheet.
+pub fn variables() -> &'static [VariableInfo] {
+    static VARIABLES: LazyLock<Vec<VariableInfo>> = LazyLock::new(|| {
+        let mut seen = HashSet::new();
+        SCSS_FILES
             .iter()
-            .flat_map(|(_, source)| re.captures_iter(source))
-            .map(|caps| caps.get(1).unwrap().as_str())
-            .collect();
-        names.sort_unstable();
-        names.dedup();
-        names
+            .flat_map(|(path, source)| variables_of(path, source))
+            .filter(|variable| seen.insert(variable.name.clone()))
+            .collect()
     });
-    NAMES.clone()
+    &VARIABLES
+}
+
+/// The names of [`variables`], sorted.
+pub fn variable_names() -> Vec<&'static str> {
+    let mut names: Vec<&'static str> = variables().iter().map(|v| v.name.as_str()).collect();
+    names.sort_unstable();
+    names
+}
+
+/// The `!default` variables of one stylesheet file.
+fn variables_of(path: &str, source: &str) -> Vec<VariableInfo> {
+    static RE_ASSIGNMENT: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^\$([a-z][a-z0-9-]*)\s*:").unwrap());
+    static RE_HEADING: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^//\s*\d+\.\s+(.+)$").unwrap());
+    static RE_SPACE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
+
+    // A file without numbered headings is one group, named after the file.
+    let stem = Path::new(path)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or_default()
+        .trim_start_matches('_')
+        .replace('-', " ");
+    let mut group = stem
+        .chars()
+        .next()
+        .map(|first| first.to_uppercase().collect::<String>() + &stem[first.len_utf8()..])
+        .unwrap_or_default();
+
+    let mut found = Vec::new();
+    // The comment lines directly above the line being read.
+    let mut comment: Vec<&str> = Vec::new();
+    let mut offset = 0;
+    for line in source.split_inclusive('\n') {
+        let start = offset;
+        offset += line.len();
+        let text = line.trim_end();
+        if let Some(heading) = RE_HEADING.captures(text) {
+            group = heading[1].trim().to_string();
+            comment.clear();
+        } else if let Some(note) = text.strip_prefix("//") {
+            // A rule of dashes under a heading, and SassDoc lines, say
+            // nothing about a variable.
+            let note = note.trim();
+            if note.starts_with('/') || note.chars().all(|c| c == '-') {
+                comment.clear();
+            } else {
+                comment.push(note);
+            }
+        } else if let Some(assignment) = RE_ASSIGNMENT.captures(text) {
+            let rest = &source[start + assignment.get(0).unwrap().end()..];
+            let value = &rest[..value_end(rest)];
+            if let Some(default) = value.trim().strip_suffix("!default") {
+                found.push(VariableInfo {
+                    name: assignment[1].to_string(),
+                    default: RE_SPACE.replace_all(default.trim(), " ").into_owned(),
+                    group: group.clone(),
+                    description: (!comment.is_empty()).then(|| comment.join(" ")),
+                });
+            }
+            comment.clear();
+        } else {
+            comment.clear();
+        }
+    }
+    found
+}
+
+/// Where the value of an assignment ends: at its `;`, which is not one
+/// inside brackets.
+fn value_end(rest: &str) -> usize {
+    let mut depth = 0usize;
+    for (at, c) in rest.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            ';' if depth == 0 => return at,
+            _ => {}
+        }
+    }
+    rest.len()
 }
 
 /// Refuse a variable the stylesheet does not have: a misspelled name would
 /// otherwise change nothing, without a word. A name the template's own SCSS
 /// assigns is accepted too.
 fn check_variable_names(variables: &[(String, String)], user_scss: &str) -> Result<(), InkyError> {
-    let known = variable_names();
     for (name, _) in variables {
-        if known.contains(&name.as_str()) || user_scss.contains(&format!("${name}:")) {
+        if user_scss.contains(&format!("${name}:")) {
             continue;
         }
-        let nearest = crate::suggest::nearest(name, &known, 3)
-            .map(|candidate| format!(" Did you mean '{candidate}'?"))
-            .unwrap_or_default();
-        return Err(InkyError::Scss(format!(
-            "The stylesheet has no variable '{name}'.{nearest} The variables are listed in docs/styles.md"
-        )));
+        variable(name).map_err(InkyError::Scss)?;
     }
     Ok(())
+}
+
+/// The variable of that name. When the stylesheet has none, the reason
+/// names the nearest one.
+pub fn variable(name: &str) -> Result<&'static VariableInfo, String> {
+    if let Some(found) = variables().iter().find(|variable| variable.name == name) {
+        return Ok(found);
+    }
+    let nearest = crate::suggest::nearest(name, &variable_names(), 3)
+        .map(|candidate| format!(" Did you mean '{candidate}'?"))
+        .unwrap_or_default();
+    Err(format!(
+        "The stylesheet has no variable '{name}'.{nearest} For the list, run `inky variables` or call variables()"
+    ))
 }
 
 /// Inject compiled CSS into HTML as a `<style>` block.

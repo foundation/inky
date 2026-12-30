@@ -39,6 +39,12 @@ pub struct BuildOptions {
     pub plain_text: bool,
     /// Ids of validation rules to leave out.
     pub disabled_rules: Vec<String>,
+    /// Give the CSS of the `<style>` blocks in [`Built::css`], not in the
+    /// HTML.
+    pub separate_css: bool,
+    /// Leave out the rules of the stylesheet for classes that the email
+    /// does not use.
+    pub trim_css: bool,
 }
 
 impl Default for BuildOptions {
@@ -56,17 +62,55 @@ impl Default for BuildOptions {
             fragment: pipeline.fragment,
             plain_text: false,
             disabled_rules: Vec::new(),
+            separate_css: pipeline.separate_css,
+            trim_css: pipeline.trim_css,
         }
     }
 }
 
+/// The keys that [`BuildOptions::from_json`] reads.
+const KEYS: &[&str] = &[
+    "columns",
+    "hybrid",
+    "bulletproof_buttons",
+    "inline_css",
+    "framework_css",
+    "variables",
+    "components_dir",
+    "fragment",
+    "plain_text",
+    "disable_rules",
+    "separate_css",
+    "trim_css",
+];
+
 impl BuildOptions {
+    /// A note for each key of a JSON object that is not a build option:
+    /// a misspelled option would otherwise change nothing, without a word.
+    /// `also` are keys that the caller reads itself, such as `data`.
+    pub fn unknown_keys(value: &serde_json::Value, also: &[&str]) -> Vec<String> {
+        let known: Vec<&str> = KEYS.iter().chain(also).copied().collect();
+        let Ok(fields) = Fields::of(value) else {
+            return Vec::new();
+        };
+        fields
+            .unknown(&known)
+            .into_iter()
+            .map(|key| {
+                let nearest = crate::suggest::nearest(key, &known, 2)
+                    .map(|name| format!(" Did you mean '{name}'?"))
+                    .unwrap_or_default();
+                format!("Unknown build option '{key}'.{nearest} It was ignored.")
+            })
+            .collect()
+    }
+
     /// The options as a JSON object gives them. A key that is not there
     /// keeps its default. The keys: `columns`, `hybrid`,
     /// `bulletproof_buttons`, `inline_css`, `framework_css` (true or
     /// `"full"`, `"components"`, false or `"none"`), `variables` (an object
     /// of name: value), `components_dir`, `fragment`, `plain_text` and
-    /// `disable_rules`.
+    /// `disable_rules`, `separate_css` and `trim_css`.
     pub fn from_json(value: &serde_json::Value) -> Result<Self, String> {
         let fields = Fields::of(value)?;
         let mut options = Self::default();
@@ -100,6 +144,12 @@ impl BuildOptions {
         if let Some(rules) = fields.list("disable_rules", "rule ids")? {
             options.disabled_rules = rules;
         }
+        if let Some(on) = fields.flag("separate_css")? {
+            options.separate_css = on;
+        }
+        if let Some(on) = fields.flag("trim_css")? {
+            options.trim_css = on;
+        }
         Ok(options)
     }
 
@@ -121,6 +171,8 @@ impl BuildOptions {
             components_dir: self.components_dir.clone(),
             variables: self.variables.clone(),
             fragment: self.fragment,
+            separate_css: self.separate_css,
+            trim_css: self.trim_css,
         }
     }
 
@@ -175,6 +227,9 @@ fn variables(fields: &Fields) -> Result<Option<Vec<(String, String)>>, String> {
 #[non_exhaustive]
 pub struct Built {
     pub html: String,
+    /// The CSS of the `<style>` blocks, when the options ask for it apart
+    /// from the HTML (`separate_css`).
+    pub css: Option<String>,
     /// The plain text version, when the options ask for one.
     pub plain_text: Option<String>,
     /// What validation found, in the template and in the output. Empty when
@@ -266,6 +321,7 @@ impl Builder {
         Ok(Built {
             components: catalog::usage(html, self.config()),
             html: processed.html,
+            css: processed.css,
             plain_text,
             diagnostics,
             warnings: processed.warnings,

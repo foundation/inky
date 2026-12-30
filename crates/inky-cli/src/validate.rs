@@ -26,7 +26,7 @@ pub fn cmd_validate(
     })?;
     project.options.plain_text = false;
     let data = project.data_source()?;
-    let builder = project.builder();
+    let builder = project.builder_without_files();
 
     // `inky validate <project>` checks the project's `src`. Without a path
     // the template is on stdin, also inside a project.

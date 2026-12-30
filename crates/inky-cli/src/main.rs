@@ -104,6 +104,16 @@ enum Commands {
         json: bool,
     },
 
+    /// List the variables of the stylesheet: what `--var` can set
+    Variables {
+        /// Show one variable only
+        name: Option<String>,
+
+        /// Output as JSON (for machine consumption)
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Migrate v1 Inky syntax to v2
     Migrate {
         /// Input file or directory
@@ -203,6 +213,7 @@ fn run(command: Commands) -> Outcome {
             fragment,
         } => validate::cmd_validate(input, json, strict, disable, fragment),
         Commands::Rules { rule, json } => list::cmd_rules(rule, json),
+        Commands::Variables { name, json } => list::cmd_variables(name, json),
         Commands::Components { tag, json } => list::cmd_components(tag, json),
         Commands::Migrate {
             input,

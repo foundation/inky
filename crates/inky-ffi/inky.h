@@ -192,3 +192,12 @@ char *inky_components(void);
  * Caller must free the returned string with inky_free().
  */
 char *inky_rules(void);
+
+/**
+ * The variables of the stylesheet that the `variables` option of
+ * `inky_build` can set, as a JSON array: for each one its `name`, its
+ * `default` (a value, or an expression that names other variables), its
+ * `group` (`Global`, `Button`, `Dark mode`) and, for some, a `description`.
+ * Caller must free the returned string with inky_free().
+ */
+char *inky_variables(void);

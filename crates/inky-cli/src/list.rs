@@ -1,7 +1,9 @@
-//! `inky components` and `inky rules`: what Inky knows, as a list.
+//! `inky components`, `inky rules` and `inky variables`: what Inky knows,
+//! as a list.
 
 use colored::Colorize;
 use inky_core::catalog;
+use inky_core::scss::{self, VariableInfo};
 use inky_core::validate::{self, Severity};
 use inky_core::Config;
 
@@ -106,6 +108,38 @@ pub fn cmd_rules(rule: Option<String>, json: bool) -> Outcome {
         if info.whole_email {
             println!("  Skipped with --fragment.");
         }
+    }
+    Ok(())
+}
+
+/// `inky variables`: list the variables of the stylesheet, or show one.
+pub fn cmd_variables(name: Option<String>, json: bool) -> Outcome {
+    let variables: Vec<&VariableInfo> = match &name {
+        Some(name) => vec![scss::variable(name.trim().trim_start_matches('$'))?],
+        None => scss::variables().iter().collect(),
+    };
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&variables).unwrap());
+        return Ok(());
+    }
+    let mut group = "";
+    for variable in variables {
+        if variable.group != group {
+            group = &variable.group;
+            println!("{}", group.bold());
+        }
+        println!(
+            "  {} {}",
+            variable.name.cyan(),
+            format!("[default: {}]", variable.default).dimmed()
+        );
+        if let Some(description) = &variable.description {
+            println!("    {description}");
+        }
+    }
+    if name.is_none() {
+        println!("\nSet one with `--var name=value`, or under `variables` in inky.config.json.");
     }
     Ok(())
 }

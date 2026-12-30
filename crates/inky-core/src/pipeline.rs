@@ -27,6 +27,13 @@ pub struct PipelineOptions {
     /// The template is a part of an email, not a whole email: the output
     /// gets no `<html>`, `<head>` or `<body>` around it.
     pub fragment: bool,
+    /// Take the `<style>` blocks out of the HTML and give their CSS in
+    /// [`Processed::css`]: a host that puts a fragment in its own page
+    /// places the CSS itself.
+    pub separate_css: bool,
+    /// Leave out the rules of the stylesheet for classes that the email
+    /// does not use.
+    pub trim_css: bool,
 }
 
 impl Default for PipelineOptions {
@@ -37,6 +44,8 @@ impl Default for PipelineOptions {
             components_dir: "components".to_string(),
             variables: Vec::new(),
             fragment: false,
+            separate_css: false,
+            trim_css: false,
         }
     }
 }
@@ -44,6 +53,9 @@ impl Default for PipelineOptions {
 #[derive(Debug)]
 pub struct Processed {
     pub html: String,
+    /// The CSS of the `<style>` blocks, when the options ask for it apart
+    /// from the HTML.
+    pub css: Option<String>,
     pub warnings: Vec<String>,
     /// The template with its layout, includes and custom components
     /// resolved and its data merged: the whole email as Inky source. The
@@ -137,18 +149,41 @@ impl Pipeline {
 
         let assembled = html.clone();
 
+        // A table or an image that the author wrote keeps the look of the
+        // email around it: see `css::for_generated_markup`. In a `<style>`
+        // block the rules give way to the CSS of the host as they are.
+        let own_markup =
+            self.options.framework_css == FrameworkCss::Components && self.options.inline_css;
+
         if self.options.framework_css != FrameworkCss::None {
             let (cleaned, user_scss, scss_warnings) =
                 scss::extract_scss_sources_with_files(&html, files);
             warnings.extend(scss_warnings);
             html = cleaned;
 
-            let css = scss::compile_css(
+            let (author_css, css) = scss::compile_css_parts(
                 &user_scss,
                 self.options.framework_css,
                 &self.options.variables,
             )
             .map_err(|e| fail(e, &mut warnings))?;
+            let css = if self.options.trim_css {
+                // The classes are those of the output, so the components
+                // are transformed once to read them.
+                let used = crate::css::classes_in(&self.inky.transform(&html));
+                crate::css::trim(&css, &used)
+            } else {
+                css
+            };
+            // Without the page styles, the rules for bare tags are for the
+            // markup of the components only.
+            let css = if own_markup {
+                html = crate::css::mark_own_markup(&html);
+                crate::css::for_generated_markup(&css)
+            } else {
+                css
+            };
+            let css = format!("{author_css}{css}");
 
             html = scss::inject_css_into_html(&html, &css);
             html = inject_color_scheme_meta(&html);
@@ -164,6 +199,11 @@ impl Pipeline {
         } else {
             self.inky.transform(&html)
         };
+        let result = if own_markup {
+            crate::css::unmark_own_markup(&result)
+        } else {
+            result
+        };
 
         let result = if self.options.fragment {
             unwrap_page(&result)
@@ -178,8 +218,16 @@ impl Pipeline {
         let result = collapse_closing_tags(&result);
         let html = collapse_blank_lines(&result);
 
+        let (html, css) = if self.options.separate_css {
+            let (without, css) = crate::css::take_style_blocks(&html);
+            (collapse_blank_lines(&without), Some(css))
+        } else {
+            (html, None)
+        };
+
         Ok(Processed {
             html,
+            css,
             warnings,
             assembled,
         })

@@ -59,7 +59,20 @@ pub struct BuildFlags {
     /// <head> or <body>, and the rules for a whole email are skipped
     #[arg(long)]
     pub fragment: bool,
+
+    /// Leave out the rules of the stylesheet for classes the email does
+    /// not use
+    #[arg(long)]
+    pub trim_css: bool,
+
+    /// Write the CSS that inlining leaves over to a .css file beside each
+    /// HTML file, not into the HTML
+    #[arg(long)]
+    pub separate_css: bool,
 }
+
+/// The names of the fields of [`Paths`].
+const PATH_KEYS: &[&str] = &["src", "dist", "data", "components"];
 
 /// The keys of `inky.config.json` that say where things are. The other
 /// keys are build options: see [`BuildOptions::from_json`].
@@ -80,6 +93,8 @@ fn parse_config(content: &str) -> Result<(Paths, BuildOptions), String> {
     let value: serde_json::Value = serde_json::from_str(content).map_err(|e| e.to_string())?;
     let paths = Paths::deserialize(&value).map_err(|e| e.to_string())?;
     let options = BuildOptions::from_json(&value)?;
+    // A misspelled key would otherwise change nothing, without a word.
+    crate::report::print_warnings(&BuildOptions::unknown_keys(&value, PATH_KEYS));
     Ok((paths, options))
 }
 
@@ -203,6 +218,8 @@ impl Project {
             options.bulletproof_buttons = true;
         }
         options.fragment |= flags.fragment;
+        options.trim_css |= flags.trim_css;
+        options.separate_css |= flags.separate_css;
         options.disabled_rules.extend(flags.disable);
         options
             .validate_options()
@@ -231,6 +248,15 @@ impl Project {
 
     pub fn builder(&self) -> Builder {
         Builder::new(&self.options)
+    }
+
+    /// The builder of a command that writes no files: the CSS that
+    /// `separate_css` would put in a file of its own stays in the HTML.
+    pub fn builder_without_files(&self) -> Builder {
+        Builder::new(&BuildOptions {
+            separate_css: false,
+            ..self.options.clone()
+        })
     }
 
     pub fn data_source(&self) -> Result<DataSource, String> {

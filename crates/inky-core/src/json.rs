@@ -31,6 +31,17 @@ impl<'a> Fields<'a> {
         }
     }
 
+    /// The keys that are not in `known`, in the order of the object.
+    #[cfg(feature = "pipeline")]
+    pub(crate) fn unknown(&self, known: &[&str]) -> Vec<&'a str> {
+        self.0
+            .into_iter()
+            .flat_map(|map| map.keys())
+            .map(String::as_str)
+            .filter(|key| !known.contains(key))
+            .collect()
+    }
+
     /// The value of a key. A key that is `null` is a key that is not there.
     pub(crate) fn value(&self, key: &str) -> Option<&'a Value> {
         self.0?.get(key).filter(|value| !value.is_null())
