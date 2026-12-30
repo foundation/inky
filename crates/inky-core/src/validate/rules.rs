@@ -162,7 +162,7 @@ static RULES: &[Rule] = &[
     whole_email(source_rule(
         "missing-container",
         Warning,
-        "The email has no <container>, so its content is not centered.",
+        "The email has no <container> and no layout table of its own, so its content is as wide as the window and is not centered.",
         "Wrap the content in <container>, or validate the template as a fragment.",
         source::check_missing_container,
     )),

@@ -355,6 +355,9 @@ pub(crate) fn check_column_size(ctx: &SourceContext) -> Vec<Diagnostic> {
 pub(crate) fn check_missing_container(ctx: &SourceContext) -> Vec<Diagnostic> {
     let tag = &ctx.config.components.container;
     let doc = ctx.whole().doc_without_raw();
+    if has_its_own_layout(doc, &ctx.config.components) {
+        return vec![];
+    }
     if let Ok(sel) = Selector::parse(tag) {
         if doc.select(&sel).next().is_none() {
             return vec![Diagnostic::warning(
@@ -367,6 +370,27 @@ pub(crate) fn check_missing_container(ctx: &SourceContext) -> Vec<Diagnostic> {
         }
     }
     vec![]
+}
+
+/// True when the page has a layout table that the author wrote: a host puts
+/// Inky tags into a page of its own, and that table sets the width of the
+/// email as a `<container>` does.
+///
+/// Two tables are not a layout: `table.body`, the page table of an Inky
+/// email, which is as wide as the window, and a table inside a component,
+/// which is content.
+fn has_its_own_layout(doc: &Html, names: &crate::config::ComponentNames) -> bool {
+    let components = names.all_tags();
+    let tables = Selector::parse("table").unwrap();
+    doc.select(&tables).any(|table| {
+        let is_page_table = table.value().classes().any(|class| class == "body");
+        let in_a_component = table.ancestors().any(|node| {
+            node.value()
+                .as_element()
+                .is_some_and(|el| components.contains(&el.name()))
+        });
+        !is_page_table && !in_a_component
+    })
 }
 
 /// Run `check` on every element with the given tag name, in document order,

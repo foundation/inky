@@ -445,3 +445,54 @@ fn an_attribute_that_takes_a_name_is_not_a_color_attribute() {
     let diags = run(html, &ValidateOptions::default());
     assert!(find(&diags, "invalid-color").is_empty());
 }
+
+// --- a page with a layout of its own ---
+
+fn missing_container(html: &str) -> usize {
+    let diags =
+        validate::validate_source_with(html, &Config::default(), &ValidateOptions::default());
+    find(&diags, "missing-container").len()
+}
+
+#[test]
+fn a_page_with_a_layout_table_of_its_own_needs_no_container() {
+    // A host that puts Inky tags into its own page: the table sets the width.
+    let html = concat!(
+        "<html><body><table width=\"600\" align=\"center\"><tr><td>",
+        "<callout>Your order has shipped.</callout>",
+        "<button href=\"https://example.com\">Track it</button>",
+        "</td></tr></table></body></html>",
+    );
+    assert_eq!(missing_container(html), 0);
+}
+
+#[test]
+fn the_page_table_of_an_inky_email_is_not_a_layout_of_its_own() {
+    // The starter layout of `inky init`: only a <container> sets the width.
+    let html = concat!(
+        "<html><body><table class=\"body\"><tr><td class=\"center\" align=\"center\">",
+        "<row><column>Hello</column></row>",
+        "</td></tr></table></body></html>",
+    );
+    assert_eq!(missing_container(html), 1);
+}
+
+#[test]
+fn a_table_inside_a_component_is_not_a_layout_of_its_own() {
+    let html = concat!(
+        "<html><body><row><column>",
+        "<table><tr><td>Item</td><td>$5</td></tr></table>",
+        "</column></row></body></html>",
+    );
+    assert_eq!(missing_container(html), 1);
+}
+
+#[test]
+fn a_layout_table_inside_the_page_table_counts() {
+    let html = concat!(
+        "<html><body><table class=\"body\"><tr><td>",
+        "<table class=\"wrap\" width=\"600\"><tr><td><callout>Hi</callout></td></tr></table>",
+        "</td></tr></table></body></html>",
+    );
+    assert_eq!(missing_container(html), 0);
+}

@@ -241,7 +241,7 @@ There is one finding for each element, so three images without `alt` give three 
 | `insecure-link` | warning | Links using `http://` instead of `https://` |
 | `bad-shortlink` | warning | URL shorteners that get blocked (bit.ly, youtu.be, t.co, etc.) |
 | `mailto-in-button` | warning | `mailto:` href on a `<button>` component |
-| `missing-container` | warning | No `<container>` element (skipped with `--fragment`) |
+| `missing-container` | warning | No `<container>` element, so nothing sets the width of the email. A page with a layout table of its own is not reported. (skipped with `--fragment`) |
 | `missing-lang` | warning | `<html>` without a `lang` attribute (skipped with `--fragment`) |
 | `missing-preheader` | warning | No preheader text (skipped with `--fragment`) |
 | `gmail-clipping` | warning/error | HTML approaching or exceeding Gmail's 102KB clip limit |

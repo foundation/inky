@@ -53,7 +53,7 @@ v1 names still work in v2: `<columns>` for `<column>` and `<h-line>` for `<divid
 
 Say which one you are building. The two are different.
 
-A whole email has a `<container>`, a preheader and an unsubscribe link, and the result is a full page with `<html>` and `<body>`.
+A whole email has a `<container>`, a preheader and an unsubscribe link, and the result is a full page with `<html>` and `<body>`. A page with a layout table of its own, where Inky tags sit in the HTML of a host, needs no `<container>`.
 
 A fragment is a part of an email that another system wraps, such as the body of a message that a CMS puts in its own layout. Build and validate it as a fragment:
 
