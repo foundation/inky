@@ -15,6 +15,11 @@ $callout-background-warning: color.scale($warning-color, $lightness: $callout-ba
 $callout-background-alert: color.scale($alert-color, $lightness: $callout-background-fade) !default;
 
 table.callout {
+  @if $callout-radius != 0 {
+    // The border of a cell has square corners in a table with collapsed
+    // borders.
+    border-collapse: separate;
+  }
   margin-bottom: $callout-margin-bottom;
   Margin-bottom: $callout-margin-bottom;
 }
@@ -22,11 +27,14 @@ table.callout {
 th.callout-inner {
   width: 100%;
   border: $callout-border;
-  padding-top: $callout-padding;
-  padding-right: $callout-padding;
-  padding-bottom: $callout-padding;
-  padding-left: $callout-padding;
+  padding-top: inky-side($callout-padding, top);
+  padding-right: inky-side($callout-padding, right);
+  padding-bottom: inky-side($callout-padding, bottom);
+  padding-left: inky-side($callout-padding, left);
   background: $callout-background;
+  @if $callout-radius != 0 {
+    border-radius: $callout-radius;
+  }
 
   &.primary {
     background: $callout-background-primary;

@@ -1,6 +1,7 @@
 // Inky Email Framework
 // foundation.get.foundation
 // Licensed under MIT Open Source
+@use "sass:list";
 @use "sass:math";
 
 /// Calculates a percentage value for a grid column width.
@@ -18,4 +19,25 @@
 /// @returns {number} A pixel width value.
 @function zf-grid-calc-px($columnNumber, $totalColumns, $containerWidth) {
   @return (math.div($containerWidth, $totalColumns) * $columnNumber - $global-gutter);
+}
+
+/// One side of a value that is written like the `padding` shorthand: one
+/// value for every side, two for vertical and horizontal, three, or four.
+/// A property that is set for one side at a time takes its value from here,
+/// so that a variable such as `$callout-padding` can be `14px 16px`.
+/// @param {list} $value - One to four lengths.
+/// @param {string} $side - `top`, `right`, `bottom` or `left`.
+/// @returns {number} The length of that side.
+@function inky-side($value, $side) {
+  $count: list.length($value);
+  @if $side == top {
+    @return list.nth($value, 1);
+  } @else if $side == right {
+    @return list.nth($value, if($count > 1, 2, 1));
+  } @else if $side == bottom {
+    @return list.nth($value, if($count > 2, 3, 1));
+  } @else if $side == left {
+    @return list.nth($value, if($count > 3, 4, if($count > 1, 2, 1)));
+  }
+  @error "inky-side: the side is top, right, bottom or left, not #{$side}";
 }

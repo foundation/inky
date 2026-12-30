@@ -30,6 +30,23 @@ span {
   }
 }
 
+// A column is a cell around a table. The class is on the outer cell, and the
+// text is in the cell of the table inside it, which has an alignment of its
+// own.
+th.columns {
+  &.text-center > table > tbody > tr > th {
+    text-align: center;
+  }
+
+  &.text-left > table > tbody > tr > th {
+    text-align: left;
+  }
+
+  &.text-right > table > tbody > tr > th {
+    text-align: right;
+  }
+}
+
 span.text-center {
   display: block;
   width: 100%;
@@ -52,6 +69,19 @@ span.text-center {
   }
 
   .small-text-right {
+    text-align: right!important;
+  }
+
+  // The cell of the content of a column, as above.
+  th.columns.small-text-center > table > tbody > tr > th {
+    text-align: center!important;
+  }
+
+  th.columns.small-text-left > table > tbody > tr > th {
+    text-align: left!important;
+  }
+
+  th.columns.small-text-right > table > tbody > tr > th {
     text-align: right!important;
   }
 }

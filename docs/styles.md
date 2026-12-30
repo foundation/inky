@@ -267,8 +267,9 @@ $button-font-size: (
 |----------|---------|-------------|
 | `$callout-background` | `$white` | Default callout background |
 | `$callout-background-fade` | `85%` | How much to lighten colored callouts |
-| `$callout-padding` | `10px` | Callout padding |
+| `$callout-padding` | `10px` | Callout padding. One to four values, as the CSS `padding` property: `14px 16px` is 14 pixels above and below and 16 on each side |
 | `$callout-padding-small` | `$callout-padding` | Callout padding on small screens |
+| `$callout-radius` | `0` | Corner radius. `0` is square |
 | `$callout-margin-bottom` | `$global-margin` | Space below callouts |
 | `$callout-border` | `1px solid (darkened background)` | Default callout border |
 | `$callout-border-primary` | `1px solid (darkened primary)` | Primary callout border |
@@ -291,7 +292,7 @@ $button-font-size: (
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `$menu-item-padding` | `10px` | Menu item padding |
+| `$menu-item-padding` | `10px` | Menu item padding. One to four values, as the CSS `padding` property. The right side of an item is `$menu-item-gutter` |
 | `$menu-item-gutter` | `10px` | Space between menu items |
 | `$menu-item-color` | `$primary-color` | Menu item link color |
 

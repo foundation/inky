@@ -1125,3 +1125,186 @@ fn right_to_left_puts_the_rule_of_a_quote_on_the_right() {
     // The color the author gave is the color of the rule on either side.
     assert!(style.contains("border-color:#ff0000"), "{style}");
 }
+
+// --- A padding of more than one value ---
+
+fn with_variables(html: &str, variables: &[(&str, &str)]) -> String {
+    build(
+        html,
+        PipelineOptions {
+            variables: variables
+                .iter()
+                .map(|(name, value)| (name.to_string(), value.to_string()))
+                .collect(),
+            ..PipelineOptions::default()
+        },
+    )
+}
+
+fn has_all(style: &str, declarations: &[&str]) -> bool {
+    let found: Vec<&str> = style.split(';').map(str::trim).collect();
+    declarations.iter().all(|d| found.contains(d))
+}
+
+#[test]
+fn a_callout_keeps_its_default_padding_on_each_side() {
+    let html = with_variables("<callout>Hi</callout>", &[]);
+    let style = style_of(&html, "callout-inner");
+    assert!(
+        has_all(
+            style,
+            &[
+                "padding-top:10px",
+                "padding-right:10px",
+                "padding-bottom:10px",
+                "padding-left:10px"
+            ]
+        ),
+        "{style}"
+    );
+}
+
+#[test]
+fn a_callout_padding_of_two_values_is_vertical_and_horizontal() {
+    let html = with_variables("<callout>Hi</callout>", &[("callout-padding", "14px 16px")]);
+    let style = style_of(&html, "callout-inner");
+    assert!(
+        has_all(
+            style,
+            &[
+                "padding-top:14px",
+                "padding-right:16px",
+                "padding-bottom:14px",
+                "padding-left:16px"
+            ]
+        ),
+        "{style}"
+    );
+}
+
+#[test]
+fn a_callout_padding_of_three_and_four_values_goes_to_the_sides_as_in_css() {
+    let html = with_variables(
+        "<callout>Hi</callout>",
+        &[("callout-padding", "1px 2px 3px")],
+    );
+    let style = style_of(&html, "callout-inner");
+    assert!(
+        has_all(
+            style,
+            &[
+                "padding-top:1px",
+                "padding-right:2px",
+                "padding-bottom:3px",
+                "padding-left:2px"
+            ]
+        ),
+        "{style}"
+    );
+    let html = with_variables(
+        "<callout>Hi</callout>",
+        &[("callout-padding", "1px 2px 3px 4px")],
+    );
+    let style = style_of(&html, "callout-inner");
+    assert!(
+        has_all(
+            style,
+            &[
+                "padding-top:1px",
+                "padding-right:2px",
+                "padding-bottom:3px",
+                "padding-left:4px"
+            ]
+        ),
+        "{style}"
+    );
+}
+
+#[test]
+fn a_menu_item_padding_of_two_values_is_vertical_and_horizontal() {
+    let css = css(FrameworkCss::Full, &[("menu-item-padding", "4px 12px")]).unwrap();
+    assert!(!css.contains(":4px 12px"), "a side got both values");
+    // The right side of an item is the gutter to the next one.
+    assert!(
+        css.contains(
+            "th.menu-item{padding-top:4px;padding-right:10px;padding-bottom:4px;padding-left:12px}"
+        ),
+        "the sides of a menu item are not 4px, 10px, 4px and 12px"
+    );
+}
+
+// --- Round corners on a callout ---
+
+#[test]
+fn a_callout_is_square_by_default() {
+    let html = with_variables("<callout>Hi</callout>", &[]);
+    assert!(!style_of(&html, "callout-inner").contains("border-radius"));
+    assert!(!style_of(&html, "callout").contains("border-collapse:separate"));
+}
+
+#[test]
+fn a_callout_gets_round_corners_through_a_variable() {
+    let html = with_variables("<callout>Hi</callout>", &[("callout-radius", "6px")]);
+    let cell = style_of(&html, "callout-inner");
+    assert!(cell.contains("border-radius:6px"), "{cell}");
+    // The border of a cell has square corners in a table with collapsed
+    // borders.
+    let table = style_of(&html, "callout");
+    assert!(table.contains("border-collapse:separate"), "{table}");
+    assert!(!table.contains("border-collapse:collapse"), "{table}");
+}
+
+// --- A text alignment class on a column ---
+
+/// The inline style of the cell that holds the content of the first column.
+fn column_content_style(html: &str) -> &str {
+    let outer = html.find("columns first last\"").expect("a column");
+    let table = outer
+        + html[outer..]
+            .find("<table")
+            .expect("the table of the column");
+    let cell = table + html[table..].find("<th").expect("the cell of the column");
+    let tag = &html[cell..cell + html[cell..].find('>').unwrap()];
+    let start = tag.find("style=\"").expect("a style") + 7;
+    &tag[start..start + tag[start..].find('"').unwrap()]
+}
+
+#[test]
+fn the_text_of_a_column_is_left_by_default() {
+    let html = with_variables("<row><column>Pro</column></row>", &[]);
+    let style = column_content_style(&html);
+    assert!(style.contains("text-align:left"), "{style}");
+    assert!(
+        !style.contains("width:"),
+        "this is not the cell of the content: {style}"
+    );
+}
+
+#[test]
+fn a_text_alignment_class_on_a_column_aligns_its_text() {
+    for (class, align) in [
+        ("text-right", "text-align:right"),
+        ("text-center", "text-align:center"),
+    ] {
+        for mode in [FrameworkCss::Full, FrameworkCss::Components] {
+            let html = build(
+                &format!(r#"<row><column class="{class}">Pro</column></row>"#),
+                PipelineOptions {
+                    framework_css: mode,
+                    ..PipelineOptions::default()
+                },
+            );
+            let style = column_content_style(&html);
+            assert!(style.contains(align), "{class}: {style}");
+        }
+    }
+}
+
+#[test]
+fn a_small_text_alignment_class_on_a_column_reaches_its_text() {
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    assert!(
+        css.contains("th.columns.small-text-center>table>tbody>tr>th{text-align:center!important}"),
+        "no rule for the cell of a column with small-text-center"
+    );
+}

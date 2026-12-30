@@ -11,10 +11,10 @@ table.menu {
 
   td.menu-item,
   th.menu-item {
-    padding-top: $menu-item-padding;
+    padding-top: inky-side($menu-item-padding, top);
     padding-#{$global-right}: $menu-item-gutter;
-    padding-bottom: $menu-item-padding;
-    padding-#{$global-left}: $menu-item-padding;
+    padding-bottom: inky-side($menu-item-padding, bottom);
+    padding-#{$global-left}: inky-side($menu-item-padding, left);
 
     a {
       color: $menu-item-color;
@@ -26,10 +26,10 @@ table.menu {
 table.menu.vertical {
   td.menu-item,
   th.menu-item {
-    padding-top: $menu-item-padding;
+    padding-top: inky-side($menu-item-padding, top);
     padding-#{$global-right}: 0;
-    padding-bottom: $menu-item-padding;
-    padding-#{$global-left}: $menu-item-padding;
+    padding-bottom: inky-side($menu-item-padding, bottom);
+    padding-#{$global-left}: inky-side($menu-item-padding, left);
     display: block;
 
     a {
@@ -43,7 +43,7 @@ table.menu.vertical {
     table.menu.vertical {
       td.menu-item,
       th.menu-item {
-        padding-#{$global-left}: $menu-item-padding;
+        padding-#{$global-left}: inky-side($menu-item-padding, left);
       }
     }
   }

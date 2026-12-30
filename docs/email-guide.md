@@ -294,6 +294,8 @@ Combine them for responsive alignment:
 </column>
 ```
 
+On a `<column>`, the class aligns the text of the column. On a paragraph or a heading, it aligns that element only.
+
 ### Clients that ignore media queries
 - **Gmail app on Android** (renders the desktop/large breakpoint)
 - **Gmail IMAP** on some third-party clients

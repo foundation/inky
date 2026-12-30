@@ -431,6 +431,8 @@ A highlighted content box.
 <callout color="primary">Important message here.</callout>
 ```
 
+A callout is square. Give it round corners with the variable `$callout-radius`, and change its padding with `$callout-padding`, which takes one to four values as the CSS `padding` property. See the [callout variables](styles.md#callouts).
+
 Output:
 
 ```html
