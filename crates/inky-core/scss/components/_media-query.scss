@@ -1,12 +1,35 @@
 // Inky Email Framework
 // get.foundation/inky/
 // Licensed under MIT Open Source
+@use "sass:math";
 
 ////
 /// @group media-query
 ////
 
+// Without the page in front of them, the rules for the grid name the tags
+// of the components, as the rules of the grid itself do. A class alone
+// could be one of the host's own.
+$small-container: if($inky-page-styles, 'table.body .container', 'table.container');
+$small-columns: if(
+  $inky-page-styles,
+  'table.body .columns, table.body .column',
+  'td.columns, td.column, th.columns, th.column'
+);
+$small-text-pad-right: if(
+  $inky-page-styles,
+  'table.body .right-text-pad, table.body .text-pad-right',
+  'td.right-text-pad, th.right-text-pad, td.text-pad-right, th.text-pad-right'
+);
+$small-text-pad-left: if(
+  $inky-page-styles,
+  'table.body .left-text-pad, table.body .text-pad-left',
+  'td.left-text-pad, th.left-text-pad, td.text-pad-left, th.text-pad-left'
+);
+
 @media only screen and (max-width: #{$global-breakpoint}) {
+  // These two are for every image and every `<center>` of the page, so
+  // they keep the page: a host's own images are not Inky's to resize.
   table.body img {
     width: auto;
     height: auto;
@@ -16,27 +39,58 @@
     min-width: 0!important;
   }
 
-  table.body .container {
+  #{$small-container} {
     width: $global-width-small!important;
   }
 
   //If it supports border-box, why not? Am I right?
   //Also, by default pad that to the global-gutter variable
-  table.body .columns,
-  table.body .column {
-    height: auto!important;
-    box-sizing: border-box;
-    padding-left: $global-gutter-small!important;
-    padding-right: $global-gutter-small!important;
+  @if $global-gutter-outer == $global-gutter {
+    #{$small-columns} {
+      height: auto!important;
+      box-sizing: border-box;
+      padding-left: $global-gutter-small!important;
+      padding-right: $global-gutter-small!important;
+    }
+  } @else {
+    // The outside of a row has its own gutter. Columns that stay side by
+    // side keep half a gutter towards each other, and a column that is a
+    // line of its own has the outer gutter on both sides.
+    #{$small-columns} {
+      height: auto!important;
+      box-sizing: border-box;
+      padding-left: math.div($global-gutter-small, 2)!important;
+      padding-right: math.div($global-gutter-small, 2)!important;
+    }
+
+    #{$inky-page}td.columns.first,
+    #{$inky-page}td.column.first,
+    #{$inky-page}th.columns.first,
+    #{$inky-page}th.column.first {
+      padding-left: $global-gutter-outer!important;
+    }
+
+    #{$inky-page}td.columns.last,
+    #{$inky-page}td.column.last,
+    #{$inky-page}th.columns.last,
+    #{$inky-page}th.column.last {
+      padding-right: $global-gutter-outer!important;
+    }
+
+    #{$inky-page}td.columns.small-#{$grid-column-count},
+    #{$inky-page}td.column.small-#{$grid-column-count},
+    #{$inky-page}th.columns.small-#{$grid-column-count},
+    #{$inky-page}th.column.small-#{$grid-column-count} {
+      padding-left: $global-gutter-outer!important;
+      padding-right: $global-gutter-outer!important;
+    }
   }
 
   // Collpased columns have no gutter.
-  .collapse {
-    table.body & > tbody > tr > .columns,
-    table.body & > tbody > tr > .column {
-      padding-left: 0!important;
-      padding-right: 0!important;
-    }
+  #{$inky-page}.collapse > tbody > tr > .columns,
+  #{$inky-page}.collapse > tbody > tr > .column {
+    padding-left: 0!important;
+    padding-right: 0!important;
   }
 
   // Basic grid rules
@@ -59,26 +113,24 @@
   }
 
   @for $i from 1 through ($grid-column-count - 1) {
-    table.body td.small-offset-#{$i},
-    table.body th.small-offset-#{$i} {
+    #{$inky-page}td.small-offset-#{$i},
+    #{$inky-page}th.small-offset-#{$i} {
       //1.5 takes in effect a whole empty cell.
       margin-left: zf-grid-calc-pct($i, $grid-column-count)!important;
       Margin-left: zf-grid-calc-pct($i, $grid-column-count)!important;
     }
   }
 
-  table.body table.columns td.expander,
-  table.body table.columns th.expander {
+  #{$inky-page}table.columns td.expander,
+  #{$inky-page}table.columns th.expander {
     display: none!important;
   }
 
-  table.body .right-text-pad,
-  table.body .text-pad-right {
+  #{$small-text-pad-right} {
     padding-left: $text-padding!important;
   }
 
-  table.body .left-text-pad,
-  table.body .text-pad-left {
+  #{$small-text-pad-left} {
     padding-right: $text-padding!important;
   }
 

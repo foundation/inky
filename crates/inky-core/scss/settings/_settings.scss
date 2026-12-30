@@ -37,6 +37,11 @@ $global-width: 580px !default;
 $global-width-small: 95% !default;
 $global-gutter: 16px !default;
 $global-gutter-small: $global-gutter !default;
+// The space on the outside of a row: left of its first column and right
+// of its last one. In a whole email it is the space at the sides of the
+// container. The components-only stylesheet has none, because the email
+// around it has its own.
+$global-gutter-outer: if($inky-page-styles, $global-gutter, 0) !default;
 $body-background: $light-gray !default;
 $container-background: $white !default;
 $global-padding: 16px !default;

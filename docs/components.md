@@ -48,6 +48,8 @@ Creates a horizontal row of columns.
 |-----------|---------|-------------|
 | `class` | -- | Additional CSS classes. `collapse` removes the gutters between columns |
 
+A row has a gutter between its columns and one on its outside, left of the first column and right of the last. The variable `$global-gutter-outer` sets the outer one. With the [component styles](styles.md#component-styles-only) it is `0`, so the columns line up with the content around them.
+
 Use `class="collapse"` when you need columns to touch edge-to-edge (e.g., side-by-side images with no gap):
 
 ```html

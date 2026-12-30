@@ -2,6 +2,12 @@
 // foundation.get.foundation
 // Licensed under MIT Open Source
 
+// The page of an Inky email is `table.body`, and some rules ask for it. A
+// host with a layout of its own has no such table, so the components-only
+// stylesheet leaves the page out of these selectors: there the rules would
+// never apply.
+$inky-page: if($inky-page-styles, 'table.body ', '');
+
 .wrapper {
   width: 100%;
 }

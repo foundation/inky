@@ -638,3 +638,205 @@ fn each_variable_is_listed_once_and_can_be_set() {
     assert_eq!(names, scss::variable_names());
     assert!(listed > 140, "{listed}");
 }
+
+// --- the grid in a layout that is not Inky's ---
+//
+// The page of an Inky email is `table.body`. A host with a layout of its
+// own has no such table, so the components-only stylesheet cannot ask for
+// it: a rule that does never applies there.
+
+/// Two columns that stack on a phone.
+const TWO_COLUMNS: &str = r#"<!doctype html><html><head><title>t</title></head><body><row><columns small="12" large="6">a</columns><columns small="12" large="6">b</columns></row></body></html>"#;
+
+fn components(variables: &[(&str, &str)]) -> PipelineOptions {
+    PipelineOptions {
+        framework_css: FrameworkCss::Components,
+        trim_css: true,
+        variables: variables
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect(),
+        ..PipelineOptions::default()
+    }
+}
+
+#[test]
+fn in_a_layout_that_is_not_inky_s_a_row_has_no_gutter_on_its_outside() {
+    let html = build(TWO_COLUMNS, components(&[]));
+    // The host has its own space at the sides. The gap between the
+    // columns stays: 8px on each side of it.
+    let first = style_of(&html, "small-12 large-6 columns first");
+    assert!(first.contains("padding-left:0"), "{first}");
+    assert!(first.contains("padding-right:8px"), "{first}");
+    let last = style_of(&html, "small-12 large-6 columns last");
+    assert!(last.contains("padding-left:8px"), "{last}");
+    assert!(last.contains("padding-right:0"), "{last}");
+}
+
+#[test]
+fn stacked_columns_line_up_with_the_content_around_them() {
+    let html = build(TWO_COLUMNS, components(&[]));
+    // On a phone each column is a line of its own, so it has no space at
+    // its sides, whatever it has side by side.
+    assert!(
+        html.contains("td.columns.small-12,th.columns.small-12{padding-left:0!important;padding-right:0!important}"),
+        "{html}"
+    );
+}
+
+#[test]
+fn columns_side_by_side_on_a_phone_keep_the_gap_between_them() {
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    for rule in [
+        "td.columns,td.column,th.columns,th.column{height:auto!important;box-sizing:border-box;padding-left:8px!important;padding-right:8px!important}",
+        "td.columns.first,td.column.first,th.columns.first,th.column.first{padding-left:0!important}",
+        "td.columns.last,td.column.last,th.columns.last,th.column.last{padding-right:0!important}",
+    ] {
+        assert!(css.contains(rule), "{rule}");
+    }
+}
+
+#[test]
+fn a_whole_email_keeps_the_gutter_on_the_outside_of_a_row() {
+    let html = build(TWO_COLUMNS, PipelineOptions::default());
+    let first = style_of(&html, "small-12 large-6 columns first");
+    assert!(first.contains("padding-left:16px"), "{first}");
+    assert!(first.contains("padding-right:8px"), "{first}");
+    let last = style_of(&html, "small-12 large-6 columns last");
+    assert!(last.contains("padding-left:8px"), "{last}");
+    assert!(last.contains("padding-right:16px"), "{last}");
+}
+
+#[test]
+fn the_outer_gutter_is_a_variable_in_both_stylesheets() {
+    // A host that wants the gutter back.
+    let html = build(TWO_COLUMNS, components(&[("global-gutter-outer", "16px")]));
+    let first = style_of(&html, "small-12 large-6 columns first");
+    assert!(first.contains("padding-left:16px"), "{first}");
+    assert!(
+        html.contains("td.columns,th.columns{height:auto!important;box-sizing:border-box;padding-left:16px!important;padding-right:16px!important}"),
+        "{html}"
+    );
+
+    // A whole email whose container has its own padding.
+    let html = build(
+        TWO_COLUMNS,
+        PipelineOptions {
+            variables: vec![("global-gutter-outer".to_string(), "0".to_string())],
+            ..PipelineOptions::default()
+        },
+    );
+    let first = style_of(&html, "small-12 large-6 columns first");
+    assert!(first.contains("padding-left:0"), "{first}");
+    assert!(first.contains("padding-right:8px"), "{first}");
+    assert!(
+        html.contains("table.body td.columns.small-12,"),
+        "the phone rule must outweigh `table.body .columns`: {html}"
+    );
+}
+
+#[test]
+fn the_outer_gutter_is_listed_with_what_it_is_for() {
+    let variable = variable("global-gutter-outer");
+    assert_eq!(variable.group, "Global");
+    assert_eq!(variable.default, "if($inky-page-styles, $global-gutter, 0)");
+    assert!(variable.description.is_some());
+}
+
+#[test]
+fn a_collapsed_row_and_an_offset_follow_the_outer_gutter() {
+    let css_of = |mode| css(mode, &[]).unwrap();
+    let css = css_of(FrameworkCss::Components);
+    // 580 / 12 * 6 - 16 = 274. A collapsed first column takes the half
+    // gutter of its inner side and no outer gutter: 274 + 8.
+    assert!(css.contains("th.large-6.last{width:282px}"));
+    // An offset of 1 on a first column: one empty column (32.33 + 16)
+    // and no outer gutter.
+    assert!(
+        css.contains(
+            "td.large-offset-1.first,th.large-offset-1.first{padding-left:48.3333333333px}"
+        ),
+        "no offset rule for a first column"
+    );
+
+    let full = css_of(FrameworkCss::Full);
+    assert!(full.contains("th.large-6.last{width:298px}"));
+    assert!(!full.contains("td.large-offset-1.first,th.large-offset-1.first{"));
+}
+
+#[test]
+fn the_components_stylesheet_asks_for_the_page_table_only_for_the_page() {
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    let mut left = css.as_str();
+    while let Some(at) = left.find("table.body") {
+        left = &left[at + "table.body".len()..];
+        // The table itself, and the rules for every image and every
+        // `<center>` of the page.
+        assert!(
+            left.starts_with('{') || left.starts_with(" img{") || left.starts_with(" center{"),
+            "table.body{}",
+            &left[..left.len().min(80)]
+        );
+    }
+    // The grid's rule for a column inside a column.
+    assert!(!css.contains(".body .column"), "{css}");
+}
+
+#[test]
+fn the_phone_rules_of_the_components_stylesheet_name_the_components() {
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    for rule in [
+        "table.container{width:95%!important}",
+        ".collapse>tbody>tr>.columns,.collapse>tbody>tr>.column{padding-left:0!important;padding-right:0!important}",
+        "td.small-offset-6,th.small-offset-6{margin-left:50%!important;Margin-left:50%!important}",
+        "table.columns td.expander,table.columns th.expander{display:none!important}",
+        "td.right-text-pad,th.right-text-pad,td.text-pad-right,th.text-pad-right{padding-left:10px!important}",
+        "td.left-text-pad,th.left-text-pad,td.text-pad-left,th.text-pad-left{padding-right:10px!important}",
+        "{table.container .show-for-large{display:none!important;",
+        "{table.container .hide-for-large,table.container .row.hide-for-large{display:table!important;",
+    ] {
+        assert!(css.contains(rule), "{rule}");
+    }
+}
+
+#[test]
+fn the_whole_stylesheet_keeps_its_rules_for_the_page_table() {
+    let css = css(FrameworkCss::Full, &[]).unwrap();
+    for rule in [
+        "table.body .columns,table.body .column{height:auto!important;",
+        "table.body .container{width:95%!important}",
+        "table.body .collapse>tbody>tr>.columns,",
+        "table.body td.small-offset-6,table.body th.small-offset-6{",
+        "table.body table.columns td.expander,",
+        "table.body .right-text-pad,table.body .text-pad-right{",
+        "table.body table.container .show-for-large{",
+    ] {
+        assert!(css.contains(rule), "{rule}");
+    }
+    assert!(!css.contains("td.columns,td.column,th.columns,th.column{height:auto"));
+    // Stacked or not, every column of a whole email has the same sides.
+    assert!(!css.contains(".small-12{padding-left"));
+}
+
+#[test]
+fn a_row_inside_a_column_has_widths_in_percent_in_any_layout() {
+    let nested = r#"<row><columns large="12"><row><columns large="6" class="inner">a</columns><columns large="6">b</columns></row></columns></row>"#;
+    let in_a_host = build(
+        nested,
+        PipelineOptions {
+            fragment: true,
+            framework_css: FrameworkCss::Components,
+            ..PipelineOptions::default()
+        },
+    );
+    let in_an_inky_page = build(
+        &format!(
+            r#"<html><head></head><body><table class="body"><tr><td>{nested}</td></tr></table></body></html>"#
+        ),
+        PipelineOptions::default(),
+    );
+    for html in [&in_a_host, &in_an_inky_page] {
+        let style = style_of(html, "inner small-12 large-6 columns first");
+        assert!(style.contains("width:50%"), "{style}");
+    }
+}

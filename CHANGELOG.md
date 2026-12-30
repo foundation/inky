@@ -4,9 +4,18 @@ All notable changes to the Inky project will be documented in this file.
 
 ## Unreleased
 
+### Added
+
+- **The variable `$global-gutter-outer` sets the space on the outside of a row**: left of its first column and right of its last one. The default is `$global-gutter` (16 pixels) in the full stylesheet, so a whole email does not change. Set it to `0` for an email whose container has its own padding. On a small screen, a column that is a line of its own gets this space on both sides.
+
+### Changed
+
+- **With the component styles (`framework_css: "components"`), a row has no gutter on its outside.** The first column has no padding on its left and the last one none on its right. Before, each had 16 pixels there, on top of the space that the email around them has at its sides, so the columns did not line up with the text around them. The gutter between two columns is 16 pixels as before. On a small screen, a stacked column has no padding at its sides, and two columns that stay side by side have 16 pixels between them, where they had 32. To get the outer gutter back, set the variable `global-gutter-outer` to `16px`.
+
 ### Fixed
 
 - **With CSS inlining, the CSS that cannot be inlined is in the `<head>` of a whole email.** The `<style>` block with the media queries and the dark mode rules is at the end of the `<head>`. Before, it was moved to the end of the `<body>`, so that it did not count against the 102 KB that Gmail shows before it clips an email. But Gmail reads a `<style>` block in the `<head>` and not one in the `<body>`, so in Gmail the rules for small screens were lost: the columns did not stack on a phone, and the rules of a layout for a phone did not apply. A fragment has no `<head>`, so its block still comes after its markup. A host that puts a fragment into a page of its own should take the CSS out with `separate_css` and put it into the `<head>` of that page.
+- **With the component styles (`framework_css: "components"`), the grid's rules for a small screen work in a layout that is not Inky's.** These rules asked for `table.body`, the page table of an Inky email, which a host's own layout does not have. So they never applied there: stacked columns did not line up, because each kept the padding it has side by side. The component styles now leave the page table out of these rules: the space of stacked columns, the small width of a `<container>`, collapsed rows, the `small-offset` classes, `show-for-large` and `hide-for-large` inside a `<container>`, and the widths in percent of a row inside a column. The rules name the tags of the components (`th.columns`, `table.container`), so a class of the host with the same name is not touched. The full stylesheet is the same as before, byte for byte.
 
 ## 2.0.0-beta.13
 

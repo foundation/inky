@@ -73,6 +73,10 @@ inky build part.inky --fragment --components-css
 | Components | `--components-css` | `"components"` | Grid and components, no page or typography rules |
 | None | `--no-framework-css` | `false` or `"none"` | No Inky styles |
 
+**The grid works in a layout that is not Inky's.** The full stylesheet writes the rules for a small screen for `table.body`, the page table of an Inky email. A layout of your own has no such table, so the component styles leave it out: columns stack, a `<container>` gets its small width, and a row inside a column has widths in percent. The class `show-for-large` hides its element on a small screen only inside a `<container>`, in both modes.
+
+**A row has no gutter on its outside.** In a whole email, the first column of a row has a gutter on its left and the last one on its right. That is the space at the sides of the `<container>`, and all content is in columns, so it lines up. A layout of your own has its own space at the sides and content that is not in a column. So with the component styles a row has no outer gutter, and its columns line up with the text around them, side by side and stacked. The gutter between the columns stays. To get the outer gutter back, set the variable `global-gutter-outer` to `16px`. To remove it from a whole email, set it to `0`.
+
 **Your own tables and images keep their look.** With the component styles and CSS inlining, the rules for bare `table`, `tr`, `td`, `th` and `img` tags go to the markup that the components write, and not to a table or an image that you wrote. This also holds for one inside a `<column>` or a `<callout>`. So a detail table in a receipt gets no `padding:0` or `text-align:left` in its `style` attributes, and the CSS of the email around it decides how it looks. A class of the framework on your own tag, such as `text-right`, still works. With the full stylesheet, every table gets these rules, as before. Without inlining, the rules stay in the `<style>` block as ordinary rules, which the CSS of the host can override.
 
 ### The CSS that is left over
@@ -109,6 +113,7 @@ Two options are for a host that puts the result into a page of its own.
 | `$global-width-small` | `95%` | Width on small screens |
 | `$global-gutter` | `16px` | Gutter between columns |
 | `$global-gutter-small` | `$global-gutter` | Gutter on small screens |
+| `$global-gutter-outer` | `$global-gutter`, and `0` with the component styles | Space on the outside of a row: left of its first column and right of its last one |
 | `$global-padding` | `16px` | Default padding |
 | `$global-margin` | `16px` | Default margin |
 | `$global-radius` | `3px` | Default border radius |
