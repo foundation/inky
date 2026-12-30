@@ -340,6 +340,7 @@ Dark mode styles are included automatically when you override any of these varia
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `$dark-mode` | `true` | `false` leaves every dark mode rule out, for an email that has one look only |
+| `$dark-mode-outlook` | `true` | `false` leaves out the copy of the dark rules for the dark mode of Outlook.com and the Outlook apps |
 | `$dark-body-background` | `#1a1a1a` | Dark mode page background |
 | `$dark-container-background` | `#2d2d2d` | Dark mode container background |
 | `$dark-font-color` | `#f0f0f0` | Dark mode text color |
@@ -348,5 +349,19 @@ Dark mode styles are included automatically when you override any of these varia
 | `$dark-link-color` | `#5ab5f7` | Dark mode link color |
 
 With the component styles only, the text around a component has the color of the email that holds it. A component that gets a dark background (container, wrapper, callout, alert) therefore sets the color of its own text to `$dark-font-color` and of its links to `$dark-link-color`, so the text can be read whatever that email does. A button keeps the color of its own text.
+
+### The dark mode of Outlook
+
+Outlook.com and the Outlook apps for iOS, Android and macOS have a dark mode of their own, which can be on while the system is light. They change the colors of an email themselves and mark what they changed with the attributes `data-ogsc` (text color) and `data-ogsb` (background). The stylesheet has its dark rules a second time for these attributes, so the email gets the dark colors you chose and not the ones Outlook works out:
+
+```css
+@media screen {
+  [data-ogsc] .container, [data-ogsb] .container { background: #2d2d2d !important; }
+}
+```
+
+The attribute stands alone, before the selector. Outlook does not read an attribute that is joined to a class (`.container[data-ogsc]`). The rules are inside `@media screen`, because CSS inlining keeps only the rules that are inside an at-rule.
+
+These rules add about 3 KB to the CSS that is left over. `--var dark-mode-outlook=false` leaves them out and keeps the other dark rules. With the component styles only, the copy does not repeat the text colors that a component sets for itself: Outlook has made that text light already.
 
 When the email around your part has no dark look, turn the dark rules off: `--var dark-mode=false`, or `"variables": {"dark-mode": "false"}`.

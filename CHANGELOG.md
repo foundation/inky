@@ -6,6 +6,7 @@ All notable changes to the Inky project will be documented in this file.
 
 ### Added
 
+- **The dark rules also apply in the dark mode of Outlook.com and the Outlook apps.** These clients change the colors of an email themselves, also when the system is light, and mark what they changed with `data-ogsc` and `data-ogsb`. The stylesheet has its dark rules a second time for these attributes, so the email gets the dark colors of the theme. This adds about 3 KB to the CSS that is left over. The variable `$dark-mode-outlook` set to `false` leaves the copy out.
 - Validation rule `missing-lang`: the `<html>` tag has no `lang` attribute, so a screen reader cannot tell which language to read the email in. It is a rule for a whole email. The layout of `inky init` has `lang="en"`.
 - **The variable `$global-gutter-outer` sets the space on the outside of a row**: left of its first column and right of its last one. The default is `$global-gutter` (16 pixels) in the full stylesheet, so a whole email does not change. Set it to `0` for an email whose container has its own padding. On a small screen, a column that is a line of its own gets this space on both sides.
 

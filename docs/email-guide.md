@@ -340,6 +340,8 @@ Clients with dark mode support:
 - Gmail (partial — adjusts colors automatically)
 - Yahoo Mail
 
+Outlook.com and the Outlook apps also have a dark mode of their own, which changes the colors of an email and marks what it changed with `data-ogsc` and `data-ogsb`. Inky's dark rules are in the stylesheet a second time for these attributes. See [The dark mode of Outlook](styles.md#the-dark-mode-of-outlook).
+
 Key tips:
 - Use transparent PNGs for logos so they work on both light and dark backgrounds.
 - Test with both color schemes.

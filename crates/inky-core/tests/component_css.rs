@@ -840,3 +840,127 @@ fn a_row_inside_a_column_has_widths_in_percent_in_any_layout() {
         assert!(style.contains("width:50%"), "{style}");
     }
 }
+
+// --- Outlook's own dark mode ---
+//
+// Outlook.com and the Outlook apps have a dark mode of their own, which
+// can be on while the system is light. They mark what they recolor with
+// `data-ogsc` (text) and `data-ogsb` (background).
+
+/// The rules for what Outlook has recolored.
+fn outlook_dark_rules(css: &str) -> &str {
+    let marker = "@media screen{[data-ogsc] ";
+    let Some(start) = css.find(marker) else {
+        return "";
+    };
+    let rules = &css[start..];
+    let end = rules.find("}}").map_or(rules.len(), |end| end + 2);
+    &rules[..end]
+}
+
+#[test]
+fn the_dark_rules_also_apply_where_outlook_recolors_the_email() {
+    for mode in [FrameworkCss::Full, FrameworkCss::Components] {
+        let css = css(mode, &[]).unwrap();
+        let outlook = outlook_dark_rules(&css);
+        for rule in [
+            "[data-ogsc] .container,[data-ogsb] .container{background-color:#2d2d2d!important}",
+            "[data-ogsc] table.card,[data-ogsb] table.card{border-color:#444!important}",
+            "[data-ogsc] .dark-hidden,[data-ogsb] .dark-hidden{display:none!important}",
+        ] {
+            assert!(outlook.contains(rule), "{rule}: {outlook}");
+        }
+    }
+}
+
+#[test]
+fn outlook_s_dark_rules_are_the_same_rules_as_the_other_dark_rules() {
+    let css = css(FrameworkCss::Full, &[]).unwrap();
+    let count = |rules: &str| rules.matches("!important").count();
+    assert!(count(dark_rules(&css)) > 20);
+    assert_eq!(count(outlook_dark_rules(&css)), count(dark_rules(&css)));
+}
+
+#[test]
+fn outlook_s_dark_rules_leave_the_text_of_a_component_to_outlook() {
+    // Without the page styles, a component that goes dark sets the color
+    // of its own text. Outlook has made that text light already, and the
+    // rule is the longest of all, so it is not repeated.
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    assert!(a_rule_sets(
+        dark_rules(&css),
+        ".container h1",
+        "color:#f0f0f0!important"
+    ));
+    let outlook = outlook_dark_rules(&css);
+    assert!(!outlook.contains(".container h1"), "{outlook}");
+    assert!(
+        outlook.len() < dark_rules(&css).len() * 2,
+        "{}",
+        outlook.len()
+    );
+}
+
+#[test]
+fn outlook_s_dark_rules_use_the_attribute_alone() {
+    // Outlook does not read an attribute selector that is joined to a
+    // class (`.body[data-ogsb]`): it must stand alone.
+    let css = css(FrameworkCss::Full, &[]).unwrap();
+    let outlook = outlook_dark_rules(&css);
+    assert!(outlook.contains("[data-ogsb] "));
+    let mut left = outlook;
+    while let Some(at) = left.find("[data-ogs") {
+        let before = left[..at].chars().last();
+        assert!(
+            matches!(before, Some('{' | ',' | '}')),
+            "{}",
+            &left[..at + 12]
+        );
+        assert!(
+            left[at..].starts_with("[data-ogsc] ") || left[at..].starts_with("[data-ogsb] "),
+            "{}",
+            &left[at..at + 20]
+        );
+        left = &left[at + 1..];
+    }
+}
+
+#[test]
+fn outlook_s_dark_rules_are_still_there_after_inlining() {
+    // Inlining keeps only the rules inside an at-rule.
+    let html = build(
+        r#"<html lang="en"><head></head><body><container><callout>Hi</callout></container></body></html>"#,
+        PipelineOptions::default(),
+    );
+    assert!(
+        html.contains(
+            "[data-ogsc] .container,[data-ogsb] .container{background-color:#2d2d2d!important}"
+        ),
+        "{html}"
+    );
+}
+
+#[test]
+fn outlook_s_dark_rules_can_be_turned_off() {
+    let alone = css(FrameworkCss::Full, &[("dark-mode-outlook", "false")]).unwrap();
+    assert!(!alone.contains("data-ogs"));
+    assert!(alone.contains("@media (prefers-color-scheme: dark){"));
+
+    let none = css(FrameworkCss::Full, &[("dark-mode", "false")]).unwrap();
+    assert!(!none.contains("data-ogs"));
+    assert!(!none.contains("prefers-color-scheme"));
+}
+
+#[test]
+fn outlook_s_dark_rules_keep_only_the_classes_in_use() {
+    let html = build(
+        r#"<html lang="en"><head></head><body><container>Hi</container></body></html>"#,
+        PipelineOptions {
+            framework_css: FrameworkCss::Components,
+            trim_css: true,
+            ..PipelineOptions::default()
+        },
+    );
+    assert!(html.contains("[data-ogsc] .container,"), "{html}");
+    assert!(!html.contains("table.card"), "{html}");
+}

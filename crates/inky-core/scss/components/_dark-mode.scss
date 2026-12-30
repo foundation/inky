@@ -24,14 +24,24 @@ $dark-muted-color: #a0a0a0 !default;
 $dark-border-color: #444444 !default;
 // The color of links.
 $dark-link-color: #5ab5f7 !default;
+// The dark rules also for the dark mode of Outlook.com and the Outlook
+// apps, which can be on while the system is light. `false` leaves these
+// rules out and keeps the others.
+$dark-mode-outlook: true !default;
 
 // Color scheme meta support
 // Add these meta tags to your <head> for client support:
 //   <meta name="color-scheme" content="light dark">
 //   <meta name="supported-color-schemes" content="light dark">
 
-@if $dark-mode {
-@media (prefers-color-scheme: dark) {
+// The rules for a dark theme. They are used twice: for a reader whose
+// system asks for one, and for what Outlook has recolored.
+//
+// `$component-text: false` leaves out the text colors that a component
+// sets for itself without the page styles. Outlook has made that text
+// light already, and the rule is long: four components times every text
+// element.
+@mixin inky-dark-rules($component-text: true) {
   // Body and container backgrounds
   @if $inky-page-styles {
     .body,
@@ -62,7 +72,7 @@ $dark-link-color: #5ab5f7 !default;
   // Without the page styles, text has the color of the email around the
   // component. A component that gets a dark background here sets the color
   // of its own text, so that the text can be read whatever that email does.
-  @if not $inky-page-styles {
+  @if $component-text and not $inky-page-styles {
     .container,
     .wrapper-inner,
     th.callout-inner,
@@ -186,6 +196,25 @@ $dark-link-color: #5ab5f7 !default;
     display: block!important;
   }
 }
+
+@if $dark-mode {
+  @media (prefers-color-scheme: dark) {
+    @include inky-dark-rules;
+  }
+
+  // Outlook.com and the Outlook apps mark what they recolor with
+  // `data-ogsc` (text) and `data-ogsb` (background). The attribute stands
+  // alone in the selector: Outlook does not read one that is joined to a
+  // class. The rules are inside a media query because CSS inlining keeps
+  // only the rules of an at-rule.
+  @if $dark-mode-outlook {
+    @media screen {
+      [data-ogsc],
+      [data-ogsb] {
+        @include inky-dark-rules($component-text: false);
+      }
+    }
+  }
 }
 
 // Light-only / dark-only visibility helpers (outside media query)
