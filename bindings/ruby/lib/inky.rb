@@ -79,19 +79,29 @@ module Inky
     extern "char* inky_rules()"
     extern "char* inky_version()"
     extern "char* inky_build(const char*, const char*, const char*)"
+    extern "char* inky_last_error()"
     extern "void inky_free(char*)"
   end
 
-  # Copy and free a char* result from libinky. A null pointer signals an
-  # internal engine error (or null input).
-  def self.string_result(ptr)
-    raise Error, "inky native call failed (null result)" if ptr.null?
+  # Copy and free a char* from libinky. nil for a null pointer.
+  def self.take_string(ptr)
+    return nil if ptr.null?
 
     begin
-      ptr.to_s
+      ptr.to_s.force_encoding(Encoding::UTF_8)
     ensure
       Native.inky_free(ptr)
     end
+  end
+  private_class_method :take_string
+
+  # Copy and free a char* result from libinky. A null pointer is a failure:
+  # the error has the reason the library gives.
+  def self.string_result(ptr)
+    result = take_string(ptr)
+    return result unless result.nil?
+
+    raise Error, take_string(Native.inky_last_error) || "inky native call failed (null result)"
   end
   private_class_method :string_result
 
@@ -129,19 +139,13 @@ module Inky
   # @param html [String] Inky template HTML with MiniJinja tags such as {{ name }}
   # @param data_json [String] The data as a JSON string
   # @return [String] Transformed HTML with the data merged in and CSS inlined
-  # @raise [Inky::Error] The data is not valid JSON, or the template has a syntax error
+  # @raise [Inky::Error] The data is not valid JSON, or the template has a
+  #   syntax error. The message is the reason.
   def self.transform_with_data(html, data_json)
     check_html!(html)
     raise TypeError, "data_json must be a String, got #{data_json.class}" unless data_json.is_a?(String)
 
-    ptr = Native.inky_transform_with_data(html, data_json)
-    # The library gives no result when it cannot merge, and no reason.
-    if ptr.null?
-      raise Error, "inky could not merge the data: the data is not valid JSON, " \
-                   "or the template has a syntax error"
-    end
-
-    string_result(ptr)
+    string_result(Native.inky_transform_with_data(html, data_json))
   end
 
   # Transform Inky HTML into hybrid output (divs, with ghost tables for Outlook).

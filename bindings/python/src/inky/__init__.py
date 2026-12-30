@@ -110,6 +110,9 @@ def _get_lib():
     _lib.inky_build.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p]
     _lib.inky_build.restype = ctypes.c_void_p
 
+    _lib.inky_last_error.argtypes = []
+    _lib.inky_last_error.restype = ctypes.c_void_p
+
     _lib.inky_free.argtypes = [ctypes.c_void_p]
     _lib.inky_free.restype = None
 
@@ -145,16 +148,27 @@ class BuildResult:
     components: list[dict] = field(default_factory=list)
 
 
-def _call_str(fn, *args) -> str:
-    """Call a native char*-returning function; copy, free, and decode it."""
-    lib = _get_lib()
-    ptr = fn(*args)
+def _take_str(ptr) -> str | None:
+    """Copy, free, and decode a native char*. None for a null pointer."""
     if not ptr:
-        raise InkyError("inky native call failed (null result)")
+        return None
     try:
         return ctypes.string_at(ptr).decode("utf-8")
     finally:
-        lib.inky_free(ptr)
+        _get_lib().inky_free(ptr)
+
+
+def _call_str(fn, *args) -> str:
+    """Call a native char*-returning function; copy, free, and decode it.
+
+    No result is a failure: the error has the reason the library gives.
+    """
+    lib = _get_lib()
+    result = _take_str(fn(*args))
+    if result is None:
+        reason = _take_str(lib.inky_last_error())
+        raise InkyError(reason or "inky native call failed (null result)")
+    return result
 
 
 def transform(html: str, columns: int = 12) -> str:
@@ -198,20 +212,13 @@ def transform_with_data(html: str, data_json: str) -> str:
         Transformed HTML with the data merged in and CSS inlined.
 
     Raises:
-        InkyError: The data is not valid JSON, or the template has a syntax error.
+        InkyError: The data is not valid JSON, or the template has a syntax
+            error. The message is the reason.
     """
     lib = _get_lib()
-    ptr = lib.inky_transform_with_data(html.encode("utf-8"), data_json.encode("utf-8"))
-    # The library gives no result when it cannot merge, and no reason.
-    if not ptr:
-        raise InkyError(
-            "inky could not merge the data: the data is not valid JSON, "
-            "or the template has a syntax error"
-        )
-    try:
-        return ctypes.string_at(ptr).decode("utf-8")
-    finally:
-        lib.inky_free(ptr)
+    return _call_str(
+        lib.inky_transform_with_data, html.encode("utf-8"), data_json.encode("utf-8")
+    )
 
 
 def transform_hybrid(html: str) -> str:

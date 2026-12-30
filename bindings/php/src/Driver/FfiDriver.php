@@ -274,15 +274,9 @@ class FfiDriver implements DriverInterface
 
     public function transformWithData(string $html, string $dataJson): string
     {
-        $ptr = $this->ffi->inky_transform_with_data($html, $dataJson);
-        // The library gives no result when it cannot merge, and no reason.
-        if ($ptr === null || FFI::isNull($ptr)) {
-            throw new RuntimeException(
-                'inky could not merge the data: the data is not valid JSON, or the template has a syntax error'
-            );
-        }
-
-        return $this->stringResult($ptr);
+        // No result when the data is not JSON or the template cannot be
+        // parsed: stringResult() throws with the reason the library gives.
+        return $this->stringResult($this->ffi->inky_transform_with_data($html, $dataJson));
     }
 
     public function transformHybrid(string $html): string
@@ -342,6 +336,22 @@ class FfiDriver implements DriverInterface
     }
 
     /**
+     * Why the last call gave no result, or null when the library has no reason.
+     */
+    private function lastError(): ?string
+    {
+        $ptr = $this->ffi->inky_last_error();
+        if ($ptr === null || FFI::isNull($ptr)) {
+            return null;
+        }
+        try {
+            return FFI::string($ptr);
+        } finally {
+            $this->ffi->inky_free($ptr);
+        }
+    }
+
+    /**
      * Call an FFI function that takes a single string arg and returns a string.
      */
     private function callAndFree(string $fn, string $input): string
@@ -350,15 +360,15 @@ class FfiDriver implements DriverInterface
     }
 
     /**
-     * Copy and free a char* result. A null result signals an internal
-     * engine error (or null input).
+     * Copy and free a char* result. A null result is a failure: the
+     * exception has the reason the library gives.
      *
      * @param mixed $ptr CData pointer returned by libinky
      */
     private function stringResult($ptr): string
     {
         if ($ptr === null || FFI::isNull($ptr)) {
-            throw new RuntimeException('inky native call failed (null result)');
+            throw new RuntimeException($this->lastError() ?? 'inky native call failed (null result)');
         }
         try {
             return FFI::string($ptr);

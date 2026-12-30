@@ -42,6 +42,7 @@ char *inky_transform_inline(const char *input);
  * Returns null if any argument is null, if `data_json` is not valid JSON,
  * if the template cannot be parsed or rendered, or if an internal error
  * occurs: a template that was not merged is never returned as the result.
+ * `inky_last_error` gives the reason.
  * Caller must free the returned string with inky_free().
  *
  * # Safety
@@ -138,6 +139,18 @@ char *inky_build(const char *input, const char *base_path, const char *options_j
  * Caller must free the returned string with inky_free().
  */
 char *inky_version(void);
+
+/**
+ * Why the last call on this thread returned null: data that is not valid
+ * JSON, a template that cannot be parsed, an argument that is null, or an
+ * internal error. Returns null when that call did not fail.
+ *
+ * The reason belongs to the thread that made the call. Ask for it on the
+ * same thread, before the next call that returns a result. `inky_free`,
+ * `inky_version` and this function leave it as it is.
+ * Caller must free the returned string with inky_free().
+ */
+char *inky_last_error(void);
 
 /**
  * Free a string returned by any inky_* function.

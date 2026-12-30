@@ -233,15 +233,15 @@ assert_true("data merge fills the link", 'href="https://example.com"' in result)
 assert_true("data merge fills the text", "Click" in result)
 assert_true("data merge leaves no blanks", "{{" not in result)
 
-for name, html, data in [
-    ("bad data is an error", "<p>{{ name }}</p>", "{not json"),
-    ("a bad template is an error", "<p>{% if %}</p>", "{}"),
+for name, html, data, reason in [
+    ("bad data is an error with the reason", "<p>{{ name }}</p>", "{not json", "Invalid data JSON:"),
+    ("a bad template is an error with the reason", "<p>{% if %}</p>", "{}", "Template parse error:"),
 ]:
     try:
         inky.transform_with_data(html, data)
         assert_true(name, False)
     except inky.InkyError as e:
-        assert_true(name, "could not merge the data" in str(e), str(e))
+        assert_true(name, str(e).startswith(reason), str(e))
 
 result = inky.transform_hybrid("<container><row><column>Content</column></row></container>")
 assert_true("hybrid has ghost tables for Outlook", "<!--[if mso]>" in result)

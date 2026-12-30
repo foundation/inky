@@ -230,14 +230,14 @@ assert_true "data merge fills the text", result.include?("Click")
 assert_true "data merge leaves no blanks", !result.include?("{{")
 
 [
-  ["bad data is an error", "<p>{{ name }}</p>", "{not json"],
-  ["a bad template is an error", "<p>{% if %}</p>", "{}"],
-].each do |name, html, data|
+  ["bad data is an error with the reason", "<p>{{ name }}</p>", "{not json", "Invalid data JSON:"],
+  ["a bad template is an error with the reason", "<p>{% if %}</p>", "{}", "Template parse error:"],
+].each do |name, html, data, reason|
   begin
     Inky.transform_with_data(html, data)
     assert_true name, false
   rescue Inky::Error => e
-    assert_true name, e.message.include?("could not merge the data"), e.message
+    assert_true name, e.message.start_with?(reason), e.message
   end
 end
 
@@ -248,6 +248,14 @@ assert_true "hybrid keeps the content", result.include?("Content")
 result = Inky.to_plain_text('<h1>Welcome</h1><p>Hello <a href="https://example.com">there</a></p>')
 assert_true "plain text keeps the words and the link", result.include?("Hello there (https://example.com)")
 assert_true "plain text has no tags", !result.include?("<")
+
+# --- text encoding ---
+
+puts "encoding:"
+
+result = Inky.transform("<p>Caf\u00e9</p>")
+assert_equal "a result is UTF-8 text", result.encoding, Encoding::UTF_8
+assert_true "a result joins with other text", ("\u00fc " + result).include?("Caf\u00e9")
 
 # --- Summary ---
 

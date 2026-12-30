@@ -4,9 +4,32 @@
 //! code, so every language gets the same answer.
 
 use inky_core::{api, migrate, Config, Inky, OutputMode};
+use std::cell::RefCell;
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+
+thread_local! {
+    /// Why the last call on this thread gave no result. See [`inky_last_error`].
+    static LAST_ERROR: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Give no result, and keep the reason for [`inky_last_error`].
+fn fail(reason: impl Into<String>) -> *mut c_char {
+    LAST_ERROR.with(|last| *last.borrow_mut() = Some(reason.into()));
+    std::ptr::null_mut()
+}
+
+/// What a panic said.
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
+    if let Some(text) = payload.downcast_ref::<&str>() {
+        text
+    } else if let Some(text) = payload.downcast_ref::<String>() {
+        text
+    } else {
+        "no message"
+    }
+}
 
 /// Read a C string argument. Returns None if the pointer is null.
 /// Invalid UTF-8 is replaced with U+FFFD rather than rejected.
@@ -26,17 +49,22 @@ unsafe fn arg_str(ptr: *const c_char) -> Option<String> {
 
 /// Run `f`, catching panics so they cannot unwind across the FFI boundary
 /// (which would abort the host process). Returns null on panic, and when
-/// `f` has no answer.
-fn ffi_try<F: FnOnce() -> Option<String>>(f: F) -> *mut c_char {
+/// `f` fails: [`inky_last_error`] then gives the reason. A call that works
+/// clears the reason of an earlier one.
+fn ffi_try<F: FnOnce() -> Result<String, String>>(f: F) -> *mut c_char {
     match catch_unwind(AssertUnwindSafe(f)) {
-        Ok(Some(s)) => CString::new(s).unwrap_or_default().into_raw(),
-        Ok(None) | Err(_) => std::ptr::null_mut(),
+        Ok(Ok(s)) => {
+            LAST_ERROR.with(|last| *last.borrow_mut() = None);
+            CString::new(s).unwrap_or_default().into_raw()
+        }
+        Ok(Err(reason)) => fail(reason),
+        Err(payload) => fail(format!("internal error: {}", panic_message(&*payload))),
     }
 }
 
 /// [`ffi_try`] for a function that always has an answer.
 fn ffi_result<F: FnOnce() -> String>(f: F) -> *mut c_char {
-    ffi_try(|| Some(f()))
+    ffi_try(|| Ok(f()))
 }
 
 /// Read the template in `input` and answer with `f` of it. Null if `input`
@@ -47,7 +75,7 @@ fn ffi_result<F: FnOnce() -> String>(f: F) -> *mut c_char {
 unsafe fn with_input<F: FnOnce(&str) -> String>(input: *const c_char, f: F) -> *mut c_char {
     match unsafe { arg_str(input) } {
         Some(html) => ffi_result(move || f(&html)),
-        None => std::ptr::null_mut(),
+        None => fail("input is null"),
     }
 }
 
@@ -103,6 +131,7 @@ pub unsafe extern "C" fn inky_transform_inline(input: *const c_char) -> *mut c_c
 /// Returns null if any argument is null, if `data_json` is not valid JSON,
 /// if the template cannot be parsed or rendered, or if an internal error
 /// occurs: a template that was not merged is never returned as the result.
+/// `inky_last_error` gives the reason.
 /// Caller must free the returned string with inky_free().
 ///
 /// # Safety
@@ -112,11 +141,13 @@ pub unsafe extern "C" fn inky_transform_with_data(
     input: *const c_char,
     data_json: *const c_char,
 ) -> *mut c_char {
-    let (Some(html), Some(data)) = (unsafe { arg_str(input) }, unsafe { arg_str(data_json) })
-    else {
-        return std::ptr::null_mut();
+    let Some(html) = (unsafe { arg_str(input) }) else {
+        return fail("input is null");
     };
-    ffi_try(move || api::transform_with_data(&html, &data).ok())
+    let Some(data) = (unsafe { arg_str(data_json) }) else {
+        return fail("data_json is null");
+    };
+    ffi_try(move || api::transform_with_data(&html, &data).map_err(|e| e.to_string()))
 }
 
 /// Transform using hybrid output mode (div + MSO ghost tables).
@@ -237,6 +268,22 @@ pub extern "C" fn inky_version() -> *mut c_char {
         .into_raw()
 }
 
+/// Why the last call on this thread returned null: data that is not valid
+/// JSON, a template that cannot be parsed, an argument that is null, or an
+/// internal error. Returns null when that call did not fail.
+///
+/// The reason belongs to the thread that made the call. Ask for it on the
+/// same thread, before the next call that returns a result. `inky_free`,
+/// `inky_version` and this function leave it as it is.
+/// Caller must free the returned string with inky_free().
+#[no_mangle]
+pub extern "C" fn inky_last_error() -> *mut c_char {
+    match LAST_ERROR.with(|last| last.borrow().clone()) {
+        Some(reason) => CString::new(reason).unwrap_or_default().into_raw(),
+        None => std::ptr::null_mut(),
+    }
+}
+
 /// Free a string returned by any inky_* function.
 ///
 /// # Safety
@@ -331,6 +378,78 @@ mod tests {
     #[test]
     fn a_template_that_does_not_parse_returns_null() {
         assert!(call_merge("<p>{% if %}</p>", "{}").is_null());
+    }
+
+    // --- inky_last_error ---
+
+    /// The reason of the last failure on this thread, and nothing if there is none.
+    fn last_error() -> Option<String> {
+        let ptr = inky_last_error();
+        if ptr.is_null() {
+            return None;
+        }
+        let message = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap().to_string();
+        unsafe { inky_free(ptr) };
+        Some(message)
+    }
+
+    #[test]
+    fn the_last_error_says_why_the_data_could_not_be_merged() {
+        assert!(call_merge("<p>Hi {{ name }}</p>", "{not json").is_null());
+        let reason = last_error().expect("a reason");
+        assert!(reason.starts_with("Invalid data JSON:"), "{reason}");
+    }
+
+    #[test]
+    fn the_last_error_says_what_is_wrong_with_the_template() {
+        assert!(call_merge("<p>{% if %}</p>", "{}").is_null());
+        let reason = last_error().expect("a reason");
+        assert!(reason.starts_with("Template parse error:"), "{reason}");
+    }
+
+    #[test]
+    fn the_last_error_names_an_argument_that_is_null() {
+        assert!(unsafe { inky_transform(std::ptr::null()) }.is_null());
+        assert_eq!(last_error().as_deref(), Some("input is null"));
+
+        let html = CString::new("<p>x</p>").unwrap();
+        let out = unsafe { inky_transform_with_data(html.as_ptr(), std::ptr::null()) };
+        assert!(out.is_null());
+        assert_eq!(last_error().as_deref(), Some("data_json is null"));
+    }
+
+    #[test]
+    fn the_last_error_of_a_panic_is_its_message() {
+        assert!(ffi_result(|| panic!("boom")).is_null());
+        assert_eq!(last_error().as_deref(), Some("internal error: boom"));
+    }
+
+    #[test]
+    fn a_call_that_works_clears_the_last_error() {
+        assert!(call_merge("<p>x</p>", "{not json").is_null());
+        let out = call_merge("<p>x</p>", "{}");
+        assert!(!out.is_null());
+        unsafe { inky_free(out) };
+        assert_eq!(last_error(), None);
+    }
+
+    #[test]
+    fn reading_and_freeing_keep_the_last_error() {
+        assert!(call_merge("<p>x</p>", "{not json").is_null());
+        let first = last_error();
+        assert!(first.is_some());
+        assert_eq!(last_error(), first);
+        let version = inky_version();
+        unsafe { inky_free(version) };
+        assert_eq!(last_error(), first);
+    }
+
+    #[test]
+    fn the_last_error_belongs_to_its_thread() {
+        assert!(call_merge("<p>x</p>", "{not json").is_null());
+        let other = std::thread::spawn(last_error).join().unwrap();
+        assert_eq!(other, None);
+        assert!(last_error().is_some());
     }
 
     #[test]

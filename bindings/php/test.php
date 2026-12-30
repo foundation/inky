@@ -117,7 +117,7 @@ try {
     $message = $e->getMessage();
 }
 assert_true('data that is not JSON throws', $message !== null);
-assert_true('the error names the data and the template', $message !== null && str_contains($message, 'JSON') && str_contains($message, 'template'), (string) $message);
+assert_true('the error says the data is not JSON', $message !== null && str_starts_with($message, 'Invalid data JSON:'), (string) $message);
 
 $message = null;
 try {
@@ -126,6 +126,7 @@ try {
     $message = $e->getMessage();
 }
 assert_true('a template that does not parse throws', $message !== null);
+assert_true('the error says what is wrong with the template', $message !== null && str_starts_with($message, 'Template parse error:'), (string) $message);
 
 // --- transformHybrid ---
 
