@@ -256,6 +256,16 @@
       "expected": "<span class=\"badge\" style=\"background-color: #f0f0f0; color: #333333;\">Sale</span>"
     },
     {
+      "name": "code-box: a centered code with space below it",
+      "input": "<code-box>482 913</code-box>",
+      "expected": "<table role=\"presentation\" class=\"code-box\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"code-box-inner\" align=\"center\" style=\"text-align: center;\">482 913</td></tr><tr><td class=\"code-box-space\" height=\"16\" style=\"font-size:16px;line-height:16px;\">&nbsp;</td></tr></tbody></table>"
+    },
+    {
+      "name": "code-box: aligned left, with a theme color and no space",
+      "input": "<code-box align=\"left\" color=\"success\" spacing=\"0\">SAVE20</code-box>",
+      "expected": "<table role=\"presentation\" class=\"code-box\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"code-box-inner success\" align=\"left\" style=\"text-align: left;\">SAVE20</td></tr></tbody></table>"
+    },
+    {
       "name": "alert: success alert",
       "input": "<alert type=\"success\">Done!</alert>",
       "expected": "<table role=\"presentation\" class=\"alert alert-success\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td class=\"alert-inner\">Done!</td></tr></tbody></table>"

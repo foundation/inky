@@ -706,6 +706,47 @@ The shape and size come from the stylesheet. Change them with the [badge variabl
 
 ---
 
+### `<code-box>`
+
+A box for a code that the reader types or copies: a one-time code, a license key, a coupon.
+
+**Attributes:**
+
+| Attribute | Default | Description |
+|-----------|---------|-------------|
+| `align` | `center` | `left`, `center` or `right` |
+| `size` | -- | `small`, for a long value that the reader copies: a smaller font with no extra space between the characters |
+| `color` | `primary` | `primary`, `secondary`, `success`, `alert`, `warning`. The background is a light tint of this color of the theme |
+| `spacing` | `16` | Space below the box, in pixels. `0` gives none |
+| `class` | -- | Additional CSS classes |
+
+```html
+<code-box>482 913</code-box>
+<code-box size="small" align="left">TCMS-7F3K-92LD-XQ4P-88ZT</code-box>
+<code-box color="success" spacing="0">SAVE20</code-box>
+```
+
+Output:
+
+```html
+<table role="presentation" class="code-box" width="100%" cellpadding="0" cellspacing="0">
+  <tbody>
+    <tr><td class="code-box-inner" align="center" style="text-align: center;">482 913</td></tr>
+    <tr><td class="code-box-space" height="16" style="font-size:16px;line-height:16px;">&nbsp;</td></tr>
+  </tbody>
+</table>
+```
+
+The code is in a monospace font with space between its characters, so that `0` and `O`, or `1` and `l`, are easy to tell apart. A code that is too long for its line breaks after a hyphen of its own when it has one, and inside a group of characters only when there is no other place. It never gets a hyphen that is not in the code, because the reader would type it. The space around the code in the template is left out of the box. In dark mode the box gets a dark tint and light text.
+
+There are two looks. The default is for a short code that the reader reads and types, such as a one-time code: large, bold and spaced. `size="small"` is for a long value that the reader copies, such as a license key or a DNS record: the size of body text, so that it fits on one line of a phone more often. A small value that is still too long fills each line and breaks at any character, because nobody reads it. An email can have both.
+
+The font, the size and the colors come from the stylesheet. Change them with the [code box variables](styles.md#code-boxes). For a coupon with a dashed border, set `$code-box-border` to `1px dashed #999999`.
+
+With [data merging](data-merging.md), the code is a value: `<code-box>{{ code }}</code-box>`.
+
+---
+
 ### `<accordion>` / `<accordion-item>`
 
 Collapsible content sections.

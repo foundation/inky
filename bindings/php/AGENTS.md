@@ -31,6 +31,8 @@ From a library, call `components()`. A tag or an attribute that is not in this l
 
 Options are attributes, not classes: `<button color="secondary" size="large">`, `<callout color="success">`, `<column sm="12" lg="6">`.
 
+A code that the reader types or copies (a one-time code, a license key, a coupon) goes in `<code-box>`, not in a `<callout>` or a `<code>` tag: the box has a monospace font and never breaks the code with a hyphen. Add `size="small"` for a long value that the reader copies, such as a license key or a DNS record.
+
 ## Tags that are also HTML
 
 Inky takes over five standard HTML tags and replaces them with its own markup: `<button>`, `<menu>`, `<center>`, `<video>` and `<blockquote>`. A build result lists the components a template used, with `html_element: true` on these.
@@ -45,7 +47,7 @@ Inky leaves everything inside `<raw>` alone. Use it also for markup from a merge
 
 ## Tags that exist only in v2
 
-These tags are not in Inky v1 (the `inky` package on npm, versions 1.x): `<divider>`, `<image>`, `<video>`, `<hero>`, `<social>`, `<social-link>`, `<card>`, `<alert>`, `<badge>`, `<accordion>`, `<accordion-item>`, `<blockquote>`, `<outlook>`, `<not-outlook>` and `<preheader>`. Check which version a project uses before you write them. In the components list they have `since: "v2"`.
+These tags are not in Inky v1 (the `inky` package on npm, versions 1.x): `<divider>`, `<image>`, `<video>`, `<hero>`, `<social>`, `<social-link>`, `<card>`, `<alert>`, `<badge>`, `<code-box>`, `<accordion>`, `<accordion-item>`, `<blockquote>`, `<outlook>`, `<not-outlook>` and `<preheader>`. Check which version a project uses before you write them. In the components list they have `since: "v2"`.
 
 v1 names still work in v2: `<columns>` for `<column>` and `<h-line>` for `<divider>`. `<preview>` is another name for `<preheader>`. `inky migrate` rewrites v1 templates.
 

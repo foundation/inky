@@ -89,6 +89,7 @@ fn the_components_that_v1_does_not_have_are_marked() {
             "badge",
             "blockquote",
             "card",
+            "code-box",
             "divider",
             "hero",
             "image",

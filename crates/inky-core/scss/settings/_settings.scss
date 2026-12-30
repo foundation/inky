@@ -219,3 +219,25 @@ $badge-radius: 12px !default;
 $badge-font-size: 12px !default;
 $badge-font-weight: bold !default;
 $badge-line-height: 1.4 !default;
+
+// 13. Code box
+// ------------
+
+// Consolas is first: it is the monospace font of Outlook for Windows.
+$code-box-font-family: Consolas, Menlo, Monaco, 'Courier New', monospace !default;
+$code-box-font-size: 24px !default;
+$code-box-font-weight: bold !default;
+$code-box-line-height: 1.4 !default;
+// The space between the characters of the code.
+$code-box-letter-spacing: 2px !default;
+$code-box-color: $black !default;
+// The look of size="small", for a long value that the reader copies.
+$code-box-small-font-size: 16px !default;
+$code-box-small-font-weight: normal !default;
+$code-box-small-letter-spacing: 0 !default;
+// How much the color of the theme is lightened for the background.
+$code-box-background-fade: 90% !default;
+// A border around the box, such as 1px dashed #999999 for a coupon.
+$code-box-border: none !default;
+$code-box-radius: $global-radius !default;
+$code-box-padding: $global-padding !default;

@@ -89,6 +89,10 @@ const SCSS_FILES: &[(&str, &str)] = &[
         include_str!("../scss/components/_badge.scss"),
     ),
     (
+        "components/_code-box.scss",
+        include_str!("../scss/components/_code-box.scss"),
+    ),
+    (
         "components/_dark-mode.scss",
         include_str!("../scss/components/_dark-mode.scss"),
     ),

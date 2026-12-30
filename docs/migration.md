@@ -14,7 +14,7 @@ Inky v2 is a ground-up rewrite in Rust with significant improvements:
 
 - **10-100x faster** -- Rust core compiles to native binary, WASM, or shared library
 - **Cleaner syntax** -- attributes over classes, singular `<column>`, `sm`/`lg` shorthand
-- **New components** -- video, hero, social, card, alert, badge, accordion, blockquote, preheader
+- **New components** -- video, hero, social, card, alert, badge, code-box, accordion, blockquote, preheader
 - **CLI toolchain** -- `inky build`, `inky watch`, `inky validate`, `inky init`
 - **CSS inlining** -- built-in, enabled by default
 - **Framework CSS** -- SCSS framework with variable overrides, injected automatically

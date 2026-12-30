@@ -1308,3 +1308,169 @@ fn a_small_text_alignment_class_on_a_column_reaches_its_text() {
         "no rule for the cell of a column with small-text-center"
     );
 }
+
+// --- <code-box> ---
+
+#[test]
+fn a_code_box_gets_its_look_from_the_stylesheet() {
+    let html = with_variables("<code-box>482 913</code-box>", &[]);
+    let style = style_of(&html, "code-box-inner");
+    for declaration in [
+        "font-family:Consolas,Menlo,Monaco,'Courier New',monospace",
+        "font-size:24px",
+        "font-weight:bold",
+        "letter-spacing:2px",
+        "padding:16px",
+        "border-radius:3px",
+        // A code that is too long breaks after a hyphen of its own when it
+        // has one, inside a group when it has none, and never gets a hyphen.
+        "overflow-wrap:anywhere",
+        "word-break:break-word",
+        "hyphens:none",
+        "-webkit-hyphens:none",
+    ] {
+        assert!(style.contains(declaration), "{declaration}: {style}");
+    }
+    assert!(!style.contains("hyphens:auto"), "{style}");
+    assert!(!style.contains("break-all"), "{style}");
+}
+
+#[test]
+fn a_small_code_box_is_for_a_long_value_to_copy() {
+    let html = with_variables(
+        r#"<code-box size="small">TCMS-7F2A-91C4-D0E8-5B36</code-box>"#,
+        &[],
+    );
+    let style = style_of(&html, "code-box-inner small");
+    assert!(
+        has_all(
+            style,
+            &["font-size:16px", "font-weight:normal", "letter-spacing:0"]
+        ),
+        "{style}"
+    );
+    assert!(!style.contains("font-size:24px"), "{style}");
+}
+
+#[test]
+fn a_small_code_box_fills_its_lines() {
+    // A value to copy is not read: "tcms-verify=" and 40 characters would
+    // break after its one hyphen and leave "tcms-" alone on the first line.
+    let html = with_variables(
+        r#"<code-box size="small">tcms-verify=9f8a7b6c</code-box>"#,
+        &[],
+    );
+    let style = style_of(&html, "code-box-inner small");
+    assert!(style.contains("word-break:break-all"), "{style}");
+    assert!(!style.contains("word-break:break-word"), "{style}");
+    assert!(style.contains("hyphens:none"), "{style}");
+}
+
+#[test]
+fn the_look_of_a_small_code_box_follows_its_variables() {
+    let html = with_variables(
+        r#"<code-box size="small">A1</code-box>"#,
+        &[
+            ("code-box-small-font-size", "18px"),
+            ("code-box-small-font-weight", "bold"),
+            ("code-box-small-letter-spacing", "1px"),
+        ],
+    );
+    let style = style_of(&html, "code-box-inner small");
+    assert!(
+        has_all(
+            style,
+            &["font-size:18px", "font-weight:bold", "letter-spacing:1px"]
+        ),
+        "{style}"
+    );
+}
+
+#[test]
+fn a_code_box_stays_centered_under_the_rules_for_table_cells() {
+    let html = with_variables("<code-box>482 913</code-box>", &[]);
+    let style = style_of(&html, "code-box-inner");
+    assert!(
+        style.ends_with("text-align: center;") || style.ends_with("text-align:center"),
+        "{style}"
+    );
+    let left = with_variables(r#"<code-box align="left">482 913</code-box>"#, &[]);
+    let style = style_of(&left, "code-box-inner");
+    assert!(!style.contains("text-align:center"), "{style}");
+}
+
+#[test]
+fn the_background_of_a_code_box_is_a_tint_of_its_theme_color() {
+    let plain = with_variables("<code-box>A1</code-box>", &[]);
+    let themed = with_variables("<code-box>A1</code-box>", &[("primary-color", "#00aa00")]);
+    let success = with_variables(r#"<code-box color="success">A1</code-box>"#, &[]);
+    let background = |html: &str, class: &str| {
+        style_of(html, class)
+            .split(';')
+            .find(|d| d.starts_with("background:"))
+            .unwrap_or_else(|| panic!("no background: {html}"))
+            .to_string()
+    };
+    let plain = background(&plain, "code-box-inner");
+    assert_ne!(plain, background(&themed, "code-box-inner"));
+    assert_ne!(plain, background(&success, "code-box-inner success"));
+}
+
+#[test]
+fn the_round_corners_of_a_code_box_are_not_lost_to_collapsed_borders() {
+    let html = with_variables("<code-box>A1</code-box>", &[]);
+    let table = style_of(&html, "code-box");
+    assert!(table.contains("border-collapse:separate"), "{table}");
+    assert!(!table.contains("border-collapse:collapse"), "{table}");
+}
+
+#[test]
+fn a_built_code_box_keeps_the_height_of_its_space() {
+    let html = with_variables("<code-box>A1</code-box>", &[]);
+    let style = style_of(&html, "code-box-space");
+    for declaration in ["font-size:16px", "line-height:16px"] {
+        assert!(style.contains(declaration), "{declaration}: {style}");
+    }
+    assert!(!style.contains("letter-spacing:2px"), "{style}");
+}
+
+#[test]
+fn the_look_of_a_code_box_follows_its_variables() {
+    let html = with_variables(
+        "<code-box>A1</code-box>",
+        &[
+            ("code-box-font-size", "32px"),
+            ("code-box-letter-spacing", "6px"),
+            ("code-box-border", "1px dashed #777777"),
+        ],
+    );
+    let style = style_of(&html, "code-box-inner");
+    for declaration in [
+        "font-size:32px",
+        "letter-spacing:6px",
+        "border:1px dashed #777",
+    ] {
+        assert!(style.contains(declaration), "{declaration}: {style}");
+    }
+}
+
+#[test]
+fn the_components_stylesheet_has_the_code_box() {
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    assert!(
+        css.contains("td.code-box-inner{"),
+        "no rule for the code box"
+    );
+}
+
+#[test]
+fn a_code_box_goes_dark_with_text_that_can_be_read() {
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    let rules = dark_rules(&css);
+    assert!(a_rule_sets(
+        rules,
+        "td.code-box-inner",
+        "color:#f0f0f0!important"
+    ));
+    assert!(rules.contains("td.code-box-inner.success{background-color:"));
+}

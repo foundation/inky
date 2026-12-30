@@ -361,9 +361,29 @@ The names start with `$alert-box` because `$alert-color` is already the theme's 
 | `$badge-font-weight` | `bold` | Text weight |
 | `$badge-line-height` | `1.4` | Line height |
 
+## Code boxes
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `$code-box-font-family` | `Consolas, Menlo, Monaco, 'Courier New', monospace` | Font. Consolas is first: it is the monospace font of Outlook for Windows |
+| `$code-box-font-size` | `24px` | Text size |
+| `$code-box-font-weight` | `bold` | Text weight |
+| `$code-box-line-height` | `1.4` | Line height |
+| `$code-box-letter-spacing` | `2px` | Space between the characters of the code |
+| `$code-box-color` | `$black` | Text color |
+| `$code-box-small-font-size` | `16px` | Text size of `size="small"` |
+| `$code-box-small-font-weight` | `normal` | Text weight of `size="small"` |
+| `$code-box-small-letter-spacing` | `0` | Space between the characters of `size="small"` |
+| `$code-box-background-fade` | `90%` | How much the color of the theme is lightened for the background |
+| `$code-box-border` | `none` | Border, such as `1px dashed #999999` for a coupon |
+| `$code-box-radius` | `$global-radius` | Corner radius |
+| `$code-box-padding` | `$global-padding` | Padding |
+
+The space below a code box is not a variable. It is the `spacing` attribute of the component, because a height in the markup holds in every mail client.
+
 ## Dark Mode
 
-Dark mode styles are included automatically when you override any of these variables. They cover blockquotes, alerts, cards and badges too. The build pipeline injects `<meta name="color-scheme">` tags when dark mode styles are detected.
+Dark mode styles are included automatically when you override any of these variables. They cover blockquotes, alerts, cards, badges and code boxes too. The build pipeline injects `<meta name="color-scheme">` tags when dark mode styles are detected.
 
 | Variable | Default | Description |
 |----------|---------|-------------|

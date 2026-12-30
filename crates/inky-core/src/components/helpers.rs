@@ -7,6 +7,35 @@ pub fn author_align(el: &El) -> String {
         .unwrap_or_else(|| "center".to_string())
 }
 
+/// An attribute that is a number of pixels: `8` or `8px`. A value that is
+/// not a whole number gives the default.
+pub fn pixels(el: &El, name: &str, default: u32) -> u32 {
+    el.css_attr(name)
+        .and_then(|value| {
+            let value = value.trim();
+            value
+                .strip_suffix("px")
+                .unwrap_or(value)
+                .trim()
+                .parse()
+                .ok()
+        })
+        .unwrap_or(default)
+}
+
+/// A row of space in the table of a component. The height is written on
+/// the cell, as `<spacer>` does: mail clients keep the height of a row with
+/// any stylesheet and with none, which is not so for a margin. A height of
+/// 0 gives no row.
+pub fn space_row(class: &str, height: u32) -> String {
+    if height == 0 {
+        return String::new();
+    }
+    format!(
+        r#"<tr><td class="{class}" height="{height}" style="font-size:{height}px;line-height:{height}px;">&nbsp;</td></tr>"#
+    )
+}
+
 /// Build a class string from a base class and element classes.
 pub fn build_classes(base: &str, el: &El) -> String {
     let mut classes = vec![base.to_string()];

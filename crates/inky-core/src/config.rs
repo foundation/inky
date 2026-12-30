@@ -51,6 +51,7 @@ pub struct ComponentNames {
     pub card: String,
     pub alert: String,
     pub badge: String,
+    pub code_box: String,
     pub blockquote: String,
 }
 
@@ -117,6 +118,7 @@ impl Default for ComponentNames {
             card: "card".into(),
             alert: "alert".into(),
             badge: "badge".into(),
+            code_box: "code-box".into(),
             blockquote: "blockquote".into(),
         }
     }

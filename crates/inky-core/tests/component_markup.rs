@@ -243,3 +243,102 @@ fn every_table_of_a_component_has_no_cell_padding_or_spacing_of_its_own() {
         );
     }
 }
+
+// --- <code-box> ---
+
+const CODE_OPEN: &str = r#"<table role="presentation" class="code-box" width="100%" cellpadding="0" cellspacing="0"><tbody>"#;
+const CODE_SPACE: &str = r#"<tr><td class="code-box-space" height="16" style="font-size:16px;line-height:16px;">&nbsp;</td></tr>"#;
+
+#[test]
+fn a_code_box_is_a_centered_cell_with_a_row_of_space_below_it() {
+    assert_eq!(
+        transform("<code-box>482 913</code-box>"),
+        format!(
+            r#"{CODE_OPEN}<tr><td class="code-box-inner" align="center" style="text-align: center;">482 913</td></tr>{CODE_SPACE}</tbody></table>"#
+        )
+    );
+}
+
+#[test]
+fn a_code_box_can_be_aligned_to_a_side() {
+    for side in ["left", "right"] {
+        let output = transform(&format!(r#"<code-box align="{side}">A1B2</code-box>"#));
+        assert!(
+            output.contains(&format!(
+                r#"<td class="code-box-inner" align="{side}" style="text-align: {side};">A1B2</td>"#
+            )),
+            "{output}"
+        );
+        assert!(!output.contains(r#" align="left" class"#), "{output}");
+    }
+}
+
+#[test]
+fn an_alignment_that_is_not_a_side_gives_a_centered_code_box() {
+    let output = transform(r#"<code-box align="justify;color:red">A1B2</code-box>"#);
+    assert!(
+        output.contains(r#"align="center" style="text-align: center;""#),
+        "{output}"
+    );
+    assert!(!output.contains("justify"), "{output}");
+}
+
+#[test]
+fn the_color_of_a_code_box_is_a_class_on_its_cell() {
+    let output = transform(r#"<code-box color="success">SAVE20</code-box>"#);
+    assert!(
+        output.contains(r#"<td class="code-box-inner success" align="center""#),
+        "{output}"
+    );
+}
+
+#[test]
+fn the_space_below_a_code_box_follows_the_spacing_attribute() {
+    let output = transform(r#"<code-box spacing="8">A1B2</code-box>"#);
+    assert!(
+        output.contains(
+            r#"<td class="code-box-space" height="8" style="font-size:8px;line-height:8px;">"#
+        ),
+        "{output}"
+    );
+    let none = transform(r#"<code-box spacing="0">A1B2</code-box>"#);
+    assert!(!none.contains("code-box-space"), "{none}");
+    assert!(!none.contains(r#" spacing=""#), "{none}");
+}
+
+#[test]
+fn a_code_box_keeps_the_class_and_the_other_attributes_of_the_author() {
+    let output = transform(r#"<code-box class="license" id="key">A1B2</code-box>"#);
+    assert!(output.contains(r#"class="code-box license""#), "{output}");
+    assert!(output.contains(r#"id="key""#), "{output}");
+}
+
+#[test]
+fn a_small_code_box_has_the_class_on_its_cell() {
+    let output = transform(r#"<code-box size="small" color="success">A1B2</code-box>"#);
+    assert!(
+        output.contains(r#"<td class="code-box-inner success small" align="center""#),
+        "{output}"
+    );
+    assert!(!output.contains(r#" size=""#), "{output}");
+}
+
+#[test]
+fn a_size_that_a_code_box_does_not_have_is_left_out() {
+    let output = transform(r#"<code-box size="huge">A1B2</code-box>"#);
+    assert!(
+        output.contains(r#"<td class="code-box-inner" align"#),
+        "{output}"
+    );
+    assert!(!output.contains("huge"), "{output}");
+}
+
+#[test]
+fn the_space_around_a_code_is_not_a_part_of_it() {
+    // A reader who selects the box to copy the code would take the space too.
+    let output = transform("<code-box>\n  TCMS-7F2A-91C4\n</code-box>");
+    assert!(
+        output.contains(r#"style="text-align: center;">TCMS-7F2A-91C4</td>"#),
+        "{output}"
+    );
+}

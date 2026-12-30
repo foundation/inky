@@ -8,8 +8,9 @@
 use std::collections::HashMap;
 
 use super::{
-    accordion, alert, badge, block_grid, blockquote, button, callout, card, column, container,
-    divider, hero, inky, menu, outlook, preview, row, social, spacer, video, wrapper, ComponentFn,
+    accordion, alert, badge, block_grid, blockquote, button, callout, card, code_box, column,
+    container, divider, hero, inky, menu, outlook, preview, row, social, spacer, video, wrapper,
+    ComponentFn,
 };
 use crate::config::ComponentNames;
 
@@ -547,6 +548,31 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "<badge color=\"#c0392b\">New</badge>",
     )
     .render(|el, _| badge::make_badge(el)),
+    ComponentDef::new(
+        |c| &c.code_box,
+        "v2",
+        "A box for a code that the reader types or copies: a one-time code, a license key, a coupon. The code is in a monospace font and never breaks with a hyphen.",
+        &[
+            attr_default("align", "center", "left, center or right."),
+            attr(
+                "size",
+                "small, for a long value that the reader copies: a smaller font with no extra space between the characters.",
+            ),
+            attr_default(
+                "color",
+                "primary",
+                "primary, secondary, success, alert or warning. The background is a light tint of it.",
+            ),
+            attr_default(
+                "spacing",
+                "16",
+                "The space below the box, in pixels. 0 gives none.",
+            ),
+            CLASS,
+        ],
+        "<code-box>482 913</code-box>",
+    )
+    .render(|el, _| code_box::make_code_box(el)),
     ComponentDef::new(
         |c| &c.accordion,
         "v2",

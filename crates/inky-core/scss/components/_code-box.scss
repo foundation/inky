@@ -1,0 +1,65 @@
+// Inky Email Framework
+// get.foundation/inky/
+// Licensed under MIT Open Source
+@use "sass:color";
+
+////
+/// @group code-box
+////
+
+$code-box-colors: (
+  primary: $primary-color,
+  secondary: $secondary-color,
+  success: $success-color,
+  warning: $warning-color,
+  alert: $alert-color,
+) !default;
+
+table.code-box {
+  // The border of a cell has square corners in a table with collapsed
+  // borders.
+  border-collapse: separate;
+}
+
+td.code-box-inner {
+  padding: $code-box-padding;
+  border-radius: $code-box-radius;
+  background: color.scale($primary-color, $lightness: $code-box-background-fade);
+  color: $code-box-color;
+  font-family: $code-box-font-family;
+  font-size: $code-box-font-size;
+  font-weight: $code-box-font-weight;
+  line-height: $code-box-line-height;
+  letter-spacing: $code-box-letter-spacing;
+  // A code is not a word. One that is too long for its line breaks after a
+  // hyphen of its own when it has one, and inside a group of characters
+  // only when there is no other place. It never gets a hyphen: the reader
+  // would type it. `word-break: break-word` is `overflow-wrap: anywhere`
+  // for the mail clients that do not read `overflow-wrap`.
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  -webkit-hyphens: none;
+  -moz-hyphens: none;
+  hyphens: none;
+
+  @if $code-box-border != none {
+    border: $code-box-border;
+  }
+}
+
+// A long value that the reader copies and does not read out: a license key,
+// a DNS record.
+td.code-box-inner.small {
+  font-size: $code-box-small-font-size;
+  font-weight: $code-box-small-font-weight;
+  letter-spacing: $code-box-small-letter-spacing;
+  // Nobody reads this value, so it fills each line. A break after a hyphen
+  // would leave `tcms-` alone on the first line of `tcms-verify=9f8a...`.
+  word-break: break-all;
+}
+
+@each $name, $color in $code-box-colors {
+  td.code-box-inner.#{$name} {
+    background: color.scale($color, $lightness: $code-box-background-fade);
+  }
+}

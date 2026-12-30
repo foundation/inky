@@ -71,7 +71,7 @@ The full build pipeline (layouts, includes, data merge, framework CSS, component
 
 - **Rust rewrite** — fast, single binary, cross-platform
 - **Modern syntax** — attributes over classes (`size="small"` instead of `class="small"`)
-- **28 components** — layout, buttons, cards, alerts, hero sections, social links, video, and more
+- **29 components** — layout, buttons, cards, alerts, hero sections, social links, video, and more
 - **CSS inlining** — built-in, enabled by default
 - **SCSS framework** — responsive email styles with per-template variable overrides
 - **Layouts & includes** — `<layout>`, `<include>`, custom `<ink-*>` components, and template variables
@@ -93,7 +93,7 @@ The full build pipeline (layouts, includes, data merge, framework CSS, component
 ## Documentation
 
 - **[Getting Started](docs/getting-started.md)** — Installation, CLI usage, first template
-- **[Component Reference](docs/components.md)** — All 28 components with examples
+- **[Component Reference](docs/components.md)** — All 29 components with examples
 - **[Style Reference](docs/styles.md)** — SCSS variables for colors, typography, layout, and more
 - **[Email Development Guide](docs/email-guide.md)** — CSS support, Outlook quirks, images, testing, and best practices
 - **[Email Client Compatibility](docs/compatibility.md)** — Support matrix across desktop, webmail, and mobile

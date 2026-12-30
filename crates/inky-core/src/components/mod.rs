@@ -6,6 +6,7 @@ mod blockquote;
 mod button;
 mod callout;
 mod card;
+mod code_box;
 mod column;
 mod container;
 mod divider;

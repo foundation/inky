@@ -156,6 +156,18 @@ $dark-mode-outlook: true !default;
     background-color: color.adjust($alert-box-error, $lightness: -30%)!important;
   }
 
+  // Code boxes
+  td.code-box-inner {
+    background-color: color.adjust($primary-color, $lightness: -30%)!important;
+    color: $dark-font-color!important;
+  }
+
+  @each $name, $color in (secondary: $secondary-color, success: $success-color, warning: $warning-color, alert: $alert-color) {
+    td.code-box-inner.#{$name} {
+      background-color: color.adjust($color, $lightness: -30%)!important;
+    }
+  }
+
   // Cards
   table.card {
     border-color: $dark-border-color!important;
