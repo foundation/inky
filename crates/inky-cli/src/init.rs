@@ -163,7 +163,7 @@ const LAYOUT_DEFAULT: &str = r#"<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Tra
   <!-- You can also use inline SCSS overrides instead of a linked file:
   <style type="text/scss">
   $primary-color: #1a73b5;
-  $global-font-family: Helvetica, Arial, sans-serif;
+  $body-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   $global-width: 580px;
   $body-background: #f3f3f3;
   $container-background: #fefefe;
@@ -204,7 +204,7 @@ const STYLES_THEME: &str = r#"// Inky Theme
 // $container-background: #fefefe;
 
 // Typography
-// $body-font-family: Helvetica, Arial, sans-serif;
+// $body-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 // $global-font-size: 16px;
 // $global-font-color: #0a0a0a;
 // $header-font-family: $body-font-family;

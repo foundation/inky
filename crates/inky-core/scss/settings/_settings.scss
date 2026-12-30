@@ -71,7 +71,9 @@ $block-grid-gutter: $global-gutter !default;
 // -------------
 
 $global-font-color: $black !default;
-$body-font-family: Helvetica, Arial, sans-serif !default;
+// The font of the system the email is read on: San Francisco on Apple,
+// Segoe UI on Windows, Roboto on Android. Helvetica and Arial are the fallback.
+$body-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !default;
 $global-font-weight: normal !default;
 $header-color: inherit !default;
 $global-line-height: 130% !default;
@@ -223,8 +225,9 @@ $badge-line-height: 1.4 !default;
 // 13. Code box
 // ------------
 
-// Consolas is first: it is the monospace font of Outlook for Windows.
-$code-box-font-family: Consolas, Menlo, Monaco, 'Courier New', monospace !default;
+// The monospace font of the system: SF Mono or Menlo on Apple, Consolas on
+// Windows.
+$code-box-font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !default;
 $code-box-font-size: 24px !default;
 $code-box-font-weight: bold !default;
 $code-box-line-height: 1.4 !default;

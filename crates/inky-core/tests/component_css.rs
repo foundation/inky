@@ -209,6 +209,20 @@ fn ordinary_values_are_accepted_as_variables() {
 }
 
 #[test]
+fn text_takes_the_font_of_the_system_it_is_read_on() {
+    let html = with_variables(
+        r##"<container><row><columns><h1 class="title">Hi</h1><p class="text">Text</p></columns></row></container>"##,
+        &[],
+    );
+    let stack =
+        "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+    for class in ["title", "text"] {
+        let style = style_of(&html, class);
+        assert!(style.contains(stack), "{class}: {style}");
+    }
+}
+
+#[test]
 fn the_components_stylesheet_leaves_text_and_the_page_alone() {
     let full = css(FrameworkCss::Full, &[]).unwrap();
     let components = css(FrameworkCss::Components, &[]).unwrap();
@@ -1422,7 +1436,7 @@ fn a_code_box_gets_its_look_from_the_stylesheet() {
     let html = with_variables("<code-box>482 913</code-box>", &[]);
     let style = style_of(&html, "code-box-inner");
     for declaration in [
-        "font-family:Consolas,Menlo,Monaco,'Courier New',monospace",
+        "font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace",
         "font-size:24px",
         "font-weight:bold",
         "letter-spacing:2px",

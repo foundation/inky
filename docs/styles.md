@@ -170,7 +170,7 @@ The variable does not write the `dir` attribute. Write it yourself, so that the 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `$body-font-family` | `Helvetica, Arial, sans-serif` | Body font stack |
+| `$body-font-family` | `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif` | Body font stack. The font of the system the email is read on: San Francisco on Apple, Segoe UI on Windows, Roboto on Android |
 | `$global-font-color` | `$black` | Default text color |
 | `$global-font-size` | `16px` | Base font size |
 | `$global-font-weight` | `normal` | Base font weight |
@@ -371,7 +371,7 @@ The names start with `$alert-box` because `$alert-color` is already the theme's 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `$code-box-font-family` | `Consolas, Menlo, Monaco, 'Courier New', monospace` | Font. Consolas is first: it is the monospace font of Outlook for Windows |
+| `$code-box-font-family` | `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` | Font. The monospace font of the system: SF Mono or Menlo on Apple, Consolas on Windows |
 | `$code-box-font-size` | `24px` | Text size |
 | `$code-box-font-weight` | `bold` | Text weight |
 | `$code-box-line-height` | `1.4` | Line height |

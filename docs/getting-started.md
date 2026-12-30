@@ -373,7 +373,7 @@ Inky includes a built-in SCSS framework for responsive email styles. It is injec
 <!-- Inline SCSS overrides -->
 <style type="text/scss">
 $primary-color: #ff6600;
-$global-font-family: Georgia, serif;
+$body-font-family: Georgia, serif;
 </style>
 
 <!-- Or link to an external file -->

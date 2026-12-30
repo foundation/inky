@@ -188,7 +188,7 @@ This renders as a styled, clickable button in every client, including Outlook.
 ### Font stacks
 Use web-safe font stacks. Custom web fonts (`@font-face`) work in Apple Mail, iOS Mail, and some Android clients, but are ignored by Gmail and Outlook.
 
-Safe defaults: `Helvetica, Arial, sans-serif` or `Georgia, Times, serif`.
+Safe defaults: `Helvetica, Arial, sans-serif` or `Georgia, Times, serif`. The default of Inky (`$body-font-family`) is the font of the system the email is read on, with Helvetica and Arial as the fallback: `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`.
 
 ### Font sizes
 - Body text: **14–16px** minimum. Many mobile clients enforce a minimum anyway.
