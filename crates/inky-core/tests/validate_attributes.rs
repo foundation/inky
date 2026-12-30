@@ -68,7 +68,7 @@ fn each_unknown_attribute_of_a_tag_is_a_finding() {
 fn the_attributes_a_component_reads_are_fine() {
     let html = concat!(
         r##"<row><column sm="12" lg="6" no-expander background="a.png" bg-color="#fff" bg-width="266" class="x">"##,
-        r##"<button href="#" target="_blank" size="large" color="alert" expand radius rounded hollow bulletproof bg-color="#000" text-color="#fff" width="200" height="40">Go</button>"##,
+        r##"<button href="#" target="_blank" size="large" color="alert" expand radius="8" hollow bulletproof bg-color="#000" text-color="#fff" width="200" height="40">Go</button>"##,
         r#"<spacer height="16" sm="8" lg="24"></spacer>"#,
         r#"<divider spacing="10"></divider>"#,
         r#"<image src="a.png" alt="A" width="100" retina></image>"#,
@@ -158,4 +158,26 @@ fn the_rule_can_be_turned_off() {
         &options,
     );
     assert!(found.iter().all(|d| d.rule != "unknown-attribute"));
+}
+
+#[test]
+fn a_bare_radius_or_rounded_on_a_button_names_the_variable() {
+    // Both were style flags of one button. Every button now takes its
+    // corners from `$button-radius`.
+    for flag in ["radius", "rounded"] {
+        let found = unknown(&format!(r##"<button {flag} href="#">Go</button>"##));
+        assert_eq!(found.len(), 1, "{flag}: {found:?}");
+        assert!(found[0].message.contains(flag), "{}", found[0].message);
+        assert!(
+            fix(&found[0]).contains("$button-radius"),
+            "{}",
+            fix(&found[0])
+        );
+    }
+}
+
+#[test]
+fn a_radius_in_pixels_on_a_button_is_fine() {
+    let found = unknown(r##"<button bulletproof radius="8" href="#">Go</button>"##);
+    assert!(found.is_empty(), "{found:?}");
 }

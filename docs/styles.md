@@ -152,7 +152,6 @@ The variable does not write the `dir` attribute. Write it yourself, so that the 
 | `$global-padding` | `16px` | Default padding |
 | `$global-margin` | `16px` | Default margin |
 | `$global-radius` | `3px` | Default border radius |
-| `$global-rounded` | `500px` | Fully rounded radius (pill shape) |
 | `$global-breakpoint` | `$global-width + $global-gutter` | Responsive breakpoint |
 | `$body-background` | `$light-gray` | Page background color |
 | `$container-background` | `$white` | Container background color |
@@ -236,8 +235,7 @@ The `<small>` text renders smaller and muted, controlled by these variables:
 | `$button-font-weight` | `bold` | Button font weight |
 | `$button-margin` | `0 0 $global-margin 0` | Button margin |
 | `$button-border` | `2px solid $button-background` | Button border |
-| `$button-radius` | `$global-radius` | Button border radius |
-| `$button-rounded` | `$global-rounded` | Pill button radius |
+| `$button-radius` | `0` | Corner radius of every button. `500px` gives a pill. A bulletproof button also takes `radius="8"`, in pixels, for Outlook for Windows |
 
 ### Button Sizes
 

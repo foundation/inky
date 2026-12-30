@@ -89,3 +89,26 @@ fn migrate_has_no_note_for_tags_that_v1_already_took_over() {
     );
     assert!(result.notes.is_empty(), "{:?}", result.notes);
 }
+
+#[test]
+fn migrate_takes_the_corner_classes_off_a_button_and_names_the_variable() {
+    // v1 gave one button round corners with a class. Every button now takes
+    // its corners from one variable of the theme.
+    let result = migrate::migrate(
+        r##"<button class="radius large" href="#">A</button><button class="rounded" href="#">B</button>"##,
+    );
+    assert_eq!(
+        result.html,
+        r##"<button size="large" href="#">A</button><button href="#">B</button>"##
+    );
+    assert_eq!(result.notes.len(), 1, "{:?}", result.notes);
+    let note = &result.notes[0];
+    assert!(note.contains("$button-radius"), "{note}");
+    assert!(note.contains("2 buttons"), "{note}");
+}
+
+#[test]
+fn migrate_has_no_note_for_a_button_without_a_corner_class() {
+    let result = migrate::migrate(r##"<button class="large" href="#">A</button>"##);
+    assert!(result.notes.is_empty(), "{:?}", result.notes);
+}

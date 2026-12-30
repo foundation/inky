@@ -323,8 +323,6 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             attr("size", "tiny, small or large."),
             attr("color", "primary, secondary, success, alert or warning."),
             attr("expand", "Full width (bare attribute)."),
-            attr("radius", "Rounded corners (bare attribute)."),
-            attr("rounded", "Pill shape (bare attribute)."),
             attr("hollow", "Outline style (bare attribute)."),
             attr(
                 "bulletproof",
@@ -344,6 +342,12 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             .color(),
             attr_default("width", "200", "Width in pixels of a bulletproof button."),
             attr_default("height", "40", "Height in pixels of a bulletproof button."),
+            attr_default(
+                "radius",
+                "0",
+                "Corner radius in pixels of a bulletproof button in Outlook for Windows. \
+                 The other clients take the variable $button-radius.",
+            ),
             CLASS,
         ],
         "<button href=\"https://example.com\" size=\"large\">View your order</button>",

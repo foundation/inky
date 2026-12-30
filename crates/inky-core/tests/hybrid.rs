@@ -221,17 +221,21 @@ fn test_hybrid_nested_layout() {
 }
 
 #[test]
-fn test_bulletproof_button_bare_radius_uses_default_vml_radius() {
-    // Bare `radius` is the "rounded corners" flag, not a pixel value: the VML
-    // falls back to the default 3px radius (3 / (40 / 2) = 15%).
-    let input = r#"<button href="https://example.com" bulletproof radius>Go</button>"#;
+fn a_bulletproof_button_is_square_in_outlook_until_it_has_a_radius() {
+    // A button is square in the other clients until the theme sets
+    // `$button-radius`, and the VML cannot read the theme.
+    let input = r#"<button href="https://example.com" bulletproof>Go</button>"#;
     let result = Inky::new().transform(input);
-    assert!(result.contains(r#"arcsize="15%""#), "got: {}", result);
-    assert!(
-        result.contains(r#"class="button radius""#),
-        "got: {}",
-        result
-    );
+    assert!(result.contains(r#"arcsize="0%""#), "got: {}", result);
+}
+
+#[test]
+fn a_bare_radius_or_rounded_is_not_a_class_of_a_button() {
+    // The corners of every button come from `$button-radius`.
+    let input = r#"<button href="https://example.com" bulletproof radius rounded>Go</button>"#;
+    let result = Inky::new().transform(input);
+    assert!(result.contains(r#"class="button""#), "got: {}", result);
+    assert!(result.contains(r#"arcsize="0%""#), "got: {}", result);
 }
 
 #[test]

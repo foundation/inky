@@ -517,6 +517,112 @@ fn the_whole_stylesheet_colors_dark_links_through_its_page_rule() {
     assert!(!dark.contains("a:not(table.button a)"), "{dark}");
 }
 
+/// The inline styles of a built button: of its inner table, of the cell
+/// that has the color, and of its link.
+fn button_styles(html: &str) -> (&str, &str, &str) {
+    fn style_after<'a>(html: &'a str, tag: &str) -> (&'a str, &'a str) {
+        let at = html.find(tag).unwrap_or_else(|| panic!("no {tag}: {html}"));
+        let open = &html[at..at + html[at..].find('>').unwrap()];
+        let style = open
+            .split("style=\"")
+            .nth(1)
+            .map_or("", |s| &s[..s.find('"').unwrap()]);
+        (style, &html[at + open.len()..])
+    }
+    let button = &html[html.find(r#"class="button"#).expect("no button")..];
+    let (table, rest) = style_after(button, "<table");
+    let (cell, rest) = style_after(rest, "<td");
+    let (link, _) = style_after(rest, "<a");
+    (table, cell, link)
+}
+
+fn themed(html: &str, variables: &[(&str, &str)]) -> String {
+    let options = PipelineOptions {
+        variables: variables
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect(),
+        ..PipelineOptions::default()
+    };
+    build(html, options)
+}
+
+const BUTTON: &str = r#"<button href="https://example.com">Go</button>"#;
+
+#[test]
+fn a_button_is_square_until_the_theme_gives_a_radius() {
+    let html = themed(BUTTON, &[]);
+    let (table, cell, link) = button_styles(&html);
+    assert!(table.contains("border-collapse:collapse"), "{table}");
+    assert!(!cell.contains("border-radius"), "{cell}");
+    assert!(!link.contains("border-radius"), "{link}");
+    assert_eq!(variable("button-radius").default, "0");
+}
+
+#[test]
+fn every_button_takes_the_radius_of_the_theme() {
+    let html = themed(BUTTON, &[("button-radius", "8px")]);
+    let (table, cell, _) = button_styles(&html);
+    assert!(cell.contains("border-radius:8px"), "{cell}");
+    // The cell has a border, and a cell with a border has round corners
+    // only in a table whose borders are separate.
+    assert!(table.contains("border-collapse:separate"), "{table}");
+    assert!(!table.contains("border-collapse:collapse"), "{table}");
+    assert!(cell.contains("border:2px solid"), "{cell}");
+}
+
+#[test]
+fn a_radius_of_zero_with_a_unit_is_a_square_button() {
+    let html = themed(BUTTON, &[("button-radius", "0px")]);
+    let (table, cell, _) = button_styles(&html);
+    assert!(table.contains("border-collapse:collapse"), "{table}");
+    assert!(!cell.contains("border-radius"), "{cell}");
+}
+
+#[test]
+fn a_hollow_button_has_the_radius_on_its_link() {
+    // The border of a hollow button is the border of its link.
+    let html = themed(
+        r#"<button hollow href="https://example.com">Go</button>"#,
+        &[("button-radius", "8px")],
+    );
+    let (_, cell, link) = button_styles(&html);
+    assert!(link.contains("border-radius:8px"), "{link}");
+    assert!(link.contains("border:1px solid"), "{link}");
+    assert!(cell.contains("border:none"), "{cell}");
+}
+
+#[test]
+fn the_radius_of_a_button_reaches_the_components_stylesheet() {
+    let options = PipelineOptions {
+        framework_css: FrameworkCss::Components,
+        variables: vec![("button-radius".to_string(), "8px".to_string())],
+        ..PipelineOptions::default()
+    };
+    let html = build(BUTTON, options);
+    let (table, cell, _) = button_styles(&html);
+    assert!(cell.contains("border-radius:8px"), "{cell}");
+    assert!(table.contains("border-collapse:separate"), "{table}");
+}
+
+#[test]
+fn the_stylesheet_has_one_variable_for_the_corners_of_a_button() {
+    let names = scss::variable_names();
+    assert!(names.contains(&"button-radius"));
+    assert!(!names.contains(&"button-rounded"));
+    // The pill radius that `button-rounded` took its value from.
+    assert!(!names.contains(&"global-rounded"));
+    let css = css(FrameworkCss::Full, &[]).unwrap();
+    assert!(
+        !css.contains("button.radius"),
+        "a rule for the class radius"
+    );
+    assert!(
+        !css.contains("button.rounded"),
+        "a rule for the class rounded"
+    );
+}
+
 #[test]
 fn a_card_shows_its_border_and_its_round_corners() {
     // A browser paints no border on a table that has collapsed borders,

@@ -213,7 +213,7 @@ const STYLES_THEME: &str = r#"// Inky Theme
 // $button-background: $primary-color;
 // $button-color: #fefefe;
 // $button-font-weight: bold;
-// $button-radius: 3px;
+// $button-radius: 4px;
 
 // Dark Mode
 // $dark-body-background: #1a1a1a;

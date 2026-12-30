@@ -36,16 +36,6 @@
       "expected": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" class=\"button\"><tbody><tr><td><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td>Click</td></tr></tbody></table></td></tr></tbody></table>"
     },
     {
-      "name": "button: bare radius attribute",
-      "input": "<button href=\"#\" radius>Click</button>",
-      "expected": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" class=\"button radius\"><tbody><tr><td><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td><a href=\"#\">Click</a></td></tr></tbody></table></td></tr></tbody></table>"
-    },
-    {
-      "name": "button: bare rounded attribute",
-      "input": "<button href=\"#\" rounded>Click</button>",
-      "expected": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" class=\"button rounded\"><tbody><tr><td><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td><a href=\"#\">Click</a></td></tr></tbody></table></td></tr></tbody></table>"
-    },
-    {
       "name": "button: bare hollow attribute",
       "input": "<button href=\"#\" hollow>Click</button>",
       "expected": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" class=\"button hollow\"><tbody><tr><td><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td><a href=\"#\">Click</a></td></tr></tbody></table></td></tr></tbody></table>"
@@ -62,13 +52,13 @@
     },
     {
       "name": "button: size, color and bare attributes together",
-      "input": "<button href=\"#\" size=\"small\" color=\"alert\" hollow radius>Click</button>",
-      "expected": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" class=\"button small alert radius hollow\"><tbody><tr><td><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td><a href=\"#\">Click</a></td></tr></tbody></table></td></tr></tbody></table>"
+      "input": "<button href=\"#\" size=\"small\" color=\"alert\" hollow>Click</button>",
+      "expected": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" class=\"button small alert hollow\"><tbody><tr><td><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td><a href=\"#\">Click</a></td></tr></tbody></table></td></tr></tbody></table>"
     },
     {
       "name": "button: bare attribute does not duplicate an existing class",
-      "input": "<button href=\"#\" class=\"radius\" radius>Click</button>",
-      "expected": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" class=\"button radius\"><tbody><tr><td><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td><a href=\"#\">Click</a></td></tr></tbody></table></td></tr></tbody></table>"
+      "input": "<button href=\"#\" class=\"hollow\" hollow>Click</button>",
+      "expected": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" class=\"button hollow\"><tbody><tr><td><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td><a href=\"#\">Click</a></td></tr></tbody></table></td></tr></tbody></table>"
     },
     {
       "name": "divider: basic divider",

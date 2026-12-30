@@ -67,8 +67,8 @@ console.log(result.changes);   // ["<columns> -> <column>", ...]
 | `<button class="small">` | `<button size="small">` | Class to attribute |
 | `<button class="alert">` | `<button color="alert">` | Class to attribute |
 | `<button class="expand">` | `<button expand>` | Class to bare attribute |
-| `<button class="radius">` | `<button radius>` | Class to bare attribute |
-| `<button class="rounded">` | `<button rounded>` | Class to bare attribute |
+| `<button class="radius">` | `<button>` and `$button-radius` | The class is taken off: see [Button corners](#button-corners) |
+| `<button class="rounded">` | `<button>` and `$button-radius` | The class is taken off: see [Button corners](#button-corners) |
 | `<button class="hollow">` | `<button hollow>` | Class to bare attribute |
 | `<callout class="primary">` | `<callout color="primary">` | Class to attribute |
 | `<menu class="vertical">` | `<menu direction="vertical">` | Class to attribute |
@@ -107,7 +107,20 @@ To keep the plain tag, wrap it in `<raw>`:
 
 ### Button boolean attributes
 
-`expand`, `expanded`, `radius`, `rounded`, `hollow`
+`expand`, `expanded`, `hollow`
+
+### Button corners
+
+In v1 the classes `radius` and `rounded` gave one button round corners. In v2 the corners are a setting of the theme: the variable `$button-radius` is the radius of every button, and its default is `0`, a square button.
+
+`inky migrate` takes both classes off and says how many buttons had one. To get the corners back, set the variable in a `<style type="text/scss">` block or a linked `.scss` file:
+
+```scss
+$button-radius: 3px;    // what class="radius" gave
+$button-radius: 500px;  // what class="rounded" gave: a pill
+```
+
+An email with both kinds of button has to choose one. A button that must differ can take a class of your own with its own CSS.
 
 ## Before/After Examples
 

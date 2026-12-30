@@ -52,7 +52,6 @@ $container-background: $white !default;
 $global-padding: 16px !default;
 $global-margin: 16px !default;
 $global-radius: 3px !default;
-$global-rounded: 500px !default;
 $global-breakpoint: $global-width + $global-gutter !default;
 
 // 2. Grid
@@ -132,8 +131,9 @@ $button-font-weight: bold !default;
 $button-margin: 0 0 $global-margin 0 !default;
 $button-background: $primary-color !default;
 $button-border: 2px solid $button-background !default;
-$button-radius: $global-radius !default;
-$button-rounded: $global-rounded !default;
+// The corner radius of every button. `500px` gives a pill. A bulletproof
+// button also needs `radius="8"` for Outlook for Windows.
+$button-radius: 0 !default;
 
 // 6. Callout
 // ----------

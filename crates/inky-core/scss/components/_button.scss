@@ -15,18 +15,30 @@ $button-success-background-hover: color.adjust($success-color, $lightness: -10%)
 $button-alert-background-hover: color.adjust($alert-color, $lightness: -10%) !default;
 $button-warning-background-hover: color.adjust($warning-color, $lightness: -10%) !default;
 
+// A square button has no rule for its corners, so that an email without a
+// radius is built as it was before every button took the radius.
+$button-has-radius: $button-radius != 0 and $button-radius != 0px;
+
 table.button {
   width: auto;
   margin: $button-margin;
   Margin: $button-margin;
 
   table {
+    @if $button-has-radius {
+      // The cell has a border, and a browser draws the border of a cell
+      // square, behind its round background, when the borders collapse.
+      border-collapse: separate;
+    }
 
     td {
       text-align: $global-left;
       color: $button-color;
       background: $button-background;
       border: $button-border;
+      @if $button-has-radius {
+        border-radius: $button-radius;
+      }
 
       a {
         font-family: $body-font-family;
@@ -38,19 +50,8 @@ table.button {
         display: inline-block;
         padding: map.get($button-padding, default);
         border: 0 solid $button-background;
-        border-radius: $button-radius;
       }
     }
-  }
-
-  &.radius table td {
-    border-radius: $button-radius;
-    border: none;
-  }
-
-  &.rounded table td {
-    border-radius: $button-rounded;
-    border: none;
   }
 }
 
@@ -307,16 +308,11 @@ table.button.hollow {
     background: transparent!important;
   }
 
-  table a {
-    border-radius: 0;
-  }
-
-  &.radius {
-    table a { border-radius: $global-radius; }
-  }
-
-  &.rounded {
-    table a { border-radius: $global-rounded; }
+  // The border of a hollow button is the border of its link.
+  @if $button-has-radius {
+    table a {
+      border-radius: $button-radius;
+    }
   }
 
   @include hollow-button($primary-color);

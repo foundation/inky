@@ -6,7 +6,7 @@ use super::context::SourceContext;
 use super::locate::{SourceIndex, Target};
 use super::Diagnostic;
 use crate::components::{names_of, Role};
-use crate::migrate::{V1_ATTRS, V1_TAGS};
+use crate::migrate::{BUTTON_CORNER_CLASSES, V1_ATTRS, V1_TAGS};
 
 const MIGRATE_HINT: &str = "or run `inky migrate`";
 
@@ -49,6 +49,21 @@ pub(crate) fn check_v1_syntax(ctx: &SourceContext) -> Vec<Diagnostic> {
                     &format!(r#"<{} {old}="...">"#, tag.name),
                     format!(r#"rename the attribute to {new}="...""#),
                 );
+            }
+        }
+
+        if v2_name == ctx.config.components.button {
+            let classes = tag.attr("class").unwrap_or_default();
+            for class in classes.split_whitespace() {
+                if BUTTON_CORNER_CLASSES.contains(&class.to_lowercase().as_str()) {
+                    warn(
+                        tag,
+                        &format!(r#"<{} class="{class}">"#, tag.name),
+                        "take the class off and set the variable $button-radius in the theme, \
+                         which every button takes"
+                            .to_string(),
+                    );
+                }
             }
         }
     }
@@ -770,6 +785,24 @@ mod tests {
         let html = "<columns>content</columns>";
         let diags = run(check_v1_syntax, html);
         assert!(diags.iter().any(|d| d.rule == "v1-syntax"));
+    }
+
+    #[test]
+    fn a_corner_class_on_a_button_is_v1_syntax() {
+        for class in ["radius", "rounded"] {
+            let html = format!(r##"<button class="large {class}" href="#">Go</button>"##);
+            let diags = run(check_v1_syntax, &html);
+            assert_eq!(diags.len(), 1, "{class}: {diags:?}");
+            assert!(diags[0].message.contains(class), "{}", diags[0].message);
+            assert!(
+                diags[0].message.contains("$button-radius"),
+                "{}",
+                diags[0].message
+            );
+        }
+        // The class is a class of the author's own on another tag.
+        let diags = run(check_v1_syntax, r#"<callout class="radius">Hi</callout>"#);
+        assert!(diags.is_empty(), "{diags:?}");
     }
 
     #[test]

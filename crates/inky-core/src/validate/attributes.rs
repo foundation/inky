@@ -10,6 +10,13 @@ use super::context::SourceContext;
 use super::source::nearest_name;
 use super::Diagnostic;
 use crate::components::{ComponentDef, Registry, Role};
+use crate::migrate::BUTTON_CORNER_CLASSES;
+
+/// What to write in place of `<button radius>` or `<button rounded>`. Both
+/// were flags of one button, with the names of the v1 classes.
+const BUTTON_CORNERS_FIX: &str = "Take the attribute off and set $button-radius in the theme: \
+    every button takes it (4px for round corners, 500px for a pill). \
+    A bulletproof button also takes radius=\"8\", in pixels, for Outlook for Windows.";
 
 /// HTML attributes that mean something on the elements a component writes
 /// (a table, a cell, a link, an image, a video), so that copying them to
@@ -96,20 +103,36 @@ pub(crate) fn check_unknown_attribute(ctx: &SourceContext) -> Vec<Diagnostic> {
         if !tag.attrs.iter().all(|(name, _)| is_attribute_name(name)) {
             continue;
         }
+        let is_button = tag.name == ctx.config.components.button;
         for (name, value) in &tag.attrs {
-            if found.def.reads(name) || is_html_attribute(name) {
+            // `radius="8"` is read, a bare `radius` is not.
+            let corner_flag = is_button
+                && BUTTON_CORNER_CLASSES.contains(&name.as_str())
+                && value.as_deref().is_none_or(str::is_empty);
+            let (message, fix) = if corner_flag {
+                (
+                    format!(
+                        "<{} {name}> does nothing — every button takes its corners from the variable $button-radius",
+                        tag.name
+                    ),
+                    BUTTON_CORNERS_FIX.to_string(),
+                )
+            } else if found.def.reads(name) || is_html_attribute(name) {
                 continue;
-            }
-            let diagnostic = Diagnostic::warning(
-                "unknown-attribute",
-                format!(
-                    "<{}> has no attribute \"{name}\" — it is copied to the output and does nothing",
-                    tag.name
-                ),
-            )
-            .with_fix(fix(found.def, &tag.name, name, value.as_deref()))
-            .at_tag(index, tag);
-            diags.push(diagnostic);
+            } else {
+                (
+                    format!(
+                        "<{}> has no attribute \"{name}\" — it is copied to the output and does nothing",
+                        tag.name
+                    ),
+                    fix(found.def, &tag.name, name, value.as_deref()),
+                )
+            };
+            diags.push(
+                Diagnostic::warning("unknown-attribute", message)
+                    .with_fix(fix)
+                    .at_tag(index, tag),
+            );
         }
     }
     diags

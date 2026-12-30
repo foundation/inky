@@ -198,13 +198,13 @@ fn test_migration_idempotent() {
 /// must honor those attributes, or migrating a template strips its styling.
 #[test]
 fn test_migrated_button_keeps_its_styling() {
-    let v1 = r##"<button class="radius expand" href="#">Go</button>"##;
+    let v1 = r##"<button class="hollow expand" href="#">Go</button>"##;
     let migrated = migrate::migrate(v1).html;
-    assert_eq!(migrated, r##"<button radius expand href="#">Go</button>"##);
+    assert_eq!(migrated, r##"<button hollow expand href="#">Go</button>"##);
 
     let output = Inky::new().transform(&migrated);
     assert!(
-        output.contains(r#"class="button expand radius""#),
+        output.contains(r#"class="button expand hollow""#),
         "migrated button lost its classes: {}",
         output
     );

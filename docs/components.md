@@ -294,15 +294,24 @@ A bulletproof email button.
 | `size` | -- | `tiny`, `small`, `large` |
 | `color` | -- | `primary`, `secondary`, `success`, `alert`, `warning` |
 | `expand` | -- | Full-width button (bare attribute) |
-| `radius` | -- | Rounded corners (bare attribute) |
-| `rounded` | -- | Pill-shaped (bare attribute) |
 | `hollow` | -- | Outline style (bare attribute) |
 | `bulletproof` | -- | Generate VML for Outlook (bare attribute) |
 | `bg-color` | `#1a73b5` | Background color (bulletproof mode) |
 | `text-color` | `#ffffff` | Text color (bulletproof mode) |
 | `width` | `200` | Button width in pixels (bulletproof mode) |
 | `height` | `40` | Button height in pixels (bulletproof mode) |
+| `radius` | `0` | Corner radius in pixels for Outlook for Windows (bulletproof mode) |
 | `class` | -- | Additional CSS classes |
+
+**Round corners** are a setting of the theme, not of one button: every button of an email has the same corners. Set the variable `$button-radius`. The default is `0`, a square button.
+
+```html
+<style type="text/scss">
+$button-radius: 4px;   // 500px gives a pill
+</style>
+```
+
+A button has no `radius` or `rounded` flag. `inky validate` reports either one and names the variable.
 
 ```html
 <button href="https://example.com">Click Me</button>
@@ -340,6 +349,8 @@ Outlook ignores CSS-styled buttons. Add the `bulletproof` attribute to generate 
 ```
 
 Outlook sees the VML button with correct colors and rounded corners. All other email clients see the standard CSS-styled button.
+
+Outlook for Windows does not read `$button-radius`, so a bulletproof button takes its corners for Outlook from `radius`, in pixels. Give it the value of `$button-radius`. Without `radius`, the button is square in Outlook.
 
 To enable bulletproof buttons for all buttons in your project, add to `inky.config.json`:
 

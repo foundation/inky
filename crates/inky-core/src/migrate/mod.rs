@@ -31,7 +31,7 @@ pub fn migrate(html: &str) -> MigrateResult {
         rename_attr_on_tag(&mut doc, tag, from, to, &mut changes);
     }
     // class → attribute migrations
-    migrate_classes(
+    let buttons_with_a_corner_class = migrate_classes(
         &mut doc,
         "button",
         &BUTTON_RULE,
@@ -57,11 +57,31 @@ pub fn migrate(html: &str) -> MigrateResult {
     migrate_centered_menu(&mut doc, &mut changes);
 
     let html = doc.emit();
+    let mut notes = taken_over_notes(&html);
+    notes.extend(corner_class_note(buttons_with_a_corner_class));
     MigrateResult {
-        notes: taken_over_notes(&html),
+        notes,
         html,
         changes,
     }
+}
+
+/// The classes that gave one v1 button round corners. v2 has no class and
+/// no attribute for them: every button takes its corners from the theme.
+pub(crate) const BUTTON_CORNER_CLASSES: &[&str] = &["radius", "rounded"];
+
+/// The variable to set, when migrate took a corner class off a button.
+fn corner_class_note(buttons: usize) -> Option<String> {
+    let found = match buttons {
+        0 => return None,
+        1 => "1 button".to_string(),
+        n => format!("{n} buttons"),
+    };
+    Some(format!(
+        "{found} had the class radius or rounded, which v2 does not have. \
+         Every button takes its corners from the variable $button-radius: \
+         set it in the theme (4px for round corners, 500px for a pill)."
+    ))
 }
 
 /// Notes for the standard HTML tags that are components in v2 but were
@@ -163,6 +183,8 @@ struct ClassRule {
     valued: &'static [(&'static str, &'static [&'static str])],
     /// Class values that become bare boolean attributes.
     boolean: &'static [&'static str],
+    /// Class values that v2 does not have. They are taken off.
+    dropped: &'static [&'static str],
 }
 
 const BUTTON_RULE: ClassRule = ClassRule {
@@ -173,7 +195,8 @@ const BUTTON_RULE: ClassRule = ClassRule {
             &["primary", "secondary", "success", "alert", "warning"],
         ),
     ],
-    boolean: &["expand", "expanded", "radius", "rounded", "hollow"],
+    boolean: &["expand", "expanded", "hollow"],
+    dropped: BUTTON_CORNER_CLASSES,
 };
 
 const CALLOUT_RULE: ClassRule = ClassRule {
@@ -182,23 +205,27 @@ const CALLOUT_RULE: ClassRule = ClassRule {
         &["primary", "secondary", "success", "alert", "warning"],
     )],
     boolean: &[],
+    dropped: &[],
 };
 
 const MENU_RULE: ClassRule = ClassRule {
     valued: &[("direction", &["vertical"])],
     boolean: &[],
+    dropped: &[],
 };
 
 /// Convert recognized classes on `tag_name` into attributes, preserving all
-/// other attributes and the position of the class attribute.
+/// other attributes and the position of the class attribute. Gives the
+/// number of tags that lost a class v2 does not have.
 fn migrate_classes(
     doc: &mut Doc,
     tag_name: &str,
     rule: &ClassRule,
     description: &str,
     changes: &mut Vec<MigrateChange>,
-) {
+) -> usize {
     let mut changed = false;
+    let mut tags_with_a_dropped_class = 0;
     for token in &mut doc.tokens {
         let Token::Open(tag) = token else { continue };
         if tag.name != tag_name {
@@ -216,6 +243,7 @@ fn migrate_classes(
         let mut valued: Vec<Option<String>> = vec![None; rule.valued.len()];
         let mut booleans: Vec<String> = Vec::new();
         let mut remaining: Vec<&str> = Vec::new();
+        let mut dropped = false;
 
         for class in class_value.split_whitespace() {
             let lower = class.to_lowercase();
@@ -227,14 +255,17 @@ fn migrate_classes(
                 valued[idx] = Some(lower);
             } else if rule.boolean.contains(&lower.as_str()) {
                 booleans.push(lower);
+            } else if rule.dropped.contains(&lower.as_str()) {
+                dropped = true;
             } else {
                 remaining.push(class);
             }
         }
 
-        if valued.iter().all(Option::is_none) && booleans.is_empty() {
+        if valued.iter().all(Option::is_none) && booleans.is_empty() && !dropped {
             continue;
         }
+        tags_with_a_dropped_class += usize::from(dropped);
 
         // Rebuild in place: [attrs before class] class(remaining)? valued... booleans [attrs after]
         let mut replacement: Vec<Attr> = Vec::new();
@@ -274,6 +305,7 @@ fn migrate_classes(
             description: description.to_string(),
         });
     }
+    tags_with_a_dropped_class
 }
 
 /// Migrate `<center><menu ...>...</menu></center>` to `<menu align="center" ...>`.

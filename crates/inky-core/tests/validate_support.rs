@@ -316,7 +316,7 @@ fn the_old_outlook_rule_is_gone() {
     };
     assert!(options.check().is_err());
     let found = validate::validate_with(
-        r##"<button href="https://example.com" radius>Go</button><div style="display: flex">Hi</div>"##,
+        r##"<button href="https://example.com">Go</button><div style="display: flex">Hi</div>"##,
         &Config::default(),
         &ValidateOptions {
             fragment: true,

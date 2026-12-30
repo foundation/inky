@@ -1,9 +1,9 @@
 use super::El;
 use crate::config::Config;
 
-/// Style flags written as bare attributes (`<button radius>`), each mapping to
+/// Style flags written as bare attributes (`<button hollow>`), each mapping to
 /// the class of the same name. `inky migrate` emits these from v1 classes.
-const BOOLEAN_ATTRS: &[&str] = &["expand", "expanded", "radius", "rounded", "hollow"];
+const BOOLEAN_ATTRS: &[&str] = &["expand", "expanded", "hollow"];
 
 pub fn make_button(el: &El, config: &Config) -> String {
     let attrs = el.attrs();
@@ -26,8 +26,6 @@ pub fn make_button(el: &El, config: &Config) -> String {
         classes.push(color);
     }
     for name in BOOLEAN_ATTRS {
-        // Only the bare form is a style flag: `radius="8"` is the bulletproof
-        // VML corner radius in pixels.
         let is_flag = el.attr(name).is_some_and(|value| value.is_empty());
         if is_flag && !classes.iter().any(|c| c == name) {
             classes.push(name.to_string());
@@ -107,11 +105,13 @@ fn make_bulletproof_button(
     // Read optional VML-specific attributes with sensible defaults
     let width = el.css_attr("width").unwrap_or_else(|| "200".to_string());
     let height = el.css_attr("height").unwrap_or_else(|| "40".to_string());
-    // A bare `radius` is the style flag, not a pixel value — use the default.
+    // The other clients take the corners from `$button-radius`, which the
+    // VML cannot read. A button is square until the theme sets it, so the
+    // default is square too.
     let radius = el
         .attr("radius")
         .filter(|r| !r.is_empty())
-        .unwrap_or_else(|| "3".to_string());
+        .unwrap_or_else(|| "0".to_string());
     let bg_color = el
         .css_attr("bg-color")
         .unwrap_or_else(|| "#1a73b5".to_string());
