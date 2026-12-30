@@ -232,7 +232,7 @@ const html = inky.transformWithData(
 
 All FFI bindings expose `inky_transform_with_data(html, data_json)` where `data_json` is a JSON string. This runs data merge and CSS inlining only -- no layouts, includes, or framework CSS.
 
-Data that is not valid JSON, and a template that MiniJinja cannot parse or render, are errors in every binding: Node throws an `Error` with the reason, and `inky_transform_with_data` returns null, which PHP turns into a `RuntimeException`, Python into an `InkyError` and Ruby into an `Inky::Error`. An email with its blanks not filled in is never returned as the result.
+Data that is not valid JSON, and a template that MiniJinja cannot parse or render, are errors in every binding, and the error says why: `Invalid data JSON: ...` or `Template parse error: ...`. Node throws an `Error`, PHP a `RuntimeException`, Python an `InkyError` and Ruby an `Inky::Error`. In the C library, `inky_transform_with_data` returns null and `inky_last_error()` gives the reason. An email with its blanks not filled in is never returned as the result.
 
 ```python
 import inky

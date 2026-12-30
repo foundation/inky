@@ -11,7 +11,7 @@ Before touching the old repo, confirm:
 
 - [ ] Inky 2 README on `develop` (or `main`) is public-ready
 - [ ] Docs site / GitHub Pages is live (if applicable)
-- [ ] `inky-email` npm package is published (or ready to publish)
+- [ ] `@foundation/inky` npm package is published (or ready to publish)
 - [ ] `inky-cli` is on crates.io / Homebrew tap (or ready)
 
 ---
@@ -50,7 +50,7 @@ Inky 2 includes a CLI migrator that converts v1 syntax to v2 automatically:
     # — or —
     cargo install inky-cli
     # — or —
-    npm install -g inky-email
+    npm install @foundation/inky
 
     # Migrate your templates
     inky migrate src/ --in-place
@@ -121,7 +121,7 @@ If `foundation-emails` is on npm, publish one last version that warns users:
 ### Option A: npm deprecate (no code change needed)
 
 ```bash
-npm deprecate foundation-emails "This package has been replaced by inky-email. See https://github.com/foundation/inky"
+npm deprecate foundation-emails "This package has been replaced by @foundation/inky. See https://github.com/foundation/inky"
 ```
 
 ### Option B: Publish a final version with a postinstall warning
@@ -131,7 +131,7 @@ Add to `package.json`:
 ```json
 {
   "scripts": {
-    "postinstall": "echo '\\n\\n  WARNING: foundation-emails is deprecated. Use inky-email instead.\\n  See https://github.com/foundation/inky\\n\\n'"
+    "postinstall": "echo '\\n\\n  WARNING: foundation-emails is deprecated. Use @foundation/inky instead.\\n  See https://github.com/foundation/inky\\n\\n'"
   }
 }
 ```
@@ -181,7 +181,7 @@ https://github.com/foundation/inky/blob/develop/docs/migration.md
 
 - Repo: https://github.com/foundation/inky
 - Docs: https://github.com/foundation/inky/tree/develop/docs
-- npm: https://www.npmjs.com/package/inky-email
+- npm: https://www.npmjs.com/package/@foundation/inky
 ```
 
 ### Social media (short form)

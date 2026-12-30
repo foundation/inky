@@ -123,6 +123,8 @@ $result = Inky::build($html, null, [
 
 **`basePath` resolution:** `basePath` is a single directory. Every `src`/`href` the pipeline resolves — the layout, includes, custom components, and linked SCSS/CSS files — resolves relative to `basePath`, regardless of which file references it. A partial included from a layout, and a `<link>` inside that partial, both resolve against `basePath`, not against the layout's or partial's own directory. Pass `null`/`nil`/`None`/`""` to disable filesystem resolution entirely (stdin-style input with no layouts/includes/components).
 
+**A template can read any file that the process can read.** A path may leave `basePath`: `<layout src="../layouts/default.html">` is the usual way to reach a layout, and `<include src="/etc/hosts">` is read too. Build only templates that you trust with `basePath`. For a template that comes from a user, give the files from memory: Node's `files` option reads nothing but the entries you pass.
+
 On failure, `build` raises a language-specific typed exception carrying the non-fatal warnings collected before the failure (e.g. an unreadable linked SCSS file) — the same warnings a successful build would report. See each language's section for the exact exception type.
 
 **Node.js builds from a directory or from memory.** The WebAssembly module cannot read files itself, so the Node package gives them to it: from `basePath`, a directory on disk, or from `files`, an object of path to content. The result is the same email, byte for byte, as `inky build` gives. Node also has `componentsUsed(html)` for a template you do not build.
@@ -387,7 +389,7 @@ try {
 
 ### Errors
 
-General functions (`transform`, `migrate`, `validate`, …) throw a plain `RuntimeException` if the native call fails. `transformWithData` throws one when the data is not valid JSON or the template has a syntax error. `build` throws `BuildException` instead, which carries `->warnings`.
+General functions (`transform`, `migrate`, `validate`, …) throw a plain `RuntimeException` if the native call fails. `transformWithData` throws one when the data is not valid JSON or the template has a syntax error, and the message is the reason: `Invalid data JSON: key must be a string at line 1 column 2`. `build` throws `BuildException` instead, which carries `->warnings`.
 
 ---
 
@@ -489,7 +491,7 @@ except InkyBuildError as e:
 
 ### Errors
 
-General functions raise `InkyError` (a `RuntimeError` subclass) if the native call fails. `transform_with_data` raises one when the data is not valid JSON or the template has a syntax error. `build` raises `InkyBuildError` (a subclass of `InkyError`) instead, which carries `.warnings`.
+General functions raise `InkyError` (a `RuntimeError` subclass) if the native call fails. `transform_with_data` raises one when the data is not valid JSON or the template has a syntax error, and the message is the reason. `build` raises `InkyBuildError` (a subclass of `InkyError`) instead, which carries `.warnings`.
 
 ---
 
@@ -597,7 +599,7 @@ end
 
 ### Errors
 
-General functions raise `Inky::Error` (a `StandardError` subclass) if the native call fails. `transform_with_data` raises one when the data is not valid JSON or the template has a syntax error. `build` raises `Inky::BuildError` instead, which carries `#warnings`.
+General functions raise `Inky::Error` (a `StandardError` subclass) if the native call fails. `transform_with_data` raises one when the data is not valid JSON or the template has a syntax error, and the message is the reason. `build` raises `Inky::BuildError` instead, which carries `#warnings`.
 
 ---
 
@@ -642,10 +644,13 @@ html16 := inky.TransformWithColumns(`<row><column>Wide</column></row>`, 16)
 inlined := inky.TransformInline(`<style>.button{background:blue}</style><button href="#">Click</button>`)
 
 // Transform with data merge
-merged := inky.TransformWithData(
+merged, err := inky.TransformWithData(
     `<button href="{{ url }}">{{ text }}</button>`,
     `{"url": "https://example.com", "text": "Click"}`,
 )
+if err != nil {
+    log.Fatal(err) // "Invalid data JSON: ..." or "Template parse error: ..."
+}
 
 // Migrate
 migrated := inky.Migrate(`<columns large="6">Content</columns>`)
@@ -714,7 +719,7 @@ result, err := inky.Build(partHTML, "", &inky.BuildOptions{
 
 ### Errors
 
-`Transform`, `TransformInline`, `TransformWithData`, `TransformHybrid`, `ToPlainText`, `Migrate`, and `Version` return bare strings with no error (a native failure yields an empty string). For `TransformWithData` that includes data that is not valid JSON and a template that cannot be rendered: check for an empty result. `MigrateWithDetails`, `Validate`, `Components` and `Rules` return `(T, error)` for JSON-decode failures. `ValidateWithOptions` also returns an error for an option that is not valid. `Build` returns `(BuildResult, error)`, where the error is `*BuildError` on pipeline failure.
+`Transform`, `TransformInline`, `TransformHybrid`, `ToPlainText`, `Migrate`, and `Version` return bare strings with no error (a native failure yields an empty string). `TransformWithData` returns `(string, error)`: the error is set, and says why, when the data is not valid JSON or the template cannot be parsed or rendered. `MigrateWithDetails`, `Validate`, `Components` and `Rules` return `(T, error)` for JSON-decode failures. `ValidateWithOptions` also returns an error for an option that is not valid. `Build` returns `(BuildResult, error)`, where the error is `*BuildError` on pipeline failure.
 
 ---
 
