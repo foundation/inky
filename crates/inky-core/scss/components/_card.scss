@@ -7,6 +7,9 @@
 ////
 
 table.card {
+  // A browser paints no border on a table with collapsed borders, round
+  // corners and hidden overflow together.
+  border-collapse: separate;
   border: $card-border;
   border-radius: $card-radius;
   overflow: hidden;

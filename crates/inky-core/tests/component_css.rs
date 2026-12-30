@@ -442,6 +442,55 @@ fn a_component_that_goes_dark_sets_the_color_of_its_own_text() {
 }
 
 #[test]
+fn a_component_that_goes_dark_sets_the_color_of_its_links() {
+    // The link color of the email around the component is made for a light
+    // background. A button keeps the color of its own text.
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    let dark = dark_rules(&css);
+    for selector in [
+        "th.callout-inner a:not(table.button a)",
+        "td.alert-inner a:not(table.button a)",
+        ".container a:not(table.button a)",
+        ".wrapper-inner a:not(table.button a)",
+    ] {
+        assert!(
+            a_rule_sets(dark, selector, "color:#5ab5f7!important"),
+            "{selector}: {dark}"
+        );
+    }
+}
+
+#[test]
+fn the_dark_link_color_follows_its_variable() {
+    let css = css(FrameworkCss::Components, &[("dark-link-color", "#ffcc01")]).unwrap();
+    assert!(a_rule_sets(
+        dark_rules(&css),
+        "th.callout-inner a:not(table.button a)",
+        "color:#ffcc01!important"
+    ));
+}
+
+#[test]
+fn the_whole_stylesheet_colors_dark_links_through_its_page_rule() {
+    let css = css(FrameworkCss::Full, &[]).unwrap();
+    let dark = dark_rules(&css);
+    assert!(a_rule_sets(dark, "a", "color:#5ab5f7!important"), "{dark}");
+    assert!(!dark.contains("a:not(table.button a)"), "{dark}");
+}
+
+#[test]
+fn a_card_shows_its_border_and_its_round_corners() {
+    // A browser paints no border on a table that has collapsed borders,
+    // round corners and hidden overflow together.
+    let html = build("<card><p>Card text</p></card>", PipelineOptions::default());
+    let style = style_of(&html, "card");
+    assert!(style.contains("border-collapse:separate"), "{style}");
+    assert!(!style.contains("border-collapse:collapse"), "{style}");
+    assert!(style.contains("border:1px solid #e0e0e0"), "{style}");
+    assert!(style.contains("border-radius:3px"), "{style}");
+}
+
+#[test]
 fn the_dark_text_color_follows_its_variable() {
     let css = css(FrameworkCss::Components, &[("dark-font-color", "#ffeecc")]).unwrap();
     assert!(a_rule_sets(

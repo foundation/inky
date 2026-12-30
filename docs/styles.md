@@ -339,6 +339,6 @@ Dark mode styles are included automatically when you override any of these varia
 | `$dark-border-color` | `#444444` | Dark mode border color |
 | `$dark-link-color` | `#5ab5f7` | Dark mode link color |
 
-With the component styles only, the text around a component has the color of the email that holds it. A component that gets a dark background (container, wrapper, callout, alert) therefore sets the color of its own text to `$dark-font-color`, so the text can be read whatever that email does.
+With the component styles only, the text around a component has the color of the email that holds it. A component that gets a dark background (container, wrapper, callout, alert) therefore sets the color of its own text to `$dark-font-color` and of its links to `$dark-link-color`, so the text can be read whatever that email does. A button keeps the color of its own text.
 
 When the email around your part has no dark look, turn the dark rules off: `--var dark-mode=false`, or `"variables": {"dark-mode": "false"}`.

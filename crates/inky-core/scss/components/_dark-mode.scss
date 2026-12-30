@@ -70,6 +70,12 @@ $dark-link-color: #5ab5f7 !default;
       &, h1, h2, h3, h4, h5, h6, p, li, td, th {
         color: $dark-font-color!important;
       }
+
+      // The link color of the email around the component is made for a
+      // light background. A button keeps the color of its own text.
+      a:not(table.button a) {
+        color: $dark-link-color!important;
+      }
     }
   }
 
