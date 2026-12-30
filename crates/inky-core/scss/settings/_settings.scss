@@ -106,7 +106,7 @@ $hr-align: center !default;
 $anchor-text-decoration: none !default;
 $anchor-color: $primary-color !default;
 $anchor-color-visited: $anchor-color !default;
-$anchor-color-hover: color.adjust($primary-color, $lightness: -10%) !default;
+$anchor-color-hover: color.adjust($anchor-color, $lightness: -10%) !default;
 $anchor-color-active: $anchor-color-hover !default;
 $font-scale: 1.2 !default;
 $stat-font-size: 40px !default;

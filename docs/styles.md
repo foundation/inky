@@ -221,7 +221,7 @@ The `<small>` text renders smaller and muted, controlled by these variables:
 | `$anchor-text-decoration` | `none` | Link text decoration |
 | `$anchor-color` | `$primary-color` | Link color |
 | `$anchor-color-visited` | `$anchor-color` | Visited link color |
-| `$anchor-color-hover` | 10% darker than primary | Hover link color |
+| `$anchor-color-hover` | 10% darker than `$anchor-color` | Hover link color |
 | `$anchor-color-active` | `$anchor-color-hover` | Active link color |
 | `$remove-ios-blue` | `true` | Strip iOS auto-detected link styling (dates, phone numbers, addresses — see [Email Guide](../email-guide#ios-auto-detected-links)) |
 

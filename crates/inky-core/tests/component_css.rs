@@ -222,6 +222,46 @@ fn text_takes_the_font_of_the_system_it_is_read_on() {
     }
 }
 
+/// The color the stylesheet gives a link in the given state, as `a:hover`.
+fn link_state_color(css: &str, state: &str) -> String {
+    let rule = format!("a:{state}{{color:");
+    let at = css.find(&rule).unwrap_or_else(|| panic!("no rule {rule}")) + rule.len();
+    css[at..at + css[at..].find(['}', ';']).unwrap()].to_string()
+}
+
+#[test]
+fn the_hover_color_of_a_link_follows_the_link_color() {
+    let default = css(FrameworkCss::Full, &[]).unwrap();
+    let dark = css(FrameworkCss::Full, &[("anchor-color", "#1c1917")]).unwrap();
+    for state in ["hover", "active"] {
+        assert_ne!(
+            link_state_color(&dark, state),
+            link_state_color(&default, state),
+            "a:{state} kept the color of the primary color"
+        );
+    }
+    // A theme that sets only the primary color gets the same hover color as
+    // before: the link color follows the primary color.
+    let primary = css(FrameworkCss::Full, &[("primary-color", "#1c1917")]).unwrap();
+    assert_eq!(
+        link_state_color(&primary, "hover"),
+        link_state_color(&dark, "hover")
+    );
+}
+
+#[test]
+fn a_link_in_a_paragraph_gets_no_margin_of_its_own() {
+    let html = with_variables(
+        r##"<container><row><columns><p>In <a class="inside" href="https://example.com/">a paragraph</a></p></columns></row></container>"##,
+        &[],
+    );
+    let style = style_of(&html, "inside").to_lowercase();
+    assert!(!style.contains("margin"), "{style}");
+    // `default` is not a value of a margin: a mail client drops it.
+    let css = css(FrameworkCss::Full, &[]).unwrap().to_lowercase();
+    assert!(!css.contains("margin:default"), "a margin of `default`");
+}
+
 #[test]
 fn the_components_stylesheet_leaves_text_and_the_page_alone() {
     let full = css(FrameworkCss::Full, &[]).unwrap();
