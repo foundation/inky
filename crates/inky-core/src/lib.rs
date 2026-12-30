@@ -31,8 +31,17 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-static RE_MERGE_TAGS: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(<%[=#-]?.*?%>|\{%-?.*?-?%\}|\{\{.*?\}\})").unwrap());
+/// Template tags, and text of the source that reads as one of this
+/// library's own placeholders. Both are protected, so both come back as
+/// they were written.
+static RE_MERGE_TAGS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(<%[=#-]?.*?%>|\{%-?.*?-?%\}|\{\{.*?\}\}|###(?:merge\d+|raw\d+|/?bgtd)###)")
+        .unwrap()
+});
+static RE_MERGE_PLACEHOLDER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"###merge(\d+)###").unwrap());
+static RE_RAW_PLACEHOLDER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"<!--###raw(\d+)###-->").unwrap());
 static RE_IMAGE_ATTR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(\w[\w-]*)(?:\s*=\s*"([^"]*)"|\s*=\s*'([^']*)'|\s*=\s*(\S+))?"#).unwrap()
 });
@@ -74,8 +83,9 @@ impl Patterns {
         };
         let pattern = |pattern: String| Regex::new(&pattern).unwrap();
         Self {
+            // A quoted value is read whole: it may hold `/>` or `>`.
             self_closing: pattern(format!(
-                r"(?i)<({})((?:\s[^>]*?)?)\s*/>",
+                r#"(?i)<({})((?:\s(?:=\s*"[^"]*"|=\s*'[^']*'|[^>])*?)?)\s*/>"#,
                 any_of(components::parsed_tags(names))
             )),
             block_grid: pattern(format!(
@@ -327,34 +337,33 @@ fn extract_with_placeholders(
     comment: bool,
 ) -> (Vec<String>, String) {
     let mut saved = Vec::new();
-    let mut result = html.to_string();
-
-    while let Some(caps) = re.captures(&result) {
-        let full = caps.get(0).unwrap();
-        let content = caps.get(capture_group).unwrap_or(full).as_str().to_string();
-        let placeholder = make_placeholder(prefix, saved.len(), comment);
-        result = format!(
-            "{}{}{}",
-            &result[..full.start()],
-            placeholder,
-            &result[full.end()..]
-        );
-        saved.push(content);
-    }
+    let result = re
+        .replace_all(html, |caps: &regex::Captures| {
+            let full = caps.get(0).unwrap();
+            let content = caps.get(capture_group).unwrap_or(full).as_str().to_string();
+            let placeholder = make_placeholder(prefix, saved.len(), comment);
+            saved.push(content);
+            placeholder
+        })
+        .into_owned();
 
     (saved, result)
 }
 
-/// Restore placeholders with saved content. `comment` must match the value used
-/// when the placeholders were created so the full token (including any `<!--`
-/// `-->` delimiters) is replaced.
-fn restore_placeholders(html: &str, saved: &[String], prefix: &str, comment: bool) -> String {
-    let mut result = html.to_string();
-    for (i, content) in saved.iter().enumerate() {
-        let placeholder = make_placeholder(prefix, i, comment);
-        result = result.replace(&placeholder, content);
-    }
-    result
+/// Restore placeholders with saved content. `placeholder` finds a token and
+/// captures its number. Restored content is not read again, so content that
+/// holds text like a token stays as it is.
+fn restore_placeholders(html: &str, saved: &[String], placeholder: &Regex) -> String {
+    placeholder
+        .replace_all(html, |caps: &regex::Captures| {
+            caps[1]
+                .parse::<usize>()
+                .ok()
+                .and_then(|i| saved.get(i))
+                .cloned()
+                .unwrap_or_else(|| caps[0].to_string())
+        })
+        .into_owned()
 }
 
 /// Protect template tags (`<% %>`, `{% %}`, `{{ }}`) from the HTML parser and
@@ -368,7 +377,7 @@ fn protect_merge_tags(html: &str) -> (Vec<String>, String) {
 
 /// Restore protected merge tags from placeholders.
 fn restore_merge_tags(html: &str, tags: &[String]) -> String {
-    restore_placeholders(html, tags, "merge", false)
+    restore_placeholders(html, tags, &RE_MERGE_PLACEHOLDER)
 }
 
 /// Extract `<raw>` blocks from HTML, replacing them with placeholders.
@@ -390,7 +399,7 @@ fn re_inject_raws(html: &str, raws: &[String]) -> String {
             );
         }
     }
-    restore_placeholders(&result, raws, "raw", true)
+    restore_placeholders(&result, raws, &RE_RAW_PLACEHOLDER)
 }
 
 /// Convenience function to transform HTML with default settings.

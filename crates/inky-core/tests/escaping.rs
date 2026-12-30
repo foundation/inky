@@ -304,3 +304,74 @@ fn an_ordinary_image_tag_is_unchanged() {
         r#"<img src="{{ url }}" alt="x" width="{{ w }}" style="width: {{ w }}px; max-width: 100%;">"#
     );
 }
+
+// --- Text that looks like one of the library's own placeholders ---
+
+#[test]
+fn text_that_looks_like_a_merge_placeholder_is_not_replaced() {
+    let output = transform("<p>literal ###merge0### here {{ name }}</p>");
+    assert!(
+        output.contains("<p>literal ###merge0### here {{ name }}</p>"),
+        "{output}"
+    );
+    let output = transform("<p>{{ a }} ###merge1### {{ b }} ###merge0###</p>");
+    assert!(
+        output.contains("<p>{{ a }} ###merge1### {{ b }} ###merge0###</p>"),
+        "{output}"
+    );
+}
+
+#[test]
+fn text_that_looks_like_a_raw_placeholder_is_not_replaced() {
+    let output = transform("<p><!--###raw0###--> and ###raw0###</p><raw><b>kept</b></raw>");
+    assert!(
+        output.contains("<!--###raw0###--> and ###raw0###"),
+        "{output}"
+    );
+    assert!(output.contains("<b>kept</b>"), "{output}");
+}
+
+#[test]
+fn text_that_looks_like_a_cell_placeholder_is_not_made_a_cell() {
+    let output =
+        transform("<p>###bgtd###x###/bgtd###</p><block-grid up=\"2\"><td>one</td></block-grid>");
+    assert!(output.contains("<p>###bgtd###x###/bgtd###</p>"), "{output}");
+    assert!(output.contains("<td>one</td>"), "{output}");
+}
+
+#[test]
+fn a_preview_keeps_raw_content_when_the_source_has_placeholder_text() {
+    let output = transform(
+        "<preview>Hi <raw>{name}</raw> ###raw0###</preview><p><!--###raw0###--> ###merge0### {{ x }}</p>",
+    );
+    assert!(output.contains("Hi {name} ###raw0###</div>"), "{output}");
+    assert!(
+        output.contains("<p><!--###raw0###--> ###merge0### {{ x }}</p>"),
+        "{output}"
+    );
+}
+
+// --- A self-closing component with `/>` or `>` in an attribute value ---
+
+#[test]
+fn a_self_closing_component_may_hold_a_slash_and_bracket_in_a_value() {
+    let output = transform(r#"<spacer height="5" data-x="a/>b"/><p>end</p>"#);
+    assert!(output.contains(r#"data-x="a/&gt;b""#), "{output}");
+    assert!(output.contains("<p>end</p>"), "{output}");
+}
+
+#[test]
+fn a_stray_quote_in_a_self_closing_component_does_not_reach_the_next_tag() {
+    let output = transform(r#"<spacer height=5" /><p class="x">one</p><divider />"#);
+    assert!(output.contains(r#"<p class="x">one</p>"#), "{output}");
+    assert!(output.contains(r#"class="divider""#), "{output}");
+}
+
+#[test]
+fn a_self_closing_component_may_hold_a_bracket_in_a_value() {
+    let output = transform(r#"<spacer height="5" title="a>b"/><p>end</p>"#);
+    assert!(output.contains(r#"title="a&gt;b""#), "{output}");
+    assert!(output.contains("<p>end</p>"), "{output}");
+    let output = transform("<divider title='a>b' /><p>end</p>");
+    assert!(output.contains("<p>end</p>"), "{output}");
+}
