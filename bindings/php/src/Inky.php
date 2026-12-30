@@ -150,6 +150,18 @@ class Inky
     }
 
     /**
+     * The variables of the stylesheet that the `variables` option of build()
+     * can set, in the order of the stylesheet. `default` is a value, or an
+     * expression that names other variables.
+     *
+     * @return array<array{name: string, default: string, group: string, description?: string}>
+     */
+    public static function variables(): array
+    {
+        return self::getDriver()->variables();
+    }
+
+    /**
      * Get the Inky engine version.
      */
     public static function version(): string
@@ -196,6 +208,7 @@ class Inky
             $envelope['text'] ?? null,
             $warnings,
             $envelope['components'] ?? [],
+            $envelope['css'] ?? null,
         );
     }
 

@@ -28,7 +28,9 @@ module Inky
   # +components+ lists the components the template used, in the order they
   # first appear: hashes with :tag, :count and :html_element (the tag is also
   # a standard HTML element, which Inky took over).
-  BuildResult = Struct.new(:html, :text, :warnings, :components, keyword_init: true)
+  # +css+ is the CSS that inlining left over (media queries, dark mode), when
+  # the option separate_css is on; the HTML then has no <style> block.
+  BuildResult = Struct.new(:html, :text, :warnings, :components, :css, keyword_init: true)
 
   module Native
     extend Fiddle::Importer
@@ -77,6 +79,7 @@ module Inky
     extern "char* inky_validate_with_options(const char*, const char*)"
     extern "char* inky_components()"
     extern "char* inky_rules()"
+    extern "char* inky_variables()"
     extern "char* inky_version()"
     extern "char* inky_build(const char*, const char*, const char*)"
     extern "char* inky_last_error()"
@@ -224,6 +227,16 @@ module Inky
     JSON.parse(string_result(Native.inky_rules()), symbolize_names: true)
   end
 
+  # The variables of the stylesheet that the variables option of Inky.build
+  # can set.
+  #
+  # @return [Array<Hash>] Array of hashes with :name, :default (a value, or
+  #   an expression that names other variables), :group and, for some,
+  #   :description
+  def self.variables
+    JSON.parse(string_result(Native.inky_variables()), symbolize_names: true)
+  end
+
   # Get the Inky engine version.
   #
   # @return [String] Version string
@@ -243,8 +256,10 @@ module Inky
   #   rules), variables (Hash of theme variables for the stylesheet, such as
   #   { "primary-color" => "#F97318" }), fragment (the template is a part of
   #   an email, so the result has no page around it), components_dir,
-  #   columns, hybrid, bulletproof_buttons, plain_text, data (Hash of
-  #   merge variables)
+  #   columns, hybrid, bulletproof_buttons, plain_text, separate_css (give
+  #   the leftover CSS as BuildResult#css, not in the HTML), trim_css (leave
+  #   out the rules for classes the email does not use), data (Hash of
+  #   merge variables). An option that Inky does not know is a warning.
   # @return [BuildResult]
   # @raise [BuildError] if the pipeline fails; carries #warnings
   def self.build(html, base_path: nil, **options)
@@ -263,7 +278,8 @@ module Inky
       html: envelope[:html],
       text: envelope[:text],
       warnings: warnings,
-      components: envelope[:components] || []
+      components: envelope[:components] || [],
+      css: envelope[:css]
     )
   end
 end

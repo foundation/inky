@@ -153,6 +153,16 @@ function rules() {
 }
 
 /**
+ * The variables of the stylesheet that the `variables` option of build()
+ * can set, in the order of the stylesheet.
+ * @returns {Array<{ name: string, default: string, group: string,
+ *   description?: string }>}
+ */
+function variables() {
+  return JSON.parse(wasm.variables());
+}
+
+/**
  * The function that gives a build its files: from a `files` object, from the
  * directory `basePath`, or nothing when a build reads no files.
  */
@@ -190,8 +200,9 @@ function fileReader(options) {
  * @param {string} html - Inky template HTML
  * @param {object} [options] - `basePath` or `files`, and the build options:
  *   `inline_css`, `framework_css`, `variables`, `fragment`, `components_dir`,
- *   `columns`, `hybrid`, `bulletproof_buttons`, `plain_text` and `data`
- * @returns {{ html: string, text?: string, warnings: string[],
+ *   `columns`, `hybrid`, `bulletproof_buttons`, `plain_text`, `separate_css`,
+ *   `trim_css` and `data`. An option that Inky does not know is a warning.
+ * @returns {{ html: string, text?: string, css?: string, warnings: string[],
  *   components: Array<{ tag: string, count: number, html_element: boolean }> }}
  * @throws {Error} When the build fails. The error has `warnings`: the notes
  *   collected before the failure.
@@ -207,6 +218,9 @@ function build(html, options = {}) {
   const built = { html: result.html, warnings: result.warnings, components: result.components };
   if (result.text !== undefined) {
     built.text = result.text;
+  }
+  if (result.css !== undefined) {
+    built.css = result.css;
   }
   return built;
 }
@@ -231,6 +245,7 @@ module.exports = {
   components,
   componentsUsed,
   rules,
+  variables,
   version,
   build,
 };

@@ -324,6 +324,12 @@ class FfiDriver implements DriverInterface
         return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
     }
 
+    public function variables(): array
+    {
+        $json = $this->stringResult($this->ffi->inky_variables());
+        return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+    }
+
     public function version(): string
     {
         return $this->stringResult($this->ffi->inky_version());

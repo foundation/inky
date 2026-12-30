@@ -227,6 +227,25 @@ assert_true('lists other names', in_array('preview', $byTag['preheader']['aliase
 $byId = array_column(Inky::rules(), null, 'id');
 assert_true('lists the rules', ($byId['missing-alt']['severity'] ?? '') === 'warning' && $byId['missing-alt']['fix'] !== '');
 
+$byName = array_column(Inky::variables(), null, 'name');
+assert_true('lists the variables', ($byName['primary-color']['default'] ?? '') === '#1a73b5' && $byName['primary-color']['group'] === 'Global');
+assert_true('says what a dark variable colors', ($byName['dark-font-color']['description'] ?? '') === 'The color of text.');
+
+$badge = '<p>Hello <badge color="#136933">ok</badge></p>';
+$options = ['fragment' => true, 'framework_css' => 'components'];
+$together = Inky::build($badge, null, $options);
+assert_true('a build has no css unless asked', $together->css === null && str_contains($together->html, '<style'));
+$apart = Inky::build($badge, null, $options + ['separate_css' => true]);
+assert_true('separate_css gives the CSS apart from the HTML', !str_contains($apart->html, '<style') && str_contains((string) $apart->css, '@media'));
+$trimmed = Inky::build($badge, null, $options + ['separate_css' => true, 'trim_css' => true]);
+assert_true('trim_css leaves out the unused rules', $trimmed->css === '' && $trimmed->html === $apart->html);
+$typo = Inky::build($badge, null, $options + ['framwork_css' => 'none', 'dark_mode' => false]);
+assert_true('an unknown build option is a warning', in_array("Unknown build option 'framwork_css'. Did you mean 'framework_css'? It was ignored.", $typo->warnings, true) && count($typo->warnings) === 2);
+$own = Inky::build('<callout>Note</callout><table class="details"><tr><td>Total</td></tr></table>', null, $options);
+assert_true("the author's own table gets no component styles", str_contains($own->html, '<table class="details">'));
+$found = array_column(Inky::validate('<badge color="success">ok</badge>', ['fragment' => true]), 'rule');
+assert_true('a color that is not a color is reported', in_array('invalid-color', $found, true));
+
 $result = Inky::migrateWithDetails('<columns><blockquote>Q</blockquote></columns>');
 assert_true('migrate notes a taken-over tag', count($result['notes']) === 1 && str_contains($result['notes'][0], '<blockquote>'));
 

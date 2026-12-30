@@ -218,6 +218,26 @@ assert_true("lists other names", "preview" in by_tag["preheader"]["aliases"])
 by_id = {r["id"]: r for r in inky.rules()}
 assert_true("lists the rules", by_id["missing-alt"]["severity"] == "warning")
 
+by_name = {v["name"]: v for v in inky.variables()}
+assert_true("lists the variables", by_name["primary-color"]["default"] == "#1a73b5" and by_name["primary-color"]["group"] == "Global")
+assert_true("says what a dark variable colors", by_name["dark-font-color"].get("description") == "The color of text.")
+
+badge = '<p>Hello <badge color="#136933">ok</badge></p>'
+together = inky.build(badge, fragment=True, framework_css="components")
+assert_true("a build has no css unless asked", together.css is None and "<style" in together.html)
+apart = inky.build(badge, fragment=True, framework_css="components", separate_css=True)
+assert_true("separate_css gives the CSS apart from the HTML", "<style" not in apart.html and "@media" in apart.css)
+trimmed = inky.build(badge, fragment=True, framework_css="components", separate_css=True, trim_css=True)
+assert_true("trim_css leaves out the unused rules", trimmed.css == "" and trimmed.html == apart.html)
+typo = inky.build(badge, fragment=True, framework_css="components", framwork_css="none", dark_mode=False)
+assert_true("an unknown build option is a warning", len(typo.warnings) == 2
+            and "Unknown build option 'framwork_css'. Did you mean 'framework_css'? It was ignored." in typo.warnings)
+own = inky.build('<callout>Note</callout><table class="details"><tr><td>Total</td></tr></table>',
+                 fragment=True, framework_css="components")
+assert_true("the author's own table gets no component styles", '<table class="details">' in own.html)
+found = [d["rule"] for d in inky.validate('<badge color="success">ok</badge>', fragment=True)]
+assert_true("a color that is not a color is reported", "invalid-color" in found)
+
 details = inky.migrate_with_details("<columns><blockquote>Q</blockquote></columns>")
 assert_true("migrate notes a taken-over tag", len(details["notes"]) == 1 and "<blockquote>" in details["notes"][0])
 

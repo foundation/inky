@@ -53,6 +53,13 @@ interface DriverInterface
      */
     public function rules(): array;
 
+    /**
+     * The variables of the stylesheet.
+     *
+     * @return array<array<string, mixed>>
+     */
+    public function variables(): array;
+
     public function version(): string;
 
     /**

@@ -104,6 +104,9 @@ def _get_lib():
     _lib.inky_rules.argtypes = []
     _lib.inky_rules.restype = ctypes.c_void_p
 
+    _lib.inky_variables.argtypes = []
+    _lib.inky_variables.restype = ctypes.c_void_p
+
     _lib.inky_version.argtypes = []
     _lib.inky_version.restype = ctypes.c_void_p
 
@@ -146,6 +149,9 @@ class BuildResult:
     #: dicts with 'tag', 'count' and 'html_element' (the tag is also a
     #: standard HTML element, which Inky took over).
     components: list[dict] = field(default_factory=list)
+    #: The CSS that inlining left over (media queries, dark mode), when the
+    #: option separate_css is on. The HTML then has no <style> block.
+    css: str | None = None
 
 
 def _take_str(ptr) -> str | None:
@@ -333,6 +339,17 @@ def rules() -> list:
     return json.loads(_call_str(lib.inky_rules))
 
 
+def variables() -> list:
+    """The variables of the stylesheet that build(variables=...) can set.
+
+    Returns:
+        List of dicts with 'name', 'default' (a value, or an expression that
+        names other variables), 'group' and, for some, 'description'.
+    """
+    lib = _get_lib()
+    return json.loads(_call_str(lib.inky_variables))
+
+
 def version() -> str:
     """Get the Inky engine version.
 
@@ -384,4 +401,5 @@ def build(html: str, base_path: str | None = None, **options) -> BuildResult:
         text=envelope.get("text"),
         warnings=warnings,
         components=envelope.get("components", []),
+        css=envelope.get("css"),
     )

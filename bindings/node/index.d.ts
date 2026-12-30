@@ -79,12 +79,19 @@ export interface BuildOptions {
   bulletproof_buttons?: boolean;
   /** Also give the plain text version, as `text`. */
   plain_text?: boolean;
+  /** Take the `<style>` blocks out of the HTML and give their CSS as `css`. */
+  separate_css?: boolean;
+  /** Leave out the stylesheet rules for classes the email does not use. */
+  trim_css?: boolean;
 }
 
 export interface BuildResult {
   html: string;
   /** The plain text version, when `plain_text` is on. */
   text?: string;
+  /** The CSS that inlining left over, when `separate_css` is on. */
+  css?: string;
+  /** Notes that did not stop the build, such as an option Inky does not know. */
   warnings: string[];
   components: ComponentUse[];
 }
@@ -92,6 +99,16 @@ export interface BuildResult {
 /** What `build` throws: an `Error` with the notes collected before the failure. */
 export interface BuildError extends Error {
   warnings: string[];
+}
+
+export interface VariableInfo {
+  /** The name, without the `$` */
+  name: string;
+  /** The default as the stylesheet writes it: a value, or an expression that names other variables */
+  default: string;
+  /** The part of the stylesheet: "Global", "Button", "Dark mode" */
+  group: string;
+  description?: string;
 }
 
 export interface RuleInfo {
@@ -150,6 +167,9 @@ export function componentsUsed(html: string): ComponentUse[];
 
 /** The validation rules: what each checks and how to fix it. */
 export function rules(): RuleInfo[];
+
+/** The variables of the stylesheet that the `variables` option of `build` can set. */
+export function variables(): VariableInfo[];
 
 /**
  * Run the build pipeline of `inky build` on one template: layout, includes

@@ -15,6 +15,7 @@ const {
   components,
   componentsUsed,
   rules,
+  variables,
   version,
   build,
 } = require("./index");
@@ -309,6 +310,30 @@ console.log("components:");
   const list = rules();
   const alt = list.find(r => r.id === "missing-alt");
   assert("lists the rules", alt && alt.severity === "warning" && alt.fix.length > 0);
+}
+
+{
+  const byName = Object.fromEntries(variables().map(v => [v.name, v]));
+  assert("lists the variables", byName["primary-color"].default === "#1a73b5" && byName["primary-color"].group === "Global");
+  assert("says what a dark variable colors", byName["dark-font-color"].description === "The color of text.");
+}
+
+{
+  const badge = '<p>Hello <badge color="#136933">ok</badge></p>';
+  const options = { fragment: true, framework_css: "components" };
+  const together = build(badge, options);
+  assert("a build has no css field unless asked", together.css === undefined && together.html.includes("<style"));
+  const apart = build(badge, { ...options, separate_css: true });
+  assert("separate_css gives the CSS apart from the HTML", !apart.html.includes("<style") && apart.css.includes("@media"));
+  const trimmed = build(badge, { ...options, separate_css: true, trim_css: true });
+  assert("trim_css leaves out the unused rules", trimmed.css === "" && trimmed.html === apart.html);
+  const typo = build(badge, { ...options, framwork_css: "none", dark_mode: false });
+  assert("an unknown build option is a warning", typo.warnings.length === 2
+    && typo.warnings[1] === "Unknown build option 'framwork_css'. Did you mean 'framework_css'? It was ignored.");
+  const own = build('<callout>Note</callout><table class="details"><tr><td>Total</td></tr></table>', options);
+  assert("the author's own table gets no component styles", own.html.includes('<table class="details">'));
+  const found = validate('<badge color="success">ok</badge>', { fragment: true });
+  assert("a color that is not a color is reported", found.some(d => d.rule === "invalid-color"));
 }
 
 {

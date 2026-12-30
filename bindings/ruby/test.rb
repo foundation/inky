@@ -208,6 +208,26 @@ assert_true "lists other names", by_tag["preheader"][:aliases].include?("preview
 by_id = Inky.rules.to_h { |r| [r[:id], r] }
 assert_true "lists the rules", by_id["missing-alt"][:severity] == "warning"
 
+by_name = Inky.variables.to_h { |v| [v[:name], v] }
+assert_true "lists the variables", by_name["primary-color"][:default] == "#1a73b5" && by_name["primary-color"][:group] == "Global"
+assert_true "says what a dark variable colors", by_name["dark-font-color"][:description] == "The color of text."
+
+badge = '<p>Hello <badge color="#136933">ok</badge></p>'
+together = Inky.build(badge, fragment: true, framework_css: "components")
+assert_true "a build has no css unless asked", together.css.nil? && together.html.include?("<style")
+apart = Inky.build(badge, fragment: true, framework_css: "components", separate_css: true)
+assert_true "separate_css gives the CSS apart from the HTML", !apart.html.include?("<style") && apart.css.include?("@media")
+trimmed = Inky.build(badge, fragment: true, framework_css: "components", separate_css: true, trim_css: true)
+assert_true "trim_css leaves out the unused rules", trimmed.css == "" && trimmed.html == apart.html
+typo = Inky.build(badge, fragment: true, framework_css: "components", framwork_css: "none", dark_mode: false)
+assert_true "an unknown build option is a warning", typo.warnings.size == 2 &&
+  typo.warnings.include?("Unknown build option 'framwork_css'. Did you mean 'framework_css'? It was ignored.")
+own = Inky.build('<callout>Note</callout><table class="details"><tr><td>Total</td></tr></table>',
+                 fragment: true, framework_css: "components")
+assert_true "the author's own table gets no component styles", own.html.include?('<table class="details">')
+found = Inky.validate('<badge color="success">ok</badge>', fragment: true).map { |d| d[:rule] }
+assert_true "a color that is not a color is reported", found.include?("invalid-color")
+
 details = Inky.migrate_with_details("<columns><blockquote>Q</blockquote></columns>")
 assert_true "migrate notes a taken-over tag", details[:notes].size == 1 && details[:notes][0].include?("<blockquote>")
 
