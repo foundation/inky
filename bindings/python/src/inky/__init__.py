@@ -13,7 +13,7 @@ import platform
 import sys
 from dataclasses import dataclass, field
 
-__version__ = "2.0.0-beta.12"
+__version__ = "2.0.0-beta.13"
 
 _lib = None
 
