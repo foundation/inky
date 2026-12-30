@@ -8,6 +8,34 @@
 // never apply.
 $inky-page: if($inky-page-styles, 'table.body ', '');
 
+@if $global-text-direction != ltr and $global-text-direction != rtl {
+  @error "$global-text-direction is `ltr` or `rtl`, not `#{$global-text-direction}`.";
+}
+
+// The side a line of text starts on, and the side it ends on. A rule for
+// a side that follows the direction uses these. A class that names a
+// side, as `.text-left`, keeps that side.
+$global-left: if($global-text-direction == rtl, right, left);
+$global-right: if($global-text-direction == rtl, left, right);
+
+@if $global-text-direction == rtl {
+  @if $inky-page-styles {
+    body,
+    table.body {
+      direction: rtl;
+    }
+  }
+
+  // A mail client can take the `dir` attribute off a table. The order of
+  // the columns of a table follows its direction, so each table that can
+  // be the outermost one of the grid says it in its style.
+  table.wrapper,
+  table.container,
+  table.row {
+    direction: rtl;
+  }
+}
+
 .wrapper {
   width: 100%;
 }

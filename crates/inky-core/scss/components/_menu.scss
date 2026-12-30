@@ -12,9 +12,9 @@ table.menu {
   td.menu-item,
   th.menu-item {
     padding-top: $menu-item-padding;
-    padding-right: $menu-item-gutter;
+    padding-#{$global-right}: $menu-item-gutter;
     padding-bottom: $menu-item-padding;
-    padding-left: $menu-item-padding;
+    padding-#{$global-left}: $menu-item-padding;
 
     a {
       color: $menu-item-color;
@@ -27,9 +27,9 @@ table.menu.vertical {
   td.menu-item,
   th.menu-item {
     padding-top: $menu-item-padding;
-    padding-right: 0;
+    padding-#{$global-right}: 0;
     padding-bottom: $menu-item-padding;
-    padding-left: $menu-item-padding;
+    padding-#{$global-left}: $menu-item-padding;
     display: block;
 
     a {
@@ -43,7 +43,7 @@ table.menu.vertical {
     table.menu.vertical {
       td.menu-item,
       th.menu-item {
-        padding-left: $menu-item-padding;
+        padding-#{$global-left}: $menu-item-padding;
       }
     }
   }
@@ -64,8 +64,8 @@ table.menu.text-center a {
 
 // Remove outside padding so that the menu aligns with other elements on the page
 .menu:not(.float-center) {
-    .menu-item:first-child{padding-left:0!important;}
-    .menu-item:last-child{padding-right:0!important;}
+    .menu-item:first-child{padding-#{$global-left}:0!important;}
+    .menu-item:last-child{padding-#{$global-right}:0!important;}
 }
 .menu.vertical .menu-item {
     padding-left:0!important;

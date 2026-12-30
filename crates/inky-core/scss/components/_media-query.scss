@@ -67,14 +67,14 @@ $small-text-pad-left: if(
     #{$inky-page}td.column.first,
     #{$inky-page}th.columns.first,
     #{$inky-page}th.column.first {
-      padding-left: $global-gutter-outer!important;
+      padding-#{$global-left}: $global-gutter-outer!important;
     }
 
     #{$inky-page}td.columns.last,
     #{$inky-page}td.column.last,
     #{$inky-page}th.columns.last,
     #{$inky-page}th.column.last {
-      padding-right: $global-gutter-outer!important;
+      padding-#{$global-right}: $global-gutter-outer!important;
     }
 
     #{$inky-page}td.columns.small-#{$grid-column-count},
@@ -116,8 +116,8 @@ $small-text-pad-left: if(
     #{$inky-page}td.small-offset-#{$i},
     #{$inky-page}th.small-offset-#{$i} {
       //1.5 takes in effect a whole empty cell.
-      margin-left: zf-grid-calc-pct($i, $grid-column-count)!important;
-      Margin-left: zf-grid-calc-pct($i, $grid-column-count)!important;
+      margin-#{$global-left}: zf-grid-calc-pct($i, $grid-column-count)!important;
+      Margin-#{$global-left}: zf-grid-calc-pct($i, $grid-column-count)!important;
     }
   }
 

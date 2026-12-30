@@ -23,7 +23,10 @@ pub fn make_blockquote(el: &El) -> String {
 
     let mut styles = Vec::new();
     if let Some(color) = el.css_attr("color") {
-        styles.push(format!("border-left-color: {color};"));
+        // The table has one border, the rule. It is on the side the
+        // text starts on, which the stylesheet knows, so the color is
+        // given for every side.
+        styles.push(format!("border-color: {color};"));
     }
     let background = el.css_attr("background");
     if let Some(background) = &background {

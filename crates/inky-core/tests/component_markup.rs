@@ -133,7 +133,7 @@ fn blockquote_color_and_background_are_the_only_inline_styles() {
         transform(r##"<blockquote color="#ff0000" background="#eeeeee">Quoted</blockquote>"##);
     assert!(
         output.contains(
-            r##"class="blockquote has-background" width="100%" cellpadding="0" cellspacing="0" style="border-left-color: #ff0000; background-color: #eeeeee;">"##
+            r##"class="blockquote has-background" width="100%" cellpadding="0" cellspacing="0" style="border-color: #ff0000; background-color: #eeeeee;">"##
         ),
         "{output}"
     );

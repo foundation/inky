@@ -42,6 +42,11 @@ $global-gutter-small: $global-gutter !default;
 // container. The components-only stylesheet has none, because the email
 // around it has its own.
 $global-gutter-outer: if($inky-page-styles, $global-gutter, 0) !default;
+// The direction the email is read in: `ltr` or `rtl`. With `rtl` a row
+// starts on the right: the gutters, the offsets, the menu, the rule of a
+// quote and the side text starts on are swapped. Also write
+// `dir="rtl"` on the `<html>` tag of the email.
+$global-text-direction: ltr !default;
 $body-background: $light-gray !default;
 $container-background: $white !default;
 $global-padding: 16px !default;

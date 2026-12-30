@@ -964,3 +964,164 @@ fn outlook_s_dark_rules_keep_only_the_classes_in_use() {
     assert!(html.contains("[data-ogsc] .container,"), "{html}");
     assert!(!html.contains("table.card"), "{html}");
 }
+
+// --- Right to left ---
+
+const RTL: &[(&str, &str)] = &[("global-text-direction", "rtl")];
+
+fn whole_email(variables: &[(&str, &str)]) -> PipelineOptions {
+    PipelineOptions {
+        variables: variables
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect(),
+        ..PipelineOptions::default()
+    }
+}
+
+#[test]
+fn the_direction_is_listed_with_what_it_does() {
+    let variable = variable("global-text-direction");
+    assert_eq!(variable.group, "Global");
+    assert_eq!(variable.default, "ltr");
+    assert!(variable.description.is_some());
+}
+
+#[test]
+fn left_to_right_is_the_default_and_adds_nothing() {
+    for mode in [FrameworkCss::Full, FrameworkCss::Components] {
+        let default = css(mode, &[]).unwrap();
+        assert!(
+            !default.contains("direction:"),
+            "a default build sets a direction"
+        );
+        assert_eq!(
+            default,
+            css(mode, &[("global-text-direction", "ltr")]).unwrap()
+        );
+    }
+}
+
+#[test]
+fn a_direction_that_is_not_one_of_the_two_is_refused() {
+    let error = css(FrameworkCss::Full, &[("global-text-direction", "up")]).unwrap_err();
+    assert!(error.contains("ltr") && error.contains("rtl"), "{error}");
+}
+
+#[test]
+fn right_to_left_starts_a_row_on_the_right() {
+    // The first column is the one on the right, so the outer gutter is
+    // on its right and the gap to the next column on its left.
+    let html = build(TWO_COLUMNS, whole_email(RTL));
+    let first = style_of(&html, "small-12 large-6 columns first");
+    assert!(first.contains("padding-right:16px"), "{first}");
+    assert!(first.contains("padding-left:8px"), "{first}");
+    let last = style_of(&html, "small-12 large-6 columns last");
+    assert!(last.contains("padding-right:8px"), "{last}");
+    assert!(last.contains("padding-left:16px"), "{last}");
+}
+
+#[test]
+fn right_to_left_in_a_layout_that_is_not_inky_s_has_no_gutter_on_its_outside() {
+    let html = build(TWO_COLUMNS, components(RTL));
+    let first = style_of(&html, "small-12 large-6 columns first");
+    assert!(first.contains("padding-right:0"), "{first}");
+    assert!(first.contains("padding-left:8px"), "{first}");
+    let last = style_of(&html, "small-12 large-6 columns last");
+    assert!(last.contains("padding-right:8px"), "{last}");
+    assert!(last.contains("padding-left:0"), "{last}");
+    // On a phone, side by side.
+    let css = css(FrameworkCss::Components, RTL).unwrap();
+    for rule in [
+        "td.columns.first,td.column.first,th.columns.first,th.column.first{padding-right:0!important}",
+        "td.columns.last,td.column.last,th.columns.last,th.column.last{padding-left:0!important}",
+    ] {
+        assert!(css.contains(rule), "{rule}");
+    }
+}
+
+#[test]
+fn right_to_left_lays_the_columns_out_from_the_right() {
+    // A mail client can take the `dir` attribute off a table, so the
+    // tables of the grid say their direction in their style.
+    for options in [whole_email(RTL), components(RTL)] {
+        let html = build(TWO_COLUMNS, options);
+        let row = style_of(&html, "row");
+        assert!(row.contains("direction:rtl"), "{row}");
+    }
+    let page = css(FrameworkCss::Full, RTL).unwrap();
+    assert!(
+        page.contains("body,table.body{direction:rtl}"),
+        "no direction for the page"
+    );
+    // The components-only stylesheet leaves the page alone.
+    let parts = css(FrameworkCss::Components, RTL).unwrap();
+    assert!(!parts.contains("body,table.body{direction:rtl}"));
+}
+
+#[test]
+fn right_to_left_text_starts_on_the_right() {
+    let html = build(
+        r#"<!doctype html><html><head><title>t</title></head><body><container><row><column><h1 class="title">Title</h1><p class="text">Text</p></column></row></container></body></html>"#,
+        whole_email(RTL),
+    );
+    for class in ["title", "text"] {
+        let style = style_of(&html, class);
+        assert!(style.contains("text-align:right"), "{class}: {style}");
+        assert!(!style.contains("text-align:left"), "{class}: {style}");
+    }
+}
+
+#[test]
+fn right_to_left_keeps_the_classes_that_name_a_side() {
+    let css = css(FrameworkCss::Full, RTL).unwrap();
+    assert!(css.contains(".text-left{text-align:left}"), "text-left");
+    assert!(css.contains(".text-right{text-align:right}"), "text-right");
+    assert!(
+        css.contains("img.float-left{float:left;text-align:left}"),
+        "float-left"
+    );
+}
+
+#[test]
+fn right_to_left_offsets_push_from_the_right() {
+    let ltr = css(FrameworkCss::Full, &[]).unwrap();
+    let rtl = css(FrameworkCss::Full, RTL).unwrap();
+    let offset = "th.large-offset-1,th.large-offset-1.first,th.large-offset-1.last{padding-";
+    assert!(ltr.contains(&format!("{offset}left:")), "ltr");
+    assert!(rtl.contains(&format!("{offset}right:")), "rtl");
+    assert!(!rtl.contains(&format!("{offset}left:")), "rtl");
+    // On a phone.
+    assert!(ltr.contains("th.small-offset-1{margin-left:"), "ltr phone");
+    assert!(rtl.contains("th.small-offset-1{margin-right:"), "rtl phone");
+}
+
+#[test]
+fn right_to_left_turns_the_menu_around() {
+    let ltr = css(FrameworkCss::Full, &[]).unwrap();
+    let rtl = css(FrameworkCss::Full, RTL).unwrap();
+    // The first item is the one on the right: it has no space on its
+    // right, so the menu lines up with what is around it.
+    assert!(
+        ltr.contains(".menu:not(.float-center) .menu-item:first-child{padding-left:0!important}")
+    );
+    assert!(
+        rtl.contains(".menu:not(.float-center) .menu-item:first-child{padding-right:0!important}")
+    );
+    assert!(
+        rtl.contains(".menu:not(.float-center) .menu-item:last-child{padding-left:0!important}")
+    );
+}
+
+#[test]
+fn right_to_left_puts_the_rule_of_a_quote_on_the_right() {
+    let html = build(
+        r##"<!doctype html><html><head><title>t</title></head><body><blockquote color="#ff0000"><p>Quote</p></blockquote></body></html>"##,
+        whole_email(RTL),
+    );
+    let style = style_of(&html, "blockquote");
+    assert!(style.contains("border-right:4px solid"), "{style}");
+    assert!(!style.contains("border-left"), "{style}");
+    // The color the author gave is the color of the rule on either side.
+    assert!(style.contains("border-color:#ff0000"), "{style}");
+}

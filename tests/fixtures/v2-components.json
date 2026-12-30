@@ -288,7 +288,7 @@
     {
       "name": "blockquote: with custom color",
       "input": "<blockquote color=\"#3498db\">Styled quote</blockquote>",
-      "expected": "<table role=\"presentation\" class=\"blockquote\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-left-color: #3498db;\"><tbody><tr><td class=\"blockquote-inner\">Styled quote</td></tr></tbody></table>"
+      "expected": "<table role=\"presentation\" class=\"blockquote\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-color: #3498db;\"><tbody><tr><td class=\"blockquote-inner\">Styled quote</td></tr></tbody></table>"
     },
     {
       "name": "card: with image and title",

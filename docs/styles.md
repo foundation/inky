@@ -104,6 +104,33 @@ Two options are for a host that puts the result into a page of its own.
 | `$dark-gray` | `#8a8a8a` | Dark gray |
 | `$black` | `#0a0a0a` | Black |
 | `$white` | `#fefefe` | White |
+| `$global-text-direction` | `ltr` | The direction the email is read in: `ltr` or `rtl`. See [Right to left](#right-to-left) |
+
+### Right to left
+
+For an email in Arabic, Hebrew, Persian or Urdu, set the direction to `rtl` and write `dir="rtl"` on the `<html>` tag:
+
+```html
+<html lang="ar" dir="rtl">
+```
+
+```bash
+inky build src -o dist --var global-text-direction=rtl
+```
+
+Or in your stylesheet: `$global-text-direction: rtl;`. In a build call of a package: `"variables": {"global-text-direction": "rtl"}`.
+
+With `rtl`:
+
+- A row starts on the right. Its first column is the one on the right, and the outer gutter and the gap between columns are on the matching sides.
+- Text starts on the right: `text-align: right` where the stylesheet has `text-align: left`.
+- `large-offset-N` and `small-offset-N` push a column away from the right.
+- The first item of a `<menu>` is on the right, and the rule of a `<blockquote>` is on the right.
+- The wrapper, container and row tables have `direction: rtl` in their style, and so has the page. Some mail clients take the `dir` attribute off a table.
+
+A class that names a side keeps that side: `text-left`, `text-right`, `float-left`, `float-right`, `small-text-left`, `text-pad-left`.
+
+The variable does not write the `dir` attribute. Write it yourself, so that the punctuation and the numbers of the text are in the right place too.
 
 ## Layout
 

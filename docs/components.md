@@ -125,7 +125,7 @@ Push a column to the right by a number of grid columns with the `large-offset-N`
 </row>
 ```
 
-The column starts 2 grid columns from the left. Offsets are a class, not an attribute: `offset="2"` does nothing.
+The column starts 2 grid columns from the left. Offsets are a class, not an attribute: `offset="2"` does nothing. In a right-to-left email (see [Right to left](styles.md#right-to-left)) the column starts 2 grid columns from the right.
 
 #### Column backgrounds
 
@@ -757,7 +757,7 @@ A quotation with a rule on its left and an optional author line.
 Output:
 
 ```html
-<table role="presentation" class="blockquote" width="100%" cellpadding="0" cellspacing="0" style="border-left-color: #3498db;">
+<table role="presentation" class="blockquote" width="100%" cellpadding="0" cellspacing="0" style="border-color: #3498db;">
   <tbody>
     <tr><td class="blockquote-inner">This is a quoted passage.</td></tr>
     <tr><td class="blockquote-cite">&mdash; <a href="https://example.com/post">Jane Doe</a></td></tr>

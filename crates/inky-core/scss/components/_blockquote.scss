@@ -7,7 +7,7 @@
 ////
 
 table.blockquote {
-  border-left: $blockquote-border;
+  border-#{$global-left}: $blockquote-border;
   margin-bottom: $blockquote-margin-bottom;
   Margin-bottom: $blockquote-margin-bottom;
 

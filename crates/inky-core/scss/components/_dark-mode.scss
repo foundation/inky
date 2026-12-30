@@ -130,7 +130,7 @@ $dark-mode-outlook: true !default;
 
   // Blockquotes
   table.blockquote {
-    border-left-color: $dark-border-color!important;
+    border-#{$global-left}-color: $dark-border-color!important;
   }
 
   td.blockquote-cite,
