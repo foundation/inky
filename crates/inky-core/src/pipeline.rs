@@ -167,6 +167,11 @@ impl Pipeline {
                 &self.options.variables,
             )
             .map_err(|e| fail(e, &mut warnings))?;
+            // After the compile: SCSS that does not compile is an error,
+            // and a note about one of its variables would only be noise.
+            warnings.extend(crate::theme_variables::unknown_variable_warnings(
+                &user_scss,
+            ));
             let css = if self.options.trim_css {
                 // The classes are those of the output, so the components
                 // are transformed once to read them.

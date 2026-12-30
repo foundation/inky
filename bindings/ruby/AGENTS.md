@@ -86,7 +86,7 @@ Change the look with variables, not with new CSS:
 inky build email.inky --var primary-color=#F97318 --var global-radius=6px
 ```
 
-In a project, put overrides in the theme stylesheet or under `variables` in `inky.config.json`. `inky variables` lists every variable with its default (library function `variables()`).
+A `<style type="text/scss">` block in the template or in its layout sets variables too (`$primary-color: #F97318;`), and it works the same in the CLI and in every library. A later block wins over an earlier one, and a block wins over `--var` and the `variables` option. In a project, put overrides in the theme stylesheet or under `variables` in `inky.config.json`. `inky variables` lists every variable with its default (library function `variables()`).
 
 A color attribute of a component (`color`, `text-color`, `bg-color`, `background`) takes a CSS color such as `#1a73b5`, not a name such as `success`. The names are for `<callout color="success">`, `<button color="alert">` and `<alert type="warning">`.
 

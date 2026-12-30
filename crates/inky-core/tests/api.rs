@@ -201,6 +201,43 @@ fn a_build_option_it_does_not_know_is_a_warning() {
 }
 
 #[test]
+fn a_misspelled_variable_in_a_scss_block_is_a_warning() {
+    let built = build(
+        r#"<style type="text/scss">$buton-radius: 9px;</style><button href="https://example.com">Go</button>"#,
+        Some(r#"{"fragment": true}"#),
+    );
+    assert_eq!(built["ok"], true, "{built}");
+    assert_eq!(
+        built["warnings"],
+        json!([
+            "The SCSS of the template sets $buton-radius and does not read it. The stylesheet has no variable 'buton-radius'. Did you mean 'button-radius'? For the list, run `inky variables` or call variables()"
+        ])
+    );
+}
+
+#[test]
+fn a_scss_block_that_sets_a_variable_of_the_stylesheet_has_no_warning() {
+    let built = build(
+        r#"<style type="text/scss">$brand: #123456; $primary-color: $brand; $button-radius: 9px;</style><button href="https://example.com">Go</button>"#,
+        Some(r#"{"fragment": true}"#),
+    );
+    assert_eq!(built["warnings"], json!([]), "{built}");
+}
+
+#[test]
+fn the_later_of_two_scss_blocks_wins() {
+    // The layout has the block of the head and a mail has the block of
+    // the body, so a mail can change the theme of its layout.
+    let built = build(
+        r#"<html><head><style type="text/scss">$primary-color: #111111;</style></head><body><style type="text/scss">$primary-color: #222222;</style><button href="https://example.com">Go</button></body></html>"#,
+        None,
+    );
+    let html = built["html"].as_str().unwrap();
+    assert!(html.contains("#222"), "{html}");
+    assert!(!html.contains("#111"), "{html}");
+}
+
+#[test]
 fn every_build_option_and_the_data_are_known() {
     let built = build(
         "<p>{{ a }}</p>",

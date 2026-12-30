@@ -27,6 +27,8 @@ pub mod scss;
 mod suggest;
 #[cfg(feature = "templating")]
 pub mod templating;
+#[cfg(feature = "pipeline")]
+mod theme_variables;
 pub mod validate;
 
 use std::sync::LazyLock;

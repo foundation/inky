@@ -28,6 +28,10 @@ $body-font-family: Georgia, serif;
 
 Only variables you override are changed — everything else keeps its default value.
 
+A template can have more than one block: one in the `<head>` of its layout and one in its own body, for example. When two blocks set the same variable, the later one in the email wins, so a template can change the theme of its layout. A linked `.scss` file is read before every block, wherever its `<link>` tag is, so a block wins over the file.
+
+A block that sets a variable the stylesheet does not have, and does not use it in its own Sass, changes nothing. The build says so in a warning, and names the nearest variable: `$buton-radius` gives "Did you mean 'button-radius'?". A variable that you define and use yourself is fine.
+
 ### Variables without a stylesheet
 
 You can also set variables from outside the template. This is the way for a program that has a theme as plain values, such as a brand color from a settings screen.
