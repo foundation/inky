@@ -226,6 +226,8 @@ There is one finding for each element, so three images without `alt` give three 
 | `v1-syntax` | warning | Deprecated v1 syntax |
 | `unknown-tag` | warning | A tag that is neither HTML nor an Inky component, usually a misspelled one. The fix names the nearest tag |
 | `unknown-attribute` | warning | An attribute on a component that the component does not read, such as `<button colr="alert">` or `<column offset="2">`. The fix names the nearest attribute, or lists the ones the component reads |
+| `unsupported-css` | warning | CSS in a `style` attribute or a `<style>` block of the template that major email clients do not support: flexbox, grid, `gap`, `position`, `var()`, `calc()`, `rem` and more. The finding names the clients |
+| `unsupported-html` | warning | An element or an image format that major email clients do not show: `<picture>`, `<svg>`, `<audio>`, `<form>`, `<object>`, a WebP or AVIF image, an image as base64. The finding names the clients |
 | `column-size` | warning | A column size that is not a whole number between 1 and the number of grid columns |
 | `video-no-src` | error | `<video>` without `src` |
 | `hero-no-background` | warning | `<hero>` without `background` |
@@ -247,7 +249,6 @@ There is one finding for each element, so three images without `alt` give three 
 | `img-no-width` | warning | Images without `width` (breaks Outlook) |
 | `deep-nesting` | warning | Tables nested > 8 levels |
 | `low-contrast` | warning | Text/background color fails WCAG AA contrast ratio |
-| `outlook-unsupported-css` | warning | CSS grid, flexbox, or border-radius (Outlook ignores) |
 | `gmail-strips-class` | warning | Class names with `.` or `:` that Gmail strips |
 | `spam-all-caps` | warning | Over 20% of text is ALL CAPS |
 | `spam-exclamation` | warning | Three or more consecutive exclamation marks |
@@ -258,6 +259,22 @@ There is one finding for each element, so three images without `alt` give three 
 Exit code: `0` when no file has an error; `1` when a file has an error or fails to process. Warnings do not change the exit code unless you add `--strict`, which makes any finding exit `1`. `inky build --strict` works the same way for the findings of a build.
 
 To turn rules off for a whole project, or to treat every template as a fragment, use `disable_rules` and `fragment` in the [configuration file](#configuration-file).
+
+#### Which clients support what
+
+`unsupported-css` and `unsupported-html` say which email clients fail what you wrote:
+
+```
+  warn email.inky:7:3 [unsupported-css] gap is not supported in Outlook (Windows) and Yahoo Mail
+       fix: Use a <spacer> between rows and the gutter of a <column> between columns.
+```
+
+The clients come from the data of [Can I email](https://www.caniemail.com/), for Apple Mail, Gmail, Outlook, Yahoo Mail and Samsung Email. A client fails a feature when its newest version does not support it at all. Partial support counts as support.
+
+- The rules read what you wrote: the `style` attributes, the `<style>` blocks and the tags of the template. They do not read a stylesheet in a file of its own, and they do not read the CSS and the markup that Inky writes.
+- Content inside `<not-outlook>`, and CSS inside a media query, does not reach Outlook for Windows. A feature that only Outlook for Windows fails is not reported there, so `display: flex` inside `<not-outlook>` is fine.
+- Content inside `<raw>` is not checked.
+- Only features that break an email are in the list. A feature that a client leaves out with no harm, such as `border-radius` or `box-shadow`, is not.
 
 ### `inky rules`
 

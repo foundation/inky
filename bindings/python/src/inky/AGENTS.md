@@ -88,6 +88,16 @@ In a project, put overrides in the theme stylesheet or under `variables` in `ink
 
 A color attribute of a component (`color`, `text-color`, `bg-color`, `background`) takes a CSS color such as `#1a73b5`, not a name such as `success`. The names are for `<callout color="success">`, `<button color="alert">` and `<alert type="warning">`.
 
+## CSS and HTML of your own
+
+An email is not a web page. Most email clients do not support the CSS of a web layout, and some remove what they do not know.
+
+- Lay content out with `<row>` and `<column>`, not with flexbox or grid. Make vertical space with `<spacer>`, not with `gap` or a margin.
+- Write plain values: a size in `px`, a color as `#rrggbb` or `rgb(0, 128, 0)` with commas. Do not use `var()`, `calc()`, `clamp()`, `rem`, `oklch()` or `rgb(0 128 0)` without commas. Gmail removes the whole `style` attribute that has a color in a form it does not know.
+- Use JPEG, PNG or GIF images. Do not use `<picture>`, an inline `<svg>`, `<form>`, a WebP or AVIF image, or an image as base64.
+
+The validator reports these as `unsupported-css` and `unsupported-html`, and each finding names the email clients that fail. Content inside `<not-outlook>` does not reach Outlook for Windows, so a feature that only Outlook for Windows fails is fine there.
+
 ## Preheader
 
 Put the inbox preview text in `<preheader>`. It can be anywhere in the template: Inky moves it to the start of the body and hides it. It holds plain text, and only the first one is used.

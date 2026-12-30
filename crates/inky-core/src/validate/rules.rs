@@ -3,7 +3,7 @@
 use std::sync::LazyLock;
 
 use super::context::{OutputContext, SourceContext};
-use super::{attributes, output, source, spam, Diagnostic, Severity};
+use super::{attributes, output, source, spam, support, Diagnostic, Severity};
 
 /// Where a rule looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,6 +137,20 @@ static RULES: &[Rule] = &[
         "A component has an attribute that it does not read, so the attribute is copied to the output and does nothing. Usually a misspelled attribute, or one that does not exist.",
         "",
         attributes::check_unknown_attribute,
+    ),
+    source_rule(
+        "unsupported-css",
+        Warning,
+        "A style attribute or a <style> block of the template uses CSS that major email clients do not support. The finding names the clients, from the data of caniemail.com.",
+        "Use CSS that those clients support, or check that the email still works in them.",
+        support::check_unsupported_css,
+    ),
+    source_rule(
+        "unsupported-html",
+        Warning,
+        "The template has an element or an image format that major email clients do not show. The finding names the clients, from the data of caniemail.com.",
+        "Use markup that those clients show.",
+        support::check_unsupported_html,
     ),
     source_rule(
         "column-size",
@@ -286,13 +300,6 @@ static RULES: &[Rule] = &[
         output::low_contrast,
     ),
     output_rule(
-        "outlook-unsupported-css",
-        Warning,
-        "The email uses CSS properties that Outlook ignores.",
-        "Check that the email still works without those properties.",
-        output::check_outlook_unsupported_css,
-    ),
-    output_rule(
         "gmail-strips-class",
         Warning,
         "The email uses a class name that Gmail removes.",
@@ -367,6 +374,8 @@ mod tests {
             "v1-syntax" => "<columns large=\"6\">Hi</columns>".to_string(),
             "unknown-tag" => "<buton href=\"https://example.com\">Hi</buton>".to_string(),
             "unknown-attribute" => "<column colour=\"red\">Hi</column>".to_string(),
+            "unsupported-css" => "<div style=\"display: flex\">Hi</div>".to_string(),
+            "unsupported-html" => "<picture><img src=\"a.png\"></picture>".to_string(),
             "column-size" => "<column lg=\"13\">Hi</column>".to_string(),
             "missing-container" => "<row></row>".to_string(),
             "missing-lang" => "<html><body><p>Hi</p></body></html>".to_string(),
@@ -398,7 +407,6 @@ mod tests {
             "low-contrast" => {
                 "<p style=\"color: #777777; background-color: #888888\">Hi</p>".to_string()
             }
-            "outlook-unsupported-css" => "<div style=\"display: flex\">Hi</div>".to_string(),
             "gmail-strips-class" => "<p class=\"sm:hidden\">Hi</p>".to_string(),
             "spam-all-caps" => format!("<p>{}</p>", "BUY ".repeat(30)),
             "spam-exclamation" => "<p>Wow!!!</p>".to_string(),
@@ -449,7 +457,7 @@ mod tests {
         let listed: Vec<&str> = rules().iter().map(|r| r.id).collect();
         let table: Vec<&str> = RULES.iter().map(|r| r.info.id).collect();
         assert_eq!(listed, table);
-        assert_eq!(listed.len(), 31);
+        assert_eq!(listed.len(), 32);
     }
 
     #[test]

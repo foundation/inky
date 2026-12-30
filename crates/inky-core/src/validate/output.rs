@@ -9,22 +9,6 @@ use crate::color::{self, Color};
 
 static RE_STYLE_BLOCK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?si)<style[^>]*>(.*?)</style>").unwrap());
-static RE_OUTLOOK_CSS: LazyLock<Vec<(&'static str, Regex)>> = LazyLock::new(|| {
-    vec![
-        ("display: grid", Regex::new(r"(?i)display:\s*grid").unwrap()),
-        ("grid-template", Regex::new(r"(?i)grid-template").unwrap()),
-        ("display: flex", Regex::new(r"(?i)display:\s*flex").unwrap()),
-        ("flex-direction", Regex::new(r"(?i)flex-direction").unwrap()),
-        ("flex-wrap", Regex::new(r"(?i)flex-wrap").unwrap()),
-        (
-            "justify-content",
-            Regex::new(r"(?i)justify-content").unwrap(),
-        ),
-        ("align-items", Regex::new(r"(?i)align-items").unwrap()),
-        ("border-radius", Regex::new(r"(?i)border-radius").unwrap()),
-    ]
-});
-
 const GMAIL_CLIP_LIMIT: usize = 102 * 1024;
 const STYLE_BLOCK_LIMIT: usize = 16 * 1024;
 const MAX_TABLE_DEPTH: usize = 8;
@@ -224,35 +208,6 @@ fn parse_px_value(s: &str) -> Option<f64> {
         s[..s.len() - 2].trim().parse().ok()
     } else {
         s.parse().ok()
-    }
-}
-
-pub(crate) fn check_outlook_unsupported_css(ctx: &OutputContext) -> Vec<Diagnostic> {
-    let doc = ctx.doc();
-    let sel = Selector::parse("[style]").unwrap();
-
-    let mut found_props: Vec<&str> = Vec::new();
-
-    for el in doc.select(&sel) {
-        if let Some(style) = el.value().attr("style") {
-            for (name, re) in RE_OUTLOOK_CSS.iter() {
-                if re.is_match(style) && !found_props.contains(name) {
-                    found_props.push(name);
-                }
-            }
-        }
-    }
-
-    if found_props.is_empty() {
-        vec![]
-    } else {
-        vec![Diagnostic::warning(
-            "outlook-unsupported-css",
-            format!(
-                "Outlook does not support these CSS properties: {}",
-                found_props.join(", ")
-            ),
-        )]
     }
 }
 
@@ -460,34 +415,6 @@ mod tests {
         let html = r#"<p style="color: #ffffff; background-color: #fefefe;">barely visible</p>"#;
         let diags = validate_output(html);
         assert!(diags.iter().any(|d| d.rule == "low-contrast"));
-    }
-
-    #[test]
-    fn test_outlook_css_grid() {
-        let html = r#"<div style="display: grid; grid-template-columns: 1fr 1fr;">content</div>"#;
-        let diags = check_outlook_unsupported_css(&OutputContext::new(html));
-        assert!(diags.iter().any(|d| d.rule == "outlook-unsupported-css"));
-    }
-
-    #[test]
-    fn test_outlook_css_flex() {
-        let html = r#"<div style="display: flex; justify-content: center;">content</div>"#;
-        let diags = check_outlook_unsupported_css(&OutputContext::new(html));
-        assert!(diags.iter().any(|d| d.rule == "outlook-unsupported-css"));
-    }
-
-    #[test]
-    fn test_outlook_css_border_radius() {
-        let html = r#"<div style="border-radius: 5px;">content</div>"#;
-        let diags = check_outlook_unsupported_css(&OutputContext::new(html));
-        assert!(diags.iter().any(|d| d.rule == "outlook-unsupported-css"));
-    }
-
-    #[test]
-    fn test_normal_css_ok() {
-        let html = r#"<div style="color: red; padding: 10px;">content</div>"#;
-        let diags = check_outlook_unsupported_css(&OutputContext::new(html));
-        assert!(!diags.iter().any(|d| d.rule == "outlook-unsupported-css"));
     }
 
     #[test]

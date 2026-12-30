@@ -5,6 +5,8 @@ mod output;
 mod rules;
 mod source;
 mod spam;
+mod support;
+mod support_data;
 
 use crate::config::Config;
 use crate::Inky;
@@ -102,6 +104,16 @@ impl Diagnostic {
         self.line = Some(line);
         self.column = Some(column);
         self.element = Some(index.snippet(tag));
+        self
+    }
+
+    /// Say where in the template the finding is, for one that is not about
+    /// a tag. `text` is what is there.
+    pub(crate) fn at_offset(mut self, index: &SourceIndex, offset: usize, text: &str) -> Self {
+        let (line, column) = index.position(offset);
+        self.line = Some(line);
+        self.column = Some(column);
+        self.element = Some(truncate_snippet(text, 160));
         self
     }
 }

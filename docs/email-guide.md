@@ -69,6 +69,8 @@ Inky uses a **12-column responsive grid**. Columns stack on mobile (below 596px)
 
 `float`, `position`, `display: flex`, `display: grid`, `calc()`, `var()`, `@keyframes`, `box-shadow` (Outlook), `object-fit`
 
+`inky validate` reports the ones that break an email, in your `style` attributes and `<style>` blocks, with the email clients that fail each one. See [Which clients support what](getting-started.md#which-clients-support-what).
+
 ### CSS selector rules
 
 When writing custom CSS for emails:
