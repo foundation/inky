@@ -31,6 +31,7 @@ All notable changes to the Inky project will be documented in this file.
 
 ### Fixed
 
+- **`npm install @foundation/inky` installs the newest beta.** The npm tag `latest` stayed on the first version of the package, `2.0.0-beta.11`, so an install without `@beta` got that one. A release now moves `latest` with each beta, until there is a stable version to keep it.
 - **A long word does not make the email wider.** A long address, a license key or a long name in the text made the whole email as wide as the word, so a phone showed it with a sideways scroll: a cell of a table grows to hold its longest word. The cell of a container now has `word-break: break-word`, and what is in the container inherits it, so the word breaks, in a paragraph and in a heading, on every screen. The note of 2.0.0-beta.14 that such a word breaks through `word-wrap: break-word` was wrong: that property breaks a word only in a cell that cannot grow.
   - Words stay whole where cells share the width: in a `<data-table>`, a `<menu>`, the `<social>` links and columns that sit side by side (`word-break: normal`). A cell that may break anywhere breaks plain words such as "Amount" to make room for its neighbor. A long value in one of these still widens the email: put it in a `<code-box>` or in a column of its own.
   - A column that is narrower than the row on a large screen and stacks on a small one breaks a long word on the small screen only.

@@ -106,6 +106,13 @@ if confirm "  Publish to npm?"; then
     # --access public is required for first publish of scoped/new packages
     if echo "$VERSION" | grep -qE '(alpha|beta|rc|dev)'; then
         npm publish --access public --tag beta
+        # Until there is a stable version, `latest` is a prerelease too.
+        # Keep it on the newest one (see .github/workflows/release.yml).
+        LATEST=$(npm view @foundation/inky dist-tags.latest 2>/dev/null || true)
+        if [ -z "$LATEST" ] || echo "$LATEST" | grep -qE '(alpha|beta|rc|dev)'; then
+            npm dist-tag add "@foundation/inky@$VERSION" latest \
+                || echo "  Warning: could not move the npm tag latest to $VERSION"
+        fi
     else
         npm publish --access public
     fi
