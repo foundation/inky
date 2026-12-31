@@ -83,7 +83,7 @@ An option that is not valid raises `InvalidArgumentException` (PHP), `Error` (No
 
 ### Components and rules
 
-`components()` returns one entry for each tag: `tag`, `summary`, `since` (`"v1"`, or `"v2"` for a tag Inky v1 does not have), `aliases` (other names Inky accepts, such as `columns` for `column`), `html_element` (`true` when the tag is also standard HTML, which Inky takes over), `attributes` (each with `name`, `description` and where it has one a `default`) and an `example`.
+`components()` returns one entry for each tag: `tag`, `summary`, `since` (`"v1"`, or `"v2"` for a tag Inky v1 does not have), `aliases` (other names Inky accepts, such as `columns` for `column`), `html_element` (`true` when the tag is also standard HTML, which Inky takes over), `attributes` (each with `name`, `description`, where it has one a `default`, and `values` when it takes one of a few words, such as `["xs", "sm", "md", "lg"]`) and an `example`.
 
 `rules()` returns one entry for each validation rule: `id`, `severity`, `stage` (`"source"` or `"output"`), `summary`, `fix` and `whole_email` (`true` for a rule that `fragment` skips).
 

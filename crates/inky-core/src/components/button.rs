@@ -5,6 +5,19 @@ use crate::config::Config;
 /// the class of the same name. `inky migrate` emits these from v1 classes.
 const BOOLEAN_ATTRS: &[&str] = &["expand", "expanded", "hollow"];
 
+/// The class the stylesheet has for a size. The classes have the names the
+/// sizes had in v1, and `md` is the button without a class. Another word is
+/// the class itself: an older name of a size, or a class of the author.
+fn size_class(size: &str) -> Option<&str> {
+    match size {
+        "xs" => Some("tiny"),
+        "sm" => Some("small"),
+        "md" => None,
+        "lg" => Some("large"),
+        other => Some(other),
+    }
+}
+
 pub fn make_button(el: &El, config: &Config) -> String {
     let attrs = el.attrs();
     let inner_text = el.inner().to_string();
@@ -20,7 +33,7 @@ pub fn make_button(el: &El, config: &Config) -> String {
     let mut classes = vec!["button".to_string()];
     classes.extend(el.classes());
     if let Some(size) = el.attr("size") {
-        classes.push(size);
+        classes.extend(size_class(&size).map(String::from));
     }
     if let Some(color) = el.attr("color") {
         classes.push(color);

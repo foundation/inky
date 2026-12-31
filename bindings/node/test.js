@@ -63,7 +63,7 @@ console.log("transform:");
 }
 
 {
-  const result = transform('<button href="#" size="small" color="alert">Click</button>');
+  const result = transform('<button href="#" size="sm" color="alert">Click</button>');
   assert("v2 size attribute becomes class", result.includes("small"));
   assert("v2 color attribute becomes class", result.includes("alert"));
 }

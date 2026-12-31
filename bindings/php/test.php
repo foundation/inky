@@ -57,7 +57,7 @@ assert_true('full layout transforms', str_contains($result, 'class="container"')
 assert_true('row transforms', str_contains($result, 'class="row"'));
 assert_true('column transforms', str_contains($result, 'columns'));
 
-$result = Inky::transform('<button href="#" size="small" color="alert">Click</button>');
+$result = Inky::transform('<button href="#" size="sm" color="alert">Click</button>');
 assert_true('v2 size attribute becomes class', str_contains($result, 'small'));
 assert_true('v2 color attribute becomes class', str_contains($result, 'alert'));
 

@@ -67,7 +67,7 @@ console.log(result.changes);   // ["<columns> -> <column>", ...]
 | `<spacer size="16">` | `<spacer height="16">` | Clearer attribute name |
 | `<spacer size-sm="10">` | `<spacer sm="10">` | Shorthand |
 | `<spacer size-lg="20">` | `<spacer lg="20">` | Shorthand |
-| `<button class="small">` | `<button size="small">` | Class to attribute |
+| `<button class="small">` | `<button size="sm">` | Class to attribute, with the size of today |
 | `<button class="alert">` | `<button color="alert">` | Class to attribute |
 | `<button class="expand">` | `<button expand>` | Class to bare attribute |
 | `<button class="radius">` | `<button>` and `$button-radius` | The class is taken off: see [Button corners](#button-corners) |
@@ -102,11 +102,19 @@ To keep the plain tag, wrap it in `<raw>`:
 
 ### Button size values
 
-`tiny`, `small`, `large`
+`xs`, `sm`, `md`, `lg`. `md` is the size of a button that names none.
+
+| v1 class | v2 size |
+|----------|---------|
+| `tiny` | `xs` |
+| `small` | `sm` |
+| `large` | `lg` |
+
+`size="tiny"`, `size="small"` and `size="large"` still work.
 
 ### Button/callout color values
 
-`primary`, `secondary`, `success`, `alert`, `warning`
+`primary`, `secondary`, `success`, `warning`, `alert`
 
 ### Button boolean attributes
 
@@ -162,7 +170,7 @@ An email with both kinds of button has to choose one. A button that must differ 
 **v2:**
 
 ```html
-<button size="small" color="alert" expand href="#">Click Me</button>
+<button size="sm" color="alert" expand href="#">Click Me</button>
 ```
 
 ### Mixed classes (custom classes preserved)
@@ -176,7 +184,7 @@ An email with both kinds of button has to choose one. A button that must differ 
 **v2:**
 
 ```html
-<button class="custom-btn" size="small" color="alert" href="#">Click</button>
+<button class="custom-btn" size="sm" color="alert" href="#">Click</button>
 ```
 
 Custom CSS classes that aren't migration targets are preserved in the `class` attribute.
@@ -211,7 +219,7 @@ Custom CSS classes that aren't migration targets are preserved in the `class` at
 <container>
   <row>
     <column lg="6" sm="12">
-      <button size="small" color="alert" href="#">Click</button>
+      <button size="sm" color="alert" href="#">Click</button>
       <spacer height="16"></spacer>
       <divider></divider>
       <callout color="primary">Important</callout>

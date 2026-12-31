@@ -323,7 +323,7 @@ fn a_code_box_keeps_the_class_and_the_other_attributes_of_the_author() {
 
 #[test]
 fn a_small_code_box_has_the_class_on_its_cell() {
-    let output = transform(r#"<code-box size="small" color="success">A1B2</code-box>"#);
+    let output = transform(r#"<code-box size="sm" color="success">A1B2</code-box>"#);
     assert!(
         output.contains(r#"<td class="code-box-inner success small" align="center""#),
         "{output}"

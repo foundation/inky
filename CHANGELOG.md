@@ -2,6 +2,22 @@
 
 All notable changes to the Inky project will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- **The catalog lists the words an attribute takes.** An attribute that takes one of a few words, such as the `size` of a button, has them in `values`: `inky components --json` and `components()` in every package give `"values": ["xs", "sm", "md", "lg"]`, and `inky components button` prints them under the attribute. Before, the words were only in the text of the description. The attributes with a list are `size` and `color` of `<button>`, `color` of `<callout>`, `type` of `<alert>`, `size`, `color` and `align` of `<code-box>`, `direction` of `<menu>` and `align` of `<social>`.
+- **Validation rule `unknown-value`**: a word that an attribute does not take, such as `<button size="huge">` or `<callout color="info">`. The component writes a class for the word that the stylesheet does not have, so the email was built without that look and with no word about the mistake. The fix names the nearest word (`Did you mean "success"?`), answers `danger`, `error` and `info` with the color of the theme they mean, and lists the words the attribute takes. A value that a template tag fills in is not judged. If you use such an attribute to put a class of your own on a component, write the class in `class`, or turn the rule off.
+
+### Changed
+
+- **Sizes and colors have the words of Yeti**, the Foundation framework for sites, so that a size or a color is written the same way in an email and on a page.
+  - The size of a `<button>` is `xs`, `sm`, `md` or `lg`. `md` is the size of a button that names none. `tiny`, `small` and `large` still work, with no warning.
+  - `<code-box size="sm">` is the small code box. `size="small"` still works.
+  - The `type` of an `<alert>` is a color of the theme: `primary`, `success`, `warning` or `alert`. `info` and `error` still work, as `primary` and `alert`. The classes of the output (`alert-info`, `alert-error`) and the variables `$alert-box-info` and `$alert-box-error` keep their names.
+  - The output of a template does not change: the classes of the stylesheet (`tiny`, `small`, `large`) are the same.
+  - `inky migrate` writes `size="sm"` for the v1 class `small`, `size="xs"` for `tiny` and `size="lg"` for `large`. The layout of `inky init` and the documentation use the new words.
+
 ## 2.0.0-beta.14
 
 ### Added

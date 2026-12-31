@@ -139,6 +139,13 @@ static RULES: &[Rule] = &[
         attributes::check_unknown_attribute,
     ),
     source_rule(
+        "unknown-value",
+        Warning,
+        "An attribute that takes one of a few words, such as the size or the color of a button, has another word. The component writes a class for it that the stylesheet does not have, so the email is built without that look.",
+        "",
+        attributes::check_unknown_value,
+    ),
+    source_rule(
         "unsupported-css",
         Warning,
         "A style attribute or a <style> block of the template uses CSS that major email clients do not support. The finding names the clients, from the data of caniemail.com.",
@@ -374,6 +381,9 @@ mod tests {
             "v1-syntax" => "<columns large=\"6\">Hi</columns>".to_string(),
             "unknown-tag" => "<buton href=\"https://example.com\">Hi</buton>".to_string(),
             "unknown-attribute" => "<column colour=\"red\">Hi</column>".to_string(),
+            "unknown-value" => {
+                "<button size=\"huge\" href=\"https://example.com\">Hi</button>".to_string()
+            }
             "unsupported-css" => "<div style=\"display: flex\">Hi</div>".to_string(),
             "unsupported-html" => "<picture><img src=\"a.png\"></picture>".to_string(),
             "column-size" => "<column lg=\"13\">Hi</column>".to_string(),
@@ -457,7 +467,7 @@ mod tests {
         let listed: Vec<&str> = rules().iter().map(|r| r.id).collect();
         let table: Vec<&str> = RULES.iter().map(|r| r.info.id).collect();
         assert_eq!(listed, table);
-        assert_eq!(listed.len(), 32);
+        assert_eq!(listed.len(), 33);
     }
 
     #[test]

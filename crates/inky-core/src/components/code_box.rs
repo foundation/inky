@@ -14,7 +14,7 @@ const SIDES: [&str; 2] = ["left", "right"];
 /// license key, a coupon. The look comes from the stylesheet (`$code-box-*`
 /// variables): a monospace font, wide letters, and no hyphen where a long
 /// code breaks. `color` is a color of the theme, as on `<callout>`.
-/// `size="small"` is the look for a long value that the reader copies.
+/// `size="sm"` is the look for a long value that the reader copies.
 ///
 /// The space around the code in the source is left out: a reader who
 /// selects the box to copy the code would take it along.
@@ -29,7 +29,11 @@ pub fn make_code_box(el: &El) -> String {
 
     let mut cell = vec!["code-box-inner".to_string()];
     cell.extend(el.attr("color").filter(|color| !color.is_empty()));
-    cell.extend(el.attr("size").filter(|size| size == "small"));
+    // The class has the older name of the size, which still works.
+    let is_small = el
+        .attr("size")
+        .is_some_and(|size| size == "sm" || size == "small");
+    cell.extend(is_small.then(|| "small".to_string()));
     let cell = cell.join(" ");
 
     let align = el

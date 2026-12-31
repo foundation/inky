@@ -14,6 +14,13 @@ The same reference is built into Inky: `inky components` lists every tag, `inky 
 
 Five of the tags are also standard HTML: `<button>`, `<menu>`, `<center>`, `<video>` and `<blockquote>`. Inky replaces them with its own markup. A plain `<hr>` is another name for [`<divider>`](#divider). To keep one of these as plain HTML, wrap it in [`<raw>`](#raw).
 
+Some attributes take one of a few words. The words are the same on every component, and they are the words of [Yeti](https://www.foundationcss.com/yeti/), the Foundation framework for sites:
+
+- A size is `xs`, `sm`, `md` or `lg`. `md` is the size of a component that names none.
+- A color of the theme is `primary`, `secondary`, `success`, `warning` or `alert`. Each is a variable of the stylesheet, such as `$primary-color`.
+
+`inky components --json` has the words of an attribute in `values`. `inky validate` reports another word as `unknown-value` and names the nearest one.
+
 ---
 
 ## Layout Components
@@ -326,8 +333,8 @@ A bulletproof email button.
 |-----------|---------|-------------|
 | `href` | -- | Link URL |
 | `target` | -- | Link target (`_blank`, etc.) |
-| `size` | -- | `tiny`, `small`, `large` |
-| `color` | -- | `primary`, `secondary`, `success`, `alert`, `warning` |
+| `size` | `md` | `xs`, `sm`, `md`, `lg` |
+| `color` | -- | `primary`, `secondary`, `success`, `warning`, `alert`. Without it the button is primary |
 | `expand` | -- | Full-width button (bare attribute) |
 | `hollow` | -- | Outline style (bare attribute) |
 | `bulletproof` | -- | Generate VML for Outlook (bare attribute) |
@@ -348,10 +355,12 @@ $button-radius: 4px;   // 500px gives a pill
 
 A button has no `radius` or `rounded` flag. `inky validate` reports either one and names the variable.
 
+**Sizes** had other names before: `tiny`, `small` and `large`. They still work, as `xs`, `sm` and `lg`.
+
 ```html
 <button href="https://example.com">Click Me</button>
 
-<button href="#" size="small" color="alert" expand>
+<button href="#" size="sm" color="alert" expand>
   Expanded Alert Button
 </button>
 ```
@@ -472,7 +481,7 @@ A highlighted content box.
 
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `color` | -- | `primary`, `secondary`, `success`, `alert`, `warning` |
+| `color` | -- | `primary`, `secondary`, `success`, `warning`, `alert`. Without it the callout is plain |
 | `class` | -- | Additional CSS classes |
 
 ```html
@@ -703,11 +712,11 @@ A notification/alert banner.
 
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `type` | `info` | `success`, `warning`, `error`, `info` |
+| `type` | `primary` | `primary`, `success`, `warning`, `alert` |
 | `color` | type default | Override background color |
 | `class` | -- | Additional CSS classes |
 
-Each type takes its color from the theme: `info` from `$primary-color`, `success` from `$success-color`, `warning` from `$warning-color` and `error` from `$alert-color`. The background is a light tint of that color, so an alert follows your theme. Change the colors and spacing with the [alert variables](styles.md#alerts).
+Each type is a color of the theme: `primary` is `$primary-color`, `success` is `$success-color`, `warning` is `$warning-color` and `alert` is `$alert-color`. The background is a light tint of that color, so an alert follows your theme. `info` and `error` are older names of `primary` and `alert`, and still work. Change the colors and spacing with the [alert variables](styles.md#alerts).
 
 ```html
 <alert type="success">Operation completed!</alert>
@@ -763,14 +772,14 @@ A box for a code that the reader types or copies: a one-time code, a license key
 | Attribute | Default | Description |
 |-----------|---------|-------------|
 | `align` | `center` | `left`, `center` or `right` |
-| `size` | -- | `small`, for a long value that the reader copies: a smaller font with no extra space between the characters |
-| `color` | `primary` | `primary`, `secondary`, `success`, `alert`, `warning`. The background is a light tint of this color of the theme |
+| `size` | -- | `sm`, for a long value that the reader copies: a smaller font with no extra space between the characters. `small` is an older name of it |
+| `color` | `primary` | `primary`, `secondary`, `success`, `warning`, `alert`. The background is a light tint of this color of the theme |
 | `spacing` | `16` | Space below the box, in pixels. `0` gives none |
 | `class` | -- | Additional CSS classes |
 
 ```html
 <code-box>482 913</code-box>
-<code-box size="small" align="left">TCMS-7F3K-92LD-XQ4P-88ZT</code-box>
+<code-box size="sm" align="left">TCMS-7F3K-92LD-XQ4P-88ZT</code-box>
 <code-box color="success" spacing="0">SAVE20</code-box>
 ```
 
@@ -787,7 +796,7 @@ Output:
 
 The code is in a monospace font with space between its characters, so that `0` and `O`, or `1` and `l`, are easy to tell apart. A code that is too long for its line breaks after a hyphen of its own when it has one, and inside a group of characters only when there is no other place. It never gets a hyphen that is not in the code, because the reader would type it. The space around the code in the template is left out of the box. In dark mode the box gets a dark tint and light text.
 
-There are two looks. The default is for a short code that the reader reads and types, such as a one-time code: large, bold and spaced. `size="small"` is for a long value that the reader copies, such as a license key or a DNS record: the size of body text, so that it fits on one line of a phone more often. A small value that is still too long fills each line and breaks at any character, because nobody reads it. An email can have both.
+There are two looks. The default is for a short code that the reader reads and types, such as a one-time code: large, bold and spaced. `size="sm"` is for a long value that the reader copies, such as a license key or a DNS record: the size of body text, so that it fits on one line of a phone more often. A small value that is still too long fills each line and breaks at any character, because nobody reads it. An email can have both.
 
 The font, the size and the colors come from the stylesheet. Change them with the [code box variables](styles.md#code-boxes). For a coupon with a dashed border, set `$code-box-border` to `1px dashed #999999`.
 

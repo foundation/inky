@@ -1,16 +1,30 @@
 use super::El;
 
+/// The end of the class the stylesheet has for a type. The classes have the
+/// names the types had before, `info` and `error`, which still work.
+fn type_class(alert_type: &str) -> &str {
+    match alert_type {
+        "primary" => "info",
+        "alert" => "error",
+        other => other,
+    }
+}
+
 /// `<alert type="success">Operation completed!</alert>`
 ///
-/// A notice banner. `type` is `info` (default), `success`, `warning` or
-/// `error`; each has its colors in the stylesheet (`$alert-box-*`
-/// variables). A `color` attribute sets the background inline.
+/// A notice banner. `type` is a color of the theme: `primary` (default),
+/// `success`, `warning` or `alert`. Each has its colors in the stylesheet
+/// (`$alert-box-*` variables). A `color` attribute sets the background
+/// inline.
 pub fn make_alert(el: &El) -> String {
     let attrs = el.attrs();
-    let alert_type = el.attr("type").unwrap_or_else(|| "info".to_string());
+    let alert_type = el.attr("type").unwrap_or_else(|| "primary".to_string());
     let inner = el.inner();
 
-    let mut classes = vec!["alert".to_string(), format!("alert-{}", alert_type)];
+    let mut classes = vec![
+        "alert".to_string(),
+        format!("alert-{}", type_class(&alert_type)),
+    ];
     classes.extend(el.classes());
     let class_str = classes.join(" ");
 

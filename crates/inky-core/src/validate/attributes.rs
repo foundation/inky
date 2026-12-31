@@ -1,15 +1,19 @@
 //! `unknown-attribute`: an attribute on a component that the component does
-//! not read.
+//! not read. `unknown-value`: a value that an attribute does not take.
 //!
 //! A component copies an attribute it does not read to its output. That is
 //! right for `id`, `style` or `data-*`, and wrong for a misspelled `color`
 //! or an `offset` that was never an attribute: the email builds, and the
 //! attribute does nothing.
+//!
+//! An attribute that takes one of a few words writes a class for the word.
+//! A word that is not one of them gives a class the stylesheet does not
+//! have, so `<button size="huge">` builds as a button of the middle size.
 
 use super::context::SourceContext;
 use super::source::nearest_name;
 use super::Diagnostic;
-use crate::components::{ComponentDef, Registry, Role};
+use crate::components::{AttributeInfo, ComponentDef, Registry, Role};
 use crate::migrate::BUTTON_CORNER_CLASSES;
 
 /// What to write in place of `<button radius>` or `<button rounded>`. Both
@@ -175,5 +179,88 @@ fn fix(def: &ComponentDef, tag: &str, name: &str, value: Option<&str>) -> String
         format!("<{tag}> reads no attributes of its own.")
     } else {
         format!("<{tag}> reads: {}.", reads.join(", "))
+    }
+}
+
+/// Words for a color of the theme in other frameworks, and the color they
+/// mean here.
+const OTHER_WORDS: &[(&str, &str)] =
+    &[("danger", "alert"), ("error", "alert"), ("info", "primary")];
+
+pub(crate) fn check_unknown_value(ctx: &SourceContext) -> Vec<Diagnostic> {
+    let index = ctx.template.index();
+    let registry = Registry::new(&ctx.config.components);
+    let mut diags = Vec::new();
+    for tag in index.tags.iter().filter(|tag| !tag.in_raw) {
+        let Some(found) = registry.get(&tag.name) else {
+            continue;
+        };
+        for attribute in found.def.attributes {
+            if attribute.values.is_empty() {
+                continue;
+            }
+            let Some(value) = tag.attr(attribute.name) else {
+                continue;
+            };
+            // A value that a template fills in later (`{{ size }}`,
+            // `<%= size %>`, `$size$`, `*|SIZE|*`) is not a word yet, and
+            // an attribute with no value asks for nothing.
+            if !is_word(value) || attribute.takes(value) {
+                continue;
+            }
+            diags.push(
+                Diagnostic::warning(
+                    "unknown-value",
+                    format!(
+                        "<{} {name}=\"{value}\"> is not a {name} of <{}> — the stylesheet has no look for it",
+                        tag.name,
+                        tag.name,
+                        name = attribute.name,
+                    ),
+                )
+                .with_fix(value_fix(attribute, value))
+                .at_tag(index, tag),
+            );
+        }
+    }
+    diags
+}
+
+/// True for a value made of the characters a word of a list has.
+fn is_word(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+}
+
+/// What to write in place of the value: the nearest word when there is
+/// one, and the list.
+fn value_fix(attribute: &AttributeInfo, value: &str) -> String {
+    let lower = value.to_lowercase();
+    let same_color = OTHER_WORDS
+        .iter()
+        .find(|(word, color)| *word == lower && attribute.values.contains(color))
+        .map(|(_, color)| *color);
+    let near = same_color.or_else(|| {
+        // An older name that is misspelled is answered with its value.
+        let mut names: Vec<&str> = attribute.values.to_vec();
+        names.extend(attribute.older_values.iter().map(|(older, _)| *older));
+        let near = nearest_name(&lower, &names)?;
+        let value = attribute
+            .older_values
+            .iter()
+            .find(|(older, _)| *older == near)
+            .map_or(near, |(_, value)| *value);
+        Some(value)
+    });
+    let takes = format!(
+        "{} takes: {}. For a look of your own, use class.",
+        attribute.name,
+        attribute.values.join(", ")
+    );
+    match near {
+        Some(near) => format!("Did you mean \"{near}\"? {takes}"),
+        None => takes,
     }
 }

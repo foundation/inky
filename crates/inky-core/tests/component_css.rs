@@ -1764,7 +1764,7 @@ fn a_code_box_gets_its_look_from_the_stylesheet() {
 #[test]
 fn a_small_code_box_is_for_a_long_value_to_copy() {
     let html = with_variables(
-        r#"<code-box size="small">TCMS-7F2A-91C4-D0E8-5B36</code-box>"#,
+        r#"<code-box size="sm">TCMS-7F2A-91C4-D0E8-5B36</code-box>"#,
         &[],
     );
     let style = style_of(&html, "code-box-inner small");
@@ -1783,7 +1783,7 @@ fn a_small_code_box_fills_its_lines() {
     // A value to copy is not read: "tcms-verify=" and 40 characters would
     // break after its one hyphen and leave "tcms-" alone on the first line.
     let html = with_variables(
-        r#"<code-box size="small">tcms-verify=9f8a7b6c</code-box>"#,
+        r#"<code-box size="sm">tcms-verify=9f8a7b6c</code-box>"#,
         &[],
     );
     let style = style_of(&html, "code-box-inner small");
@@ -1795,7 +1795,7 @@ fn a_small_code_box_fills_its_lines() {
 #[test]
 fn the_look_of_a_small_code_box_follows_its_variables() {
     let html = with_variables(
-        r#"<code-box size="small">A1</code-box>"#,
+        r#"<code-box size="sm">A1</code-box>"#,
         &[
             ("code-box-small-font-size", "18px"),
             ("code-box-small-font-weight", "bold"),

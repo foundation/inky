@@ -41,7 +41,7 @@ assert_true "full layout transforms", result.include?('class="container"')
 assert_true "row transforms", result.include?('class="row"')
 assert_true "column transforms", result.include?("columns")
 
-result = Inky.transform('<button href="#" size="small" color="alert">Click</button>')
+result = Inky.transform('<button href="#" size="sm" color="alert">Click</button>')
 assert_true "v2 size attribute becomes class", result.include?("small")
 assert_true "v2 color attribute becomes class", result.include?("alert")
 

@@ -43,7 +43,7 @@
     {
       "name": "migration: button class small to size attribute",
       "input": "<button class=\"small\" href=\"#\">Click</button>",
-      "expected": "<button size=\"small\" href=\"#\">Click</button>"
+      "expected": "<button size=\"sm\" href=\"#\">Click</button>"
     },
     {
       "name": "migration: button class alert to color attribute",
@@ -53,7 +53,7 @@
     {
       "name": "migration: button with size and color classes",
       "input": "<button class=\"small alert\" href=\"#\">Click</button>",
-      "expected": "<button size=\"small\" color=\"alert\" href=\"#\">Click</button>"
+      "expected": "<button size=\"sm\" color=\"alert\" href=\"#\">Click</button>"
     },
     {
       "name": "migration: button with expand class",
@@ -63,7 +63,7 @@
     {
       "name": "migration: button with mixed known and custom classes",
       "input": "<button class=\"small alert custom-btn\" href=\"#\">Click</button>",
-      "expected": "<button class=\"custom-btn\" size=\"small\" color=\"alert\" href=\"#\">Click</button>"
+      "expected": "<button class=\"custom-btn\" size=\"sm\" color=\"alert\" href=\"#\">Click</button>"
     },
     {
       "name": "migration: callout class to color attribute",
@@ -83,7 +83,7 @@
     {
       "name": "migration: full template with multiple v1 components",
       "input": "<container><row><columns large=\"6\" small=\"12\">Left</columns><columns large=\"6\" small=\"12\">Right</columns></row><spacer size=\"16\"></spacer><h-line></h-line><button class=\"small alert\" href=\"#\">Click</button></container>",
-      "expected": "<container><row><column lg=\"6\" sm=\"12\">Left</column><column lg=\"6\" sm=\"12\">Right</column></row><spacer height=\"16\"></spacer><divider></divider><button size=\"small\" color=\"alert\" href=\"#\">Click</button></container>"
+      "expected": "<container><row><column lg=\"6\" sm=\"12\">Left</column><column lg=\"6\" sm=\"12\">Right</column></row><spacer height=\"16\"></spacer><divider></divider><button size=\"sm\" color=\"alert\" href=\"#\">Click</button></container>"
     }
   ]
 }

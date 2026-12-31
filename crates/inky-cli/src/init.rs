@@ -322,7 +322,7 @@ Every email needs a `<container>` with `<row>` and `<column>` inside. Columns us
   <row>
     <column>
       <callout color="success">Your order is on its way.</callout>
-      <button href="https://example.com" color="secondary" size="large">Track it</button>
+      <button href="https://example.com" color="secondary" size="lg">Track it</button>
       <spacer height="16"></spacer>
       <image src="photo.jpg" alt="The parcel" width="580" />
     </column>

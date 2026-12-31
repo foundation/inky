@@ -45,6 +45,14 @@ pub struct AttributeInfo {
         serde(skip_serializing_if = "ValueKind::is_text")
     )]
     pub value: ValueKind,
+    /// The words the attribute takes, when it takes one of a few. Empty
+    /// for an attribute that takes any text.
+    #[cfg_attr(feature = "serialize", serde(skip_serializing_if = "<[_]>::is_empty"))]
+    pub values: &'static [&'static str],
+    /// Names that some of the values had before and that still work:
+    /// `(older name, value)`. The catalog does not list them.
+    #[cfg_attr(feature = "serialize", serde(skip))]
+    pub older_values: &'static [(&'static str, &'static str)],
 }
 
 impl AttributeInfo {
@@ -55,7 +63,43 @@ impl AttributeInfo {
             ..self
         }
     }
+
+    /// The attribute takes one of these words.
+    const fn values(self, values: &'static [&'static str]) -> Self {
+        Self { values, ..self }
+    }
+
+    /// Older names of some of the values: `(older name, value)`.
+    const fn older_values(self, older_values: &'static [(&'static str, &'static str)]) -> Self {
+        Self {
+            older_values,
+            ..self
+        }
+    }
+
+    /// True when `value` is one of the words the attribute takes, or an
+    /// older name of one.
+    pub(crate) fn takes(&self, value: &str) -> bool {
+        self.values.contains(&value) || self.older_values.iter().any(|(older, _)| *older == value)
+    }
 }
+
+/// The colors of the theme, as the `color` of a button, a callout and a
+/// code box names them. Each is a variable of the stylesheet
+/// (`$primary-color`). They are the words of Yeti, the Foundation framework
+/// for sites, in its order.
+pub(crate) const THEME_COLORS: &[&str] = &["primary", "secondary", "success", "warning", "alert"];
+
+/// The sizes of a component, smallest first. `md` is the size of a
+/// component that names none.
+const SIZES: &[&str] = &["xs", "sm", "md", "lg"];
+
+/// The sizes by the names they had before, which are also their classes in
+/// the stylesheet: `(older name, value)`.
+pub(crate) const OLDER_SIZES: &[(&str, &str)] = &[("tiny", "xs"), ("small", "sm"), ("large", "lg")];
+
+/// The sides text is aligned to.
+const SIDES: &[&str] = &["left", "center", "right"];
 
 const fn attr(name: &'static str, description: &'static str) -> AttributeInfo {
     AttributeInfo {
@@ -63,6 +107,8 @@ const fn attr(name: &'static str, description: &'static str) -> AttributeInfo {
         default: None,
         description,
         value: ValueKind::Text,
+        values: &[],
+        older_values: &[],
     }
 }
 
@@ -76,6 +122,8 @@ const fn attr_default(
         default: Some(default),
         description,
         value: ValueKind::Text,
+        values: &[],
+        older_values: &[],
     }
 }
 
@@ -334,8 +382,11 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         &[
             attr("href", "The address the button opens."),
             attr("target", "The link target, such as _blank."),
-            attr("size", "tiny, small or large."),
-            attr("color", "primary, secondary, success, alert or warning."),
+            attr_default("size", "md", "The size of the button.")
+                .values(SIZES)
+                .older_values(OLDER_SIZES),
+            attr("color", "A color of the theme. Without it the button is primary.")
+                .values(THEME_COLORS),
             attr("expand", "Full width (bare attribute)."),
             attr("hollow", "Outline style (bare attribute)."),
             attr(
@@ -364,7 +415,7 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             ),
             CLASS,
         ],
-        "<button href=\"https://example.com\" size=\"large\">View your order</button>",
+        "<button href=\"https://example.com\" size=\"lg\">View your order</button>",
     )
     .render(|el, ctx| button::make_button(el, ctx.config))
     .also_reads(&["expanded"]),
@@ -413,7 +464,8 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "v1",
         "A bordered box that sets a message apart.",
         &[
-            attr("color", "primary, secondary, success, alert or warning."),
+            attr("color", "A color of the theme. Without it the callout is plain.")
+                .values(THEME_COLORS),
             CLASS,
         ],
         "<callout color=\"primary\">Your order has shipped.</callout>",
@@ -424,7 +476,8 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "v1",
         "A row or a column of links. Each link is an <item>.",
         &[
-            attr("direction", "vertical for a column of links."),
+            attr_default("direction", "horizontal", "vertical for a column of links.")
+                .values(&["horizontal", "vertical"]),
             attr("align", "center to center the menu."),
             CLASS,
         ],
@@ -514,7 +567,7 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "v2",
         "A row of links to social profiles. Each link is a <social-link>.",
         &[
-            attr_default("align", "center", "Horizontal alignment."),
+            attr_default("align", "center", "The side the links are on.").values(SIDES),
             CLASS,
         ],
         "<social>\n  <social-link platform=\"mastodon\" href=\"https://example.social/@shop\">Mastodon</social-link>\n</social>",
@@ -554,7 +607,13 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "v2",
         "A notice banner in the color of its type.",
         &[
-            attr_default("type", "info", "info, success, warning or error."),
+            attr_default(
+                "type",
+                "primary",
+                "What the notice is, as a color of the theme: primary for news, success for done, warning for careful, alert for wrong.",
+            )
+            .values(&["primary", "success", "warning", "alert"])
+            .older_values(&[("info", "primary"), ("error", "alert")]),
             attr_default("color", "the color of the type", "The background color.").color(),
             CLASS,
         ],
@@ -578,16 +637,19 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "v2",
         "A box for a code that the reader types or copies: a one-time code, a license key, a coupon. The code is in a monospace font and never breaks with a hyphen.",
         &[
-            attr_default("align", "center", "left, center or right."),
+            attr_default("align", "center", "The side the code is on.").values(SIDES),
             attr(
                 "size",
-                "small, for a long value that the reader copies: a smaller font with no extra space between the characters.",
-            ),
+                "sm, for a long value that the reader copies: a smaller font with no extra space between the characters.",
+            )
+            .values(&["sm"])
+            .older_values(&[("small", "sm")]),
             attr_default(
                 "color",
                 "primary",
-                "primary, secondary, success, alert or warning. The background is a light tint of it.",
-            ),
+                "A color of the theme. The background is a light tint of it.",
+            )
+            .values(THEME_COLORS),
             attr_default(
                 "spacing",
                 "16",

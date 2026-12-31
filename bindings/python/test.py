@@ -51,7 +51,7 @@ assert_true("full layout transforms", 'class="container"' in result)
 assert_true("row transforms", 'class="row"' in result)
 assert_true("column transforms", "columns" in result)
 
-result = transform('<button href="#" size="small" color="alert">Click</button>')
+result = transform('<button href="#" size="sm" color="alert">Click</button>')
 assert_true("v2 size attribute becomes class", "small" in result)
 assert_true("v2 color attribute becomes class", "alert" in result)
 

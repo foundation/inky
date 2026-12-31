@@ -336,10 +336,10 @@ The names start with `$alert-box` because `$alert-color` is already the theme's 
 | `$alert-box-margin-bottom` | `$global-margin` | Space below the alert |
 | `$alert-box-color` | `$global-font-color` | Text color |
 | `$alert-box-background-fade` | `85%` | How much to lighten the type color for the background |
-| `$alert-box-info` | `$primary-color` | Color of an `info` alert |
+| `$alert-box-info` | `$primary-color` | Color of a `primary` alert. `info` is the older name of the type |
 | `$alert-box-success` | `$success-color` | Color of a `success` alert |
 | `$alert-box-warning` | `$warning-color` | Color of a `warning` alert |
-| `$alert-box-error` | `$alert-color` | Color of an `error` alert |
+| `$alert-box-error` | `$alert-color` | Color of an `alert` alert. `error` is the older name of the type |
 
 ## Cards
 
@@ -375,9 +375,9 @@ The names start with `$alert-box` because `$alert-color` is already the theme's 
 | `$code-box-line-height` | `1.4` | Line height |
 | `$code-box-letter-spacing` | `2px` | Space between the characters of the code |
 | `$code-box-color` | `$black` | Text color |
-| `$code-box-small-font-size` | `16px` | Text size of `size="small"` |
-| `$code-box-small-font-weight` | `normal` | Text weight of `size="small"` |
-| `$code-box-small-letter-spacing` | `0` | Space between the characters of `size="small"` |
+| `$code-box-small-font-size` | `16px` | Text size of `size="sm"` |
+| `$code-box-small-font-weight` | `normal` | Text weight of `size="sm"` |
+| `$code-box-small-letter-spacing` | `0` | Space between the characters of `size="sm"` |
 | `$code-box-background-fade` | `90%` | How much the color of the theme is lightened for the background |
 | `$code-box-border` | `none` | Border, such as `1px dashed #999999` for a coupon |
 | `$code-box-radius` | `$global-radius` | Corner radius |

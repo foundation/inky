@@ -29,9 +29,11 @@ inky components --json       # the same list for a program
 
 From a library, call `components()`. A tag or an attribute that is not in this list is not an Inky feature. Inky passes an unknown tag through unchanged and copies an unknown attribute to the output, where it does nothing. The validator reports them as `unknown-tag` and `unknown-attribute`, with the nearest name.
 
-Options are attributes, not classes: `<button color="secondary" size="large">`, `<callout color="success">`, `<column sm="12" lg="6">`.
+Options are attributes, not classes: `<button color="secondary" size="lg">`, `<callout color="success">`, `<column sm="12" lg="6">`.
 
-A code that the reader types or copies (a one-time code, a license key, a coupon) goes in `<code-box>`, not in a `<callout>` or a `<code>` tag: the box has a monospace font and never breaks the code with a hyphen. Add `size="small"` for a long value that the reader copies, such as a license key or a DNS record.
+An attribute that takes one of a few words has them in `values` of the list. Write one of them: the validator reports another word as `unknown-value`. The words are the same on every component, and the same as in Yeti, the Foundation framework for sites. A size is `xs`, `sm`, `md` or `lg`. A color of the theme is `primary`, `secondary`, `success`, `warning` or `alert`, and the `type` of an `<alert>` is `primary`, `success`, `warning` or `alert`. Write `alert`, not `danger` or `error`, and `primary`, not `info`.
+
+A code that the reader types or copies (a one-time code, a license key, a coupon) goes in `<code-box>`, not in a `<callout>` or a `<code>` tag: the box has a monospace font and never breaks the code with a hyphen. Add `size="sm"` for a long value that the reader copies, such as a license key or a DNS record.
 
 Rows of data (the lines of an order, a list of records) go in `<data-table>`, with the rows and cells as HTML: `<data-table><thead><tr><th>Item</th><th class="text-right">Price</th></tr></thead><tbody><tr><td>Widget</td><td class="text-right">$8.00</td></tr></tbody></data-table>`. Do not build them from `<row>` and `<column>`, which are for layout, and do not write a plain `<table>`, which has no look in an email. Add `striped` for a background on every second row.
 

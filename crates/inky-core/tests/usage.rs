@@ -99,7 +99,7 @@ fn migrate_takes_the_corner_classes_off_a_button_and_names_the_variable() {
     );
     assert_eq!(
         result.html,
-        r##"<button size="large" href="#">A</button><button href="#">B</button>"##
+        r##"<button size="lg" href="#">A</button><button href="#">B</button>"##
     );
     assert_eq!(result.notes.len(), 1, "{:?}", result.notes);
     let note = &result.notes[0];

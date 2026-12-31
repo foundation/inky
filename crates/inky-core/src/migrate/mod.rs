@@ -1,3 +1,4 @@
+use crate::components::{OLDER_SIZES, THEME_COLORS};
 use crate::scanner::{scan, Attr, Doc, Quote, Token};
 
 /// The v1 tag names and their v2 names: `(v1, v2)`. Migrate renames them, and
@@ -181,6 +182,8 @@ fn rename_attr_on_tag(
 struct ClassRule {
     /// (target attribute, class values that map to it) — emitted in this order.
     valued: &'static [(&'static str, &'static [&'static str])],
+    /// Classes whose value has another name in v2: `(class, value)`.
+    renamed: &'static [(&'static str, &'static str)],
     /// Class values that become bare boolean attributes.
     boolean: &'static [&'static str],
     /// Class values that v2 does not have. They are taken off.
@@ -190,26 +193,23 @@ struct ClassRule {
 const BUTTON_RULE: ClassRule = ClassRule {
     valued: &[
         ("size", &["tiny", "small", "large"]),
-        (
-            "color",
-            &["primary", "secondary", "success", "alert", "warning"],
-        ),
+        ("color", THEME_COLORS),
     ],
+    renamed: OLDER_SIZES,
     boolean: &["expand", "expanded", "hollow"],
     dropped: BUTTON_CORNER_CLASSES,
 };
 
 const CALLOUT_RULE: ClassRule = ClassRule {
-    valued: &[(
-        "color",
-        &["primary", "secondary", "success", "alert", "warning"],
-    )],
+    valued: &[("color", THEME_COLORS)],
+    renamed: &[],
     boolean: &[],
     dropped: &[],
 };
 
 const MENU_RULE: ClassRule = ClassRule {
     valued: &[("direction", &["vertical"])],
+    renamed: &[],
     boolean: &[],
     dropped: &[],
 };
@@ -252,7 +252,12 @@ fn migrate_classes(
                 .iter()
                 .position(|(_, values)| values.contains(&lower.as_str()))
             {
-                valued[idx] = Some(lower);
+                let value = rule
+                    .renamed
+                    .iter()
+                    .find(|(class, _)| *class == lower)
+                    .map_or(lower, |(_, value)| value.to_string());
+                valued[idx] = Some(value);
             } else if rule.boolean.contains(&lower.as_str()) {
                 booleans.push(lower);
             } else if rule.dropped.contains(&lower.as_str()) {
@@ -457,7 +462,7 @@ mod tests {
     fn test_button_classes() {
         let input = r##"<button class="small alert expand" href="#">Click</button>"##;
         let result = migrate(input);
-        assert!(result.html.contains(r#"size="small""#));
+        assert!(result.html.contains(r#"size="sm""#));
         assert!(result.html.contains(r#"color="alert""#));
         assert!(result.html.contains("expand"));
         // class attribute should be removed (no remaining classes)
@@ -468,7 +473,7 @@ mod tests {
     fn test_button_mixed_classes() {
         let input = r##"<button class="small alert custom-btn" href="#">Click</button>"##;
         let result = migrate(input);
-        assert!(result.html.contains(r#"size="small""#));
+        assert!(result.html.contains(r#"size="sm""#));
         assert!(result.html.contains(r#"color="alert""#));
         assert!(result.html.contains(r#"class="custom-btn""#));
     }
@@ -529,7 +534,7 @@ mod tests {
         assert!(!result.html.contains("large="));
         assert!(!result.html.contains("small="));
         assert!(!result.html.contains("<h-line"));
-        // spacer size= should be gone, but button size="small" is valid v2
+        // spacer size= should be gone, but button size="sm" is valid v2
         assert!(!result.html.contains(r#"size="16""#));
 
         // All v2 patterns should be present
@@ -538,7 +543,7 @@ mod tests {
         assert!(result.html.contains("sm="));
         assert!(result.html.contains("<divider"));
         assert!(result.html.contains(r#"height=""#));
-        assert!(result.html.contains(r#"size="small""#));
+        assert!(result.html.contains(r#"size="sm""#));
         assert!(result.html.contains(r#"color="alert""#));
         assert!(result.html.contains(r#"color="primary""#));
         assert!(result.html.contains(r#"direction="vertical""#));
@@ -799,7 +804,7 @@ mod tests {
     fn class_with_embedded_double_quote_not_corrupted() {
         let input = r##"<button class='small has"x' href="#">Go</button>"##;
         let result = migrate(input);
-        assert!(result.html.contains(r#"size="small""#));
+        assert!(result.html.contains(r#"size="sm""#));
         assert!(
             result.html.contains(r#"class='has"x'"#),
             "class re-quoting corrupted: {}",

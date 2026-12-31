@@ -68,7 +68,7 @@ fn each_unknown_attribute_of_a_tag_is_a_finding() {
 fn the_attributes_a_component_reads_are_fine() {
     let html = concat!(
         r##"<row><column sm="12" lg="6" no-expander background="a.png" bg-color="#fff" bg-width="266" class="x">"##,
-        r##"<button href="#" target="_blank" size="large" color="alert" expand radius="8" hollow bulletproof bg-color="#000" text-color="#fff" width="200" height="40">Go</button>"##,
+        r##"<button href="#" target="_blank" size="lg" color="alert" expand radius="8" hollow bulletproof bg-color="#000" text-color="#fff" width="200" height="40">Go</button>"##,
         r#"<spacer height="16" sm="8" lg="24"></spacer>"#,
         r#"<divider spacing="10"></divider>"#,
         r#"<image src="a.png" alt="A" width="100" retina></image>"#,

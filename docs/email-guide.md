@@ -174,7 +174,7 @@ Keep total email size (HTML + images) under **100KB** if possible. Gmail clips e
 Never use an image as a button — images get blocked. Inky generates **bulletproof buttons** using nested tables with VML fallbacks for Outlook:
 
 ```html
-<button href="https://example.com" color="primary" size="large">Click Here</button>
+<button href="https://example.com" color="primary" size="lg">Click Here</button>
 ```
 
 This renders as a styled, clickable button in every client, including Outlook.

@@ -226,6 +226,7 @@ There is one finding for each element, so three images without `alt` give three 
 | `v1-syntax` | warning | Deprecated v1 syntax |
 | `unknown-tag` | warning | A tag that is neither HTML nor an Inky component, usually a misspelled one. The fix names the nearest tag |
 | `unknown-attribute` | warning | An attribute on a component that the component does not read, such as `<button colr="alert">` or `<column offset="2">`. The fix names the nearest attribute, or lists the ones the component reads |
+| `unknown-value` | warning | A word that an attribute does not take, such as `<button size="huge">` or `<callout color="info">`. The fix names the nearest word and lists the ones the attribute takes |
 | `unsupported-css` | warning | CSS in a `style` attribute or a `<style>` block of the template that major email clients do not support: flexbox, grid, `gap`, `position`, `var()`, `calc()`, `rem` and more. The finding names the clients |
 | `unsupported-html` | warning | An element or an image format that major email clients do not show: `<picture>`, `<svg>`, `<audio>`, `<form>`, `<object>`, a WebP or AVIF image, an image as base64. The finding names the clients |
 | `column-size` | warning | A column size that is not a whole number between 1 and the number of grid columns |

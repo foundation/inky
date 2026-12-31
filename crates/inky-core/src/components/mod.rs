@@ -31,7 +31,8 @@ use crate::config::Config;
 
 pub use registry::AttributeInfo;
 pub(crate) use registry::{
-    names_of, parsed_tags, ComponentDef, Registry, Role, ValueKind, COMPONENTS,
+    names_of, parsed_tags, ComponentDef, Registry, Role, ValueKind, COMPONENTS, OLDER_SIZES,
+    THEME_COLORS,
 };
 
 /// A component element paired with its already-rendered inner HTML.

@@ -67,6 +67,9 @@ pub fn cmd_components(tag: Option<String>, json: bool) -> Outcome {
                 default.dimmed(),
                 attribute.description
             );
+            if !attribute.values.is_empty() {
+                println!("    {}", attribute.values.join(" | ").dimmed());
+            }
         }
         println!();
         for line in component.example.lines() {
