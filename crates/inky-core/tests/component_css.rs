@@ -588,6 +588,82 @@ fn a_card_with_a_background_goes_dark() {
 }
 
 #[test]
+fn a_quote_with_a_background_goes_dark() {
+    // A light tint under the light text of dark mode cannot be read.
+    for mode in [FrameworkCss::Full, FrameworkCss::Components] {
+        // A quote with no background has nothing to change.
+        let default = css(mode, &[]).unwrap();
+        let dark = dark_rules(&default);
+        assert!(
+            !a_rule_sets(dark, "table.blockquote", "background-color"),
+            "{dark}"
+        );
+        // The `background` attribute gives one quote a background.
+        assert!(
+            a_rule_sets(
+                dark,
+                "table.blockquote.has-background",
+                "background-color:#3a3a3a!important"
+            ),
+            "{dark}"
+        );
+        // The theme gives every quote a background.
+        let tinted = css(mode, &[("blockquote-background", "#fff4ed")]).unwrap();
+        let dark = dark_rules(&tinted);
+        assert!(
+            a_rule_sets(
+                dark,
+                "table.blockquote",
+                "background-color:#3a3a3a!important"
+            ),
+            "{dark}"
+        );
+    }
+}
+
+#[test]
+fn a_quote_that_goes_dark_sets_the_color_of_its_own_text() {
+    // Without the page styles the text has the color of the email around
+    // the quote. The author line keeps its muted color: it is not inside
+    // the cell of the quote.
+    let default = css(FrameworkCss::Components, &[]).unwrap();
+    let dark = dark_rules(&default);
+    for selector in [
+        "table.blockquote.has-background td.blockquote-inner",
+        "table.blockquote.has-background td.blockquote-inner p",
+    ] {
+        assert!(
+            a_rule_sets(dark, selector, "color:#f0f0f0!important"),
+            "{selector}: {dark}"
+        );
+    }
+    assert!(
+        !a_rule_sets(dark, "table.blockquote td.blockquote-inner", "color"),
+        "{dark}"
+    );
+
+    let tinted = css(
+        FrameworkCss::Components,
+        &[("blockquote-background", "#fff4ed")],
+    )
+    .unwrap();
+    let dark = dark_rules(&tinted);
+    for selector in [
+        "table.blockquote td.blockquote-inner",
+        "table.blockquote td.blockquote-inner p",
+    ] {
+        assert!(
+            a_rule_sets(dark, selector, "color:#f0f0f0!important"),
+            "{selector}: {dark}"
+        );
+    }
+    assert!(
+        a_rule_sets(dark, "td.blockquote-cite", "color:#a0a0a0!important"),
+        "{dark}"
+    );
+}
+
+#[test]
 fn small_print_is_muted_in_dark_mode() {
     let css = css(FrameworkCss::Full, &[]).unwrap();
     let dark = dark_rules(&css);

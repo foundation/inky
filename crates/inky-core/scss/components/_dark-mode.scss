@@ -55,6 +55,13 @@ $dark-mode-outlook: true !default;
   // A card with a background of its own would stay light under light text.
   $card-goes-dark: $card-background != transparent;
   $data-table-header-goes-dark: $data-table-header-background != transparent;
+  // A quote with a background would stay light under light text too. The
+  // theme gives every quote one, the `background` attribute gives one quote
+  // one.
+  $filled-blockquote: 'table.blockquote.has-background';
+  @if $blockquote-background != transparent {
+    $filled-blockquote: 'table.blockquote';
+  }
 
   @if $container-goes-dark {
     .container {
@@ -100,6 +107,9 @@ $dark-mode-outlook: true !default;
     @if $data-table-header-goes-dark {
       $goes-dark: append($goes-dark, 'table.data-table > thead > tr > th', comma);
     }
+    // The cell of the quote, not its table: the author line under it keeps
+    // its muted color.
+    $goes-dark: append($goes-dark, '#{$filled-blockquote} td.blockquote-inner', comma);
 
     #{$goes-dark} {
       &, h1, h2, h3, h4, h5, h6, p, li, td, th {
@@ -160,6 +170,10 @@ $dark-mode-outlook: true !default;
   // Blockquotes
   table.blockquote {
     border-#{$global-left}-color: $dark-border-color!important;
+  }
+
+  #{$filled-blockquote} {
+    background-color: color.adjust($dark-container-background, $lightness: 5%)!important;
   }
 
   td.blockquote-cite,

@@ -317,7 +317,7 @@ The space above and below the line is not a variable. It is the `spacing` attrib
 |----------|---------|-------------|
 | `$blockquote-border` | `4px solid $medium-gray` | The rule on the left |
 | `$blockquote-padding` | `0 0 0 $global-padding` | Padding of the quote |
-| `$blockquote-background` | `transparent` | Background of every quote |
+| `$blockquote-background` | `transparent` | Background of every quote. A quote with a background gets a dark one in dark mode |
 | `$blockquote-padding-filled` | `$global-padding` | Padding of a quote that has a background |
 | `$blockquote-font-style` | `normal` | Set to `italic` for an italic quote |
 | `$blockquote-margin-bottom` | `$global-margin` | Space below the quote |
@@ -412,7 +412,7 @@ Dark mode styles are included automatically when you override any of these varia
 | `$dark-border-color` | `#444444` | Dark mode border color |
 | `$dark-link-color` | `#5ab5f7` | Dark mode link color |
 
-With the component styles only, the text around a component has the color of the email that holds it. A component that gets a dark background (container, wrapper, callout, alert) therefore sets the color of its own text to `$dark-font-color` and of its links to `$dark-link-color`, so the text can be read whatever that email does. A button keeps the color of its own text.
+With the component styles only, the text around a component has the color of the email that holds it. A component that gets a dark background (container, wrapper, callout, alert, a card or a quote with a background) therefore sets the color of its own text to `$dark-font-color` and of its links to `$dark-link-color`, so the text can be read whatever that email does. A button keeps the color of its own text.
 
 ### The dark mode of Outlook
 
