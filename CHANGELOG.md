@@ -34,6 +34,7 @@ All notable changes to the Inky project will be documented in this file.
 
 ### Fixed
 
+- **A button keeps the color of its text in dark mode.** The dark rule for links, `a { color: $dark-link-color }`, also matched the link of a button. A blue button got light blue text, and a button with dark text on a light color got text that could not be read. The rule leaves the link of a button out now. A hollow button has no background, so its text still gets `$dark-link-color`.
 - **A container with no background stays that way in dark mode.** With `$container-background: transparent` a container is a place on the page, such as a logo above the sheet or a footer below it. The dark rules gave every container `$dark-container-background`, so these became dark sheets. The rule is left out now when the container background is transparent.
 - **A card with a background can be read in dark mode.** Dark mode changed only the border of a card. A card with `$card-background: #fff` stayed white under the light text of dark mode. It now gets `$dark-container-background`, and with the component styles it sets the color of its own text and links.
 - **Small print stays muted in dark mode.** `<p class="small">` got the color of normal text. `small` and `.small` now get `$dark-muted-color`.

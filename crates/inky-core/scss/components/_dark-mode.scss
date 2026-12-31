@@ -108,15 +108,19 @@ $dark-mode-outlook: true !default;
 
       // The link color of the email around the component is made for a
       // light background. A button keeps the color of its own text.
-      a:not(table.button a) {
+      a:not(table.button a),
+      table.button.hollow a {
         color: $dark-link-color!important;
       }
     }
   }
 
-  // Links
+  // Links. A button keeps the color of its own text: the link color on it
+  // is light text on a button that is made for dark text, or the other way.
+  // A hollow button has no background, so its text is on the dark page.
   @if $inky-page-styles {
-    a {
+    a:not(table.button a),
+    table.button.hollow a {
       color: $dark-link-color!important;
     }
   }

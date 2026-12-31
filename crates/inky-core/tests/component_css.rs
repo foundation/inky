@@ -632,8 +632,51 @@ fn the_dark_link_color_follows_its_variable() {
 fn the_whole_stylesheet_colors_dark_links_through_its_page_rule() {
     let css = css(FrameworkCss::Full, &[]).unwrap();
     let dark = dark_rules(&css);
-    assert!(a_rule_sets(dark, "a", "color:#5ab5f7!important"), "{dark}");
-    assert!(!dark.contains("a:not(table.button a)"), "{dark}");
+    assert!(
+        a_rule_sets(dark, "a:not(table.button a)", "color:#5ab5f7!important"),
+        "{dark}"
+    );
+    // One rule for the page, not one for each component.
+    assert!(!dark.contains(".container a:not(table.button a)"), "{dark}");
+}
+
+#[test]
+fn a_button_keeps_the_color_of_its_text_in_dark_mode() {
+    // The link of a button has the color of the button text. The link
+    // color of dark mode on it gives light blue text on a blue button.
+    let css = css(FrameworkCss::Full, &[]).unwrap();
+    let dark = dark_rules(&css);
+    assert!(!a_rule_sets(dark, "a", "color:#5ab5f7!important"), "{dark}");
+    assert!(
+        !a_rule_sets(dark, "[data-ogsc] a", "color:#5ab5f7!important"),
+        "{dark}"
+    );
+}
+
+#[test]
+fn a_hollow_button_gets_the_dark_link_color() {
+    // A hollow button has no background: its text is on the dark page, in
+    // a color made for a light one.
+    let full = css(FrameworkCss::Full, &[]).unwrap();
+    assert!(
+        a_rule_sets(
+            dark_rules(&full),
+            "table.button.hollow a",
+            "color:#5ab5f7!important"
+        ),
+        "{}",
+        dark_rules(&full)
+    );
+    let components = css(FrameworkCss::Components, &[]).unwrap();
+    assert!(
+        a_rule_sets(
+            dark_rules(&components),
+            "th.callout-inner table.button.hollow a",
+            "color:#5ab5f7!important"
+        ),
+        "{}",
+        dark_rules(&components)
+    );
 }
 
 /// The inline styles of a built button: of its inner table, of the cell
