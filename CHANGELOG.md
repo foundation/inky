@@ -2,7 +2,7 @@
 
 All notable changes to the Inky project will be documented in this file.
 
-## Unreleased
+## 2.0.0-beta.15
 
 ### Added
 
