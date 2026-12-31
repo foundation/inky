@@ -67,9 +67,9 @@ table {
 }
 
 td, th {
+  // A word that is too long for its cell breaks. Text gets no hyphens:
+  // `hyphens: auto` broke plain words in an email that names its language.
   word-wrap: break-word;
-  -webkit-hyphens: auto;
-  hyphens: auto;
   border-collapse: collapse!important;
   box-sizing: border-box;
 }

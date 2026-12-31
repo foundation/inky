@@ -222,6 +222,23 @@ fn text_takes_the_font_of_the_system_it_is_read_on() {
     }
 }
 
+#[test]
+fn text_gets_no_hyphens_from_the_stylesheet() {
+    // A mail client hyphenates when the email names its language, and a
+    // short line then breaks "do-mains". A word that is too long for its
+    // cell still breaks.
+    let html = with_variables(
+        r##"<container><row><columns><p class="text">Text</p></columns></row></container>"##,
+        &[],
+    );
+    assert!(!html.contains("hyphens:auto"), "{html}");
+    assert!(html.contains("word-wrap:break-word"), "{html}");
+    for mode in [FrameworkCss::Full, FrameworkCss::Components] {
+        let css = css(mode, &[]).unwrap();
+        assert!(!css.contains("hyphens:auto"), "{css}");
+    }
+}
+
 /// The color the stylesheet gives a link in the given state, as `a:hover`.
 fn link_state_color(css: &str, state: &str) -> String {
     let rule = format!("a:{state}{{color:");

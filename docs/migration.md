@@ -241,6 +241,8 @@ Custom CSS classes that aren't migration targets are preserved in the `class` at
 
 7. **`role="presentation"` on all layout tables** -- v2 adds accessibility attributes to all generated tables. This is a non-breaking output change but may affect CSS selectors or snapshot tests.
 
+8. **Text gets no hyphens.** The stylesheet of v1 set `hyphens: auto` on every cell, so an email with a `lang` attribute hyphenated its text. v2 does not. To get the hyphens back, add `td, th { hyphens: auto; -webkit-hyphens: auto; }` to the styles of the email.
+
 ## How the Migrator Works
 
 `inky migrate` is a tag scanner, not a regex rewrite -- it parses each tag properly rather than pattern-matching across the raw string. That means:
