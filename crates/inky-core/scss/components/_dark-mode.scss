@@ -34,6 +34,29 @@ $dark-mode-outlook: true !default;
 //   <meta name="color-scheme" content="light dark">
 //   <meta name="supported-color-schemes" content="light dark">
 
+// The color of links on a dark background. A button keeps the color of its
+// own text: the link color on it is light text on a button that is made for
+// dark text, or the other way. A hollow button has no background, so its
+// text is on the dark page.
+//
+// The button gets its color back in a rule of its own. One rule with
+// `a:not(table.button a)` would say the same, but Gmail does not read a
+// `:not()` that holds more than one simple selector. It then drops the
+// whole style block and takes every class out of the email.
+@mixin inky-dark-links {
+  a {
+    color: $dark-link-color!important;
+  }
+
+  table.button a {
+    color: $button-color!important;
+  }
+
+  table.button.hollow a {
+    color: $dark-link-color!important;
+  }
+}
+
 // The rules for a dark theme. They are used twice: for a reader whose
 // system asks for one, and for what Outlook has recolored.
 //
@@ -117,22 +140,14 @@ $dark-mode-outlook: true !default;
       }
 
       // The link color of the email around the component is made for a
-      // light background. A button keeps the color of its own text.
-      a:not(table.button a),
-      table.button.hollow a {
-        color: $dark-link-color!important;
-      }
+      // light background.
+      @include inky-dark-links;
     }
   }
 
-  // Links. A button keeps the color of its own text: the link color on it
-  // is light text on a button that is made for dark text, or the other way.
-  // A hollow button has no background, so its text is on the dark page.
+  // Links
   @if $inky-page-styles {
-    a:not(table.button a),
-    table.button.hollow a {
-      color: $dark-link-color!important;
-    }
+    @include inky-dark-links;
   }
 
   // Dividers

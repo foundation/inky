@@ -695,19 +695,69 @@ fn small_print_is_muted_in_dark_mode() {
 #[test]
 fn a_component_that_goes_dark_sets_the_color_of_its_links() {
     // The link color of the email around the component is made for a light
-    // background. A button keeps the color of its own text.
+    // background.
     let css = css(FrameworkCss::Components, &[]).unwrap();
     let dark = dark_rules(&css);
     for selector in [
-        "th.callout-inner a:not(table.button a)",
-        "td.alert-inner a:not(table.button a)",
-        ".container a:not(table.button a)",
-        ".wrapper-inner a:not(table.button a)",
+        "th.callout-inner a",
+        "td.alert-inner a",
+        ".container a",
+        ".wrapper-inner a",
     ] {
         assert!(
             a_rule_sets(dark, selector, "color:#5ab5f7!important"),
             "{selector}: {dark}"
         );
+    }
+    // A button keeps the color of its own text.
+    for selector in [
+        "th.callout-inner table.button a",
+        ".container table.button a",
+    ] {
+        assert!(
+            a_rule_sets(dark, selector, "color:#fefefe!important"),
+            "{selector}: {dark}"
+        );
+    }
+}
+
+/// What is inside each `:not(...)` of a stylesheet.
+fn inside_each_not(css: &str) -> Vec<&str> {
+    css.split(":not(")
+        .skip(1)
+        .map(|rest| {
+            let mut depth = 1;
+            let end = rest
+                .char_indices()
+                .find(|&(_, c)| {
+                    match c {
+                        '(' => depth += 1,
+                        ')' => depth -= 1,
+                        _ => {}
+                    }
+                    depth == 0
+                })
+                .map_or(rest.len(), |(at, _)| at);
+            &rest[..end]
+        })
+        .collect()
+}
+
+#[test]
+fn no_selector_has_a_combinator_or_a_list_inside_not() {
+    // Gmail does not read `:not(table.button a)` or `:not(.a, .b)`. It then
+    // drops the whole style block, and with it the phone rules, and takes
+    // every class out of the email.
+    for mode in [FrameworkCss::Full, FrameworkCss::Components] {
+        let css = css(mode, &[]).unwrap();
+        let all = inside_each_not(&css);
+        assert!(!all.is_empty(), "the test reads no :not() at all");
+        for inside in all {
+            assert!(
+                !inside.contains([' ', ',', '>', '+', '~']),
+                ":not({inside}) is more than one simple selector"
+            );
+        }
     }
 }
 
@@ -716,7 +766,7 @@ fn the_dark_link_color_follows_its_variable() {
     let css = css(FrameworkCss::Components, &[("dark-link-color", "#ffcc01")]).unwrap();
     assert!(a_rule_sets(
         dark_rules(&css),
-        "th.callout-inner a:not(table.button a)",
+        "th.callout-inner a",
         "color:#ffcc01!important"
     ));
 }
@@ -725,25 +775,40 @@ fn the_dark_link_color_follows_its_variable() {
 fn the_whole_stylesheet_colors_dark_links_through_its_page_rule() {
     let css = css(FrameworkCss::Full, &[]).unwrap();
     let dark = dark_rules(&css);
-    assert!(
-        a_rule_sets(dark, "a:not(table.button a)", "color:#5ab5f7!important"),
-        "{dark}"
-    );
+    assert!(a_rule_sets(dark, "a", "color:#5ab5f7!important"), "{dark}");
     // One rule for the page, not one for each component.
-    assert!(!dark.contains(".container a:not(table.button a)"), "{dark}");
+    assert!(!a_rule_sets(dark, ".container a", "color"), "{dark}");
 }
 
 #[test]
 fn a_button_keeps_the_color_of_its_text_in_dark_mode() {
     // The link of a button has the color of the button text. The link
-    // color of dark mode on it gives light blue text on a blue button.
-    let css = css(FrameworkCss::Full, &[]).unwrap();
-    let dark = dark_rules(&css);
-    assert!(!a_rule_sets(dark, "a", "color:#5ab5f7!important"), "{dark}");
+    // color of dark mode on it gives light blue text on a blue button, so
+    // a second rule gives the link of a button its own color back.
+    let default = css(FrameworkCss::Full, &[]).unwrap();
+    let dark = dark_rules(&default);
     assert!(
-        !a_rule_sets(dark, "[data-ogsc] a", "color:#5ab5f7!important"),
+        a_rule_sets(dark, "table.button a", "color:#fefefe!important"),
         "{dark}"
     );
+    assert!(
+        !a_rule_sets(dark, "table.button a", "color:#5ab5f7"),
+        "{dark}"
+    );
+    // The color is the one of the theme.
+    let themed = css(FrameworkCss::Full, &[("button-color", "#123456")]).unwrap();
+    let dark = dark_rules(&themed);
+    assert!(
+        a_rule_sets(dark, "table.button a", "color:#123456!important"),
+        "{dark}"
+    );
+    // Outlook gets the same two rules.
+    for selector in ["[data-ogsc] table.button a", "[data-ogsb] table.button a"] {
+        assert!(
+            a_rule_sets(&default, selector, "color:#fefefe!important"),
+            "{selector}"
+        );
+    }
 }
 
 #[test]

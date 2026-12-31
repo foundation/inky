@@ -412,7 +412,11 @@ Dark mode styles are included automatically when you override any of these varia
 | `$dark-border-color` | `#444444` | Dark mode border color |
 | `$dark-link-color` | `#5ab5f7` | Dark mode link color |
 
-With the component styles only, the text around a component has the color of the email that holds it. A component that gets a dark background (container, wrapper, callout, alert, a card or a quote with a background) therefore sets the color of its own text to `$dark-font-color` and of its links to `$dark-link-color`, so the text can be read whatever that email does. A button keeps the color of its own text.
+With the component styles only, the text around a component has the color of the email that holds it. A component that gets a dark background (container, wrapper, callout, alert, a card or a quote with a background) therefore sets the color of its own text to `$dark-font-color` and of its links to `$dark-link-color`, so the text can be read whatever that email does.
+
+A button keeps the color of its text in dark mode: the rule `table.button a` sets it to `$button-color`. A hollow button gets `$dark-link-color`. A button whose text color comes from a class or a `style` of your own needs a dark rule of its own, or it gets `$button-color`.
+
+In your own styles, keep `:not()` to one simple selector, such as `a:not(.plain)`. Gmail does not read `a:not(table.button a)` or `a:not(.a, .b)`. It then drops the whole `<style>` block, so the email loses its phone rules too.
 
 ### The dark mode of Outlook
 
