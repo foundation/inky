@@ -22,7 +22,7 @@ brew install foundation/inky/inky
 npm install @foundation/inky@beta
 ```
 
-Inky 2 is in beta. npm keeps the newest beta under the tag `beta`, and a plain `npm install @foundation/inky` installs an older one.
+Inky 2 is in beta. npm keeps the newest beta under the tag `beta`, so `@beta` always installs it. Until 2.0 is final, a plain `npm install @foundation/inky` installs the newest beta too.
 
 The npm package is the Node.js library. It does not install the `inky` command; use Homebrew, Cargo or a direct download for that. See [Language Bindings](bindings.md#nodejs) for the API.
 

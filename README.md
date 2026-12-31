@@ -74,7 +74,7 @@ cargo install inky-cli --version "^2.0.0-beta"
 npm install @foundation/inky@beta
 ```
 
-Inky 2 is in beta, so Cargo and npm need the version named: a plain `cargo install inky-cli` finds no version, and a plain `npm install @foundation/inky` installs an older beta.
+Inky 2 is in beta, so Cargo needs the version named: a plain `cargo install inky-cli` finds no version. For npm, `@beta` is the newest beta.
 
 Scaffold a project, build it, and watch it while you write:
 

@@ -6,7 +6,7 @@ Inky turns simple HTML into email-safe table markup. This package is the Inky 2 
 npm install @foundation/inky@beta
 ```
 
-Inky 2 is in beta. npm keeps the newest beta under the tag `beta`, and a plain `npm install @foundation/inky` installs an older one.
+Inky 2 is in beta. npm keeps the newest beta under the tag `beta`, so `@beta` always installs it. Until 2.0 is final, a plain `npm install @foundation/inky` installs the newest beta too.
 
 ```js
 const inky = require("@foundation/inky");

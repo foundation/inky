@@ -26,7 +26,7 @@ For every function of the package, see [Language Bindings](bindings.md#nodejs).
 npm install @foundation/inky@beta
 ```
 
-Inky 2 is in beta. npm keeps the newest beta under the tag `beta`, and a plain `npm install @foundation/inky` installs an older one. So the command needs `@beta` until 2.0 is final.
+Inky 2 is in beta. npm keeps the newest beta under the tag `beta`, so `@beta` always installs it. Until 2.0 is final, a plain `npm install @foundation/inky` installs the newest beta too.
 
 The package is `@foundation/inky`, with the scope. The package `inky` without the scope is Inky 1.
 
