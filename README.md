@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/foundation/inky/develop/.github/assets/inky.png" alt="Inky the squid, the mascot of the framework" width="80" height="100">
+</p>
+
 # Inky
 
 **An email framework that turns simple HTML into the table markup mail clients need. By [Foundation](https://foundationcss.com).**
