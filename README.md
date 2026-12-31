@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/foundation/inky/develop/.github/assets/inky.png" alt="Inky the squid, the mascot of the framework" width="80" height="100">
-</p>
+<picture><img src="https://raw.githubusercontent.com/foundation/inky/develop/.github/assets/inky.png" alt="The Inky mascot: a pink squid with glasses" width="64"></picture>
 
 # Inky
 
