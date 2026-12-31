@@ -35,11 +35,7 @@ impl Entry<'_> {
         let file = at.file.name();
         let line = at.begin.line + 1;
         if !file.ends_with(ENTRY_FILENAME) {
-            let relative = file
-                .strip_prefix(EMBEDDED_ROOT)
-                .unwrap_or(file)
-                .trim_start_matches('/');
-            return Location::Framework(relative.to_string(), line);
+            return Location::Framework(framework_file(file), line);
         }
         if let Some((name, _)) = self.variables.get(line - 1) {
             return Location::Variable(name);
@@ -88,6 +84,17 @@ impl Entry<'_> {
         };
         format!("Sass {rule} in {place}: {message}")
     }
+}
+
+/// The name of a file of the framework as the docs have it:
+/// `settings/_settings.scss`. On Windows the compiler joins the path with
+/// backslashes.
+fn framework_file(name: &str) -> String {
+    let name = name.replace('\\', "/");
+    name.strip_prefix(EMBEDDED_ROOT)
+        .unwrap_or(&name)
+        .trim_start_matches('/')
+        .to_string()
 }
 
 /// The message, the line it is about with a mark under the place, and
@@ -155,7 +162,7 @@ impl grass::Logger for Notes<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::unquoted;
+    use super::{framework_file, unquoted};
 
     #[test]
     fn a_message_that_is_one_string_loses_its_quotes() {
@@ -163,5 +170,18 @@ mod tests {
         assert_eq!(unquoted("12px"), "12px");
         // Two strings are not one string.
         assert_eq!(unquoted("\"a\", \"b\""), "\"a\", \"b\"");
+    }
+
+    #[test]
+    fn a_file_of_the_framework_has_the_same_name_on_every_system() {
+        assert_eq!(
+            framework_file("/embedded/scss/settings/_settings.scss"),
+            "settings/_settings.scss"
+        );
+        // On Windows the compiler joins the path with backslashes.
+        assert_eq!(
+            framework_file(r"\embedded\scss\settings\_settings.scss"),
+            "settings/_settings.scss"
+        );
     }
 }
