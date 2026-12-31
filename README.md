@@ -1,10 +1,16 @@
 # Inky
 
-Inky is a complete email framework that converts simple HTML into complex, responsive email-ready HTML. It includes a templating engine, built-in responsive CSS, CSS inlining, validation, and a CLI toolchain.
+**An email framework that turns simple HTML into the table markup mail clients need. By [Foundation](https://foundationcss.com).**
 
-Written in Rust. Distributed as a CLI binary, WASM module, native shared library, and Rust crate — with official bindings for Node.js, PHP, Python, Ruby, and Go.
+> **Foundation for Emails users:** this repository is now Inky. Starting with v2, the framework, its stylesheet and its tools are one project under one name. Inky 1 continues on the [`master` branch](https://github.com/foundation/inky/tree/master), and `inky` on npm is version 1. The [migration guide](docs/migration.md) and `inky migrate` take a v1 template to v2.
 
-> Inky was formerly known as "Foundation for Emails." Starting with v2, everything is unified under the Inky brand.
+## Status
+
+Inky 2 is in beta. Tags, attributes and options can still change before `2.0.0`. The [changelog](CHANGELOG.md) names every change.
+
+## What Inky is
+
+Inky is a language for email, the engine that builds it, and the tools around both. It is written in Rust and runs as a CLI, a WASM module and a native library, with packages for Node.js, PHP, Python, Ruby and Go.
 
 Give Inky simple HTML like this:
 
@@ -36,7 +42,24 @@ And get email-ready HTML like this:
 </table>
 ```
 
-## Install
+- **One language for every mail client.** 31 components: a grid, buttons, callouts, cards, alerts, a hero, social links, video and more. You write `<button size="sm">`; Inky writes the tables.
+- **A whole build.** Layouts, includes, your own `<ink-*>` components, data merging, a stylesheet with variables, CSS inlining and a plain text version, in one command.
+- **Outlook is handled.** Bulletproof buttons and background images get VML, `--hybrid` writes `<div>` layout with ghost tables, and the dark mode rules cover Outlook too.
+- **It checks the email.** 33 validation rules: links, alt text, misspelled attributes and values, CSS and HTML that mail clients do not support, Gmail clipping, spam triggers. Each finding has a line, a column and a fix.
+- **It keeps your merge tags.** ERB, Jinja2, Handlebars and the tags of sending platforms pass through as written.
+- **The same engine in every language.** The CLI and the packages run the same Rust code, so a template builds the same way from the shell and from your application.
+- **One brand with Yeti.** Sizes are `xs`, `sm`, `md` and `lg`, colors are `primary`, `secondary`, `success`, `warning` and `alert`, and the default colors are those of [Yeti](https://www.foundationcss.com/yeti/), the Foundation framework for sites.
+- **Legible to agents and editors.** `inky components --json` and `inky rules --json` give the facts, each package ships an `AGENTS.md`, and `inky components --format html-data` gives an editor completion.
+
+## What Inky is not
+
+Not a service that sends email. Not a visual editor. Not a way to make flexbox, grid or web fonts work in a mail client that lacks them: Inky writes the tables and inline styles those clients need, and `inky validate` names what a client will not show.
+
+## Email client support
+
+Inky writes for the clients in the [compatibility table](docs/compatibility.md): Apple Mail, Gmail, Outlook for Windows with its Word engine, Outlook.com, Yahoo Mail and the phone apps. Where a client lacks a feature, the email falls back: the Gmail app for Android does not read media queries, so it shows the large layout.
+
+## Try it today
 
 ```bash
 # Homebrew
@@ -49,60 +72,35 @@ cargo install inky-cli
 npm install @foundation/inky
 ```
 
-## Quick Start
+Scaffold a project, build it, and watch it while you write:
 
 ```bash
-# Scaffold a new project
 inky init my-email
 cd my-email
-
-# Build
 inky build
-
-# Watch for changes
 inky watch
 ```
 
-## Library & Bindings
+`inky serve` shows the email in a browser and reloads it on every change. `inky validate` checks it.
 
-The full build pipeline (layouts, includes, data merge, framework CSS, component transform, CSS inlining) isn't CLI-only — it's available in-process to PHP, Python, Ruby, and Go via `build()`/`Build()`, producing byte-identical output to `inky build`. See [Language Bindings](docs/bindings.md).
+To build from your own code, see [Language Bindings](docs/bindings.md): `build()` runs the whole pipeline (layouts, includes, data merge, stylesheet, components, CSS inlining) in PHP, Python, Ruby, Go and Node.js.
 
-## What's New in v2
-
-- **Rust rewrite** — fast, single binary, cross-platform
-- **Modern syntax** — attributes over classes (`size="sm"` instead of `class="small"`)
-- **31 components** — layout, buttons, cards, alerts, hero sections, social links, video, and more
-- **CSS inlining** — built-in, enabled by default
-- **SCSS framework** — responsive email styles with per-template variable overrides
-- **Layouts & includes** — `<layout>`, `<include>`, custom `<ink-*>` components, and template variables
-- **Validation** — catches missing alt text, Gmail clipping risks, Outlook issues
-- **Data merging** — optional Jinja2-compatible data merge via MiniJinja (`--data data.json`)
-- **Hybrid output** — `--hybrid` mode emits `<div>` layout with Outlook MSO ghost table fallbacks
-- **Bulletproof buttons** — VML `<v:roundrect>` fallbacks for styled buttons in Outlook
-- **Live preview** — `inky serve` starts a local dev server with auto-reload
-- **Template friendly** — auto-preserves ERB, Jinja2, Handlebars, and other merge tag syntax
-- **Plain text generation** — auto-generate `.txt` multipart email version (`--plain-text`)
-- **Spam checker** — `inky spam-check` detects common spam triggers
-- **33 validation rules** — links, accessibility, misspelled attributes and values, CSS and HTML that email clients do not support, Gmail clipping, spam detection. Each finding has a line, a column and a fix
-- **Built for AI agents** — `inky components --json` and `inky rules --json` give the facts, every finding says how to fix it, and each package ships an `AGENTS.md`
-- **Parts of an email** — `--fragment` and `--components-css` build a block for a system that has its own layout
-- **Per-template data** — point `--data` at a directory to auto-pair JSON files with templates
-- **Migration tool** — `inky migrate` converts v1 syntax to v2 automatically
-- **Language bindings** — Node.js, PHP, Python, Ruby, Go
+For completion of the tags and attributes in VS Code, PhpStorm and WebStorm, see [Editor Completion](docs/getting-started.md#editor-completion).
 
 ## Documentation
 
-- **[Getting Started](docs/getting-started.md)** — Installation, CLI usage, first template
-- **[Component Reference](docs/components.md)** — All 31 components with examples
-- **[Style Reference](docs/styles.md)** — SCSS variables for colors, typography, layout, and more
-- **[Email Development Guide](docs/email-guide.md)** — CSS support, Outlook quirks, images, testing, and best practices
-- **[Email Client Compatibility](docs/compatibility.md)** — Support matrix across desktop, webmail, and mobile
-- **[Data Merging](docs/data-merging.md)** — Merge JSON data into templates
-- **[Hybrid Output](docs/hybrid-output.md)** — `<div>` layout with Outlook fallbacks
-- **[Migration Guide](docs/migration.md)** — Upgrading from v1 to v2
-- **[Guide for AI Agents](docs/agents.md)** — The rules for an agent that writes or edits templates
-- **[Language Bindings](docs/bindings.md)** — Node.js, PHP, Python, Ruby, Go
-- **[Troubleshooting](docs/troubleshooting.md)** — Common issues and how to fix them
+- **[Getting Started](docs/getting-started.md)**: Installation, CLI usage, first template
+- **[Component Reference](docs/components.md)**: All 31 components with examples
+- **[Style Reference](docs/styles.md)**: SCSS variables for colors, typography, layout, and more
+- **[Email Development Guide](docs/email-guide.md)**: CSS support, Outlook quirks, images, testing, and best practices
+- **[Email Client Compatibility](docs/compatibility.md)**: Support matrix across desktop, webmail, and mobile
+- **[Data Merging](docs/data-merging.md)**: Merge JSON data into templates
+- **[Hybrid Output](docs/hybrid-output.md)**: `<div>` layout with Outlook fallbacks
+- **[Migration Guide](docs/migration.md)**: Upgrading from v1 to v2
+- **[Guide for AI Agents](docs/agents.md)**: The rules for an agent that writes or edits templates
+- **[Language Bindings](docs/bindings.md)**: Node.js, PHP, Python, Ruby, Go
+- **[Troubleshooting](docs/troubleshooting.md)**: Common issues and how to fix them
+- **[Changelog](CHANGELOG.md)**: What each version changed
 
 ## Examples
 
@@ -114,7 +112,9 @@ The full build pipeline (layouts, includes, data merge, framework CSS, component
 | Ruby | [inky-example-ruby](https://github.com/foundation/inky-example-ruby) |
 | Go | [inky-example-go](https://github.com/foundation/inky-example-go) |
 
-## Building from Source
+## Contributing
+
+Bugs and proposals go to [Issues](https://github.com/foundation/inky/issues).
 
 ```bash
 git clone https://github.com/foundation/inky.git
@@ -128,14 +128,14 @@ cargo build -p inky-cli --release
 cargo test --workspace
 ```
 
-## Architecture
-
 | Crate | Purpose | Output |
 |-------|---------|--------|
-| `inky-core` | Core transformation engine | Rust library |
+| `inky-core` | The engine: components, stylesheet, build, validation | Rust library |
 | `inky-cli` | Command-line tool | `inky` binary |
-| `inky-wasm` | Browser/Node.js bindings (`inky` on npm) | `.wasm` module |
-| `inky-ffi` | PHP/Python/Ruby/Go bindings | `.so` / `.dylib` / `.dll` |
+| `inky-wasm` | Node.js package (`@foundation/inky` on npm) | `.wasm` module |
+| `inky-ffi` | PHP, Python, Ruby and Go packages | `.so` / `.dylib` / `.dll` |
+
+The component registry (`crates/inky-core/src/components/registry.rs`) is the one list of tags and attributes. Two scripts write what is made from it or copied: `bin/sync-docs.sh` writes the attribute tables of `docs/components.md`, and `bin/sync-agents.sh` copies `docs/agents.md` into each package.
 
 ## License
 
