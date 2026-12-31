@@ -29,6 +29,23 @@ All notable changes to the Inky project will be documented in this file.
   - In dark mode a callout, an alert and a code box with a color get the color mixed into `$dark-container-background`. They got the color made 30% darker, which is black for a dark color.
   - A secondary button gets darker when the pointer is on it, as the other buttons do (`$button-secondary-background-hover`). It got lighter.
 
+### Fixed
+
+- **A long word does not make the email wider than a small screen.** A long address, a license key or a long name in the text made the whole email as wide as the word, so a phone showed it with a sideways scroll: a cell of a table grows to hold its longest word. In a container, and in a column that has the whole width of a small screen, the word now breaks (`word-break: break-word`, in the rules for a small screen), in a paragraph and in a heading. An email with no grid, such as a card with the text straight in the container, gets it from the container. The note of 2.0.0-beta.14 that such a word breaks through `word-wrap: break-word` was wrong: that property breaks a word only in a cell that cannot grow.
+  - Words stay whole where cells share the width: in a `<data-table>`, a `<menu>`, the `<social>` links and columns that are side by side on a small screen (`sm` below 12). A cell that may break anywhere breaks plain words such as "Amount" to make room for its neighbor. A long value in one of these still widens the email: put it in a `<code-box>` or in a column of its own.
+  - Nothing changes on a large screen, where the columns share the width.
+  - Yahoo Mail and AOL take `word-break` out of an email, so they show a long word as before.
+- **Breaking: the `width` attribute of an `<img>` is its width in every mail client.** The stylesheet gave every image `width: auto`, and a width in the stylesheet wins over the attribute. So `<img width="36">` on a file of 72 pixels was 36 pixels wide in Outlook for Windows, which reads the attribute, and 72 everywhere else, and the rule `img-no-width` asked for an attribute that only Outlook followed. The stylesheet no longer sets a width. An `<image>` was right already: it writes its width as a style.
+  - An `<img>` with a `width` that is not the width of its file changes size outside Outlook. To keep the size of the file, take the attribute off, or write `style="width: auto"` on the image.
+  - An icon of a `<social-link>` is 24 pixels wide in every client, and the image of a `<card>` has the width of the card.
+  - On a small screen an image keeps its `width` too, and is narrower where the column is (`max-width: 100%`). Before, it got the width of its file there.
+- **Plain text has no stray spaces, and a block is a line of its own.** The text of `--plain-text`, `plain_text` and `toPlainText()` began with a space and had spaces at the ends of lines, lines of spaces alone, and the padding of the preheader as a run of spaces. Two cells of a table were one line, so the text after a preheader, an image, a quote or a button followed it on the same line.
+  - The content of a cell or a `<div>` starts on a line of its own. The preheader has an empty line after it.
+  - A `<blockquote>` of Inky is a quote, with `> ` before each line. It was plain text, because the component is a table.
+  - A button has an empty line before and after it.
+  - `&nbsp;` is a space, and a cell with nothing but spaces, such as a `<spacer>`, is no line.
+- **`transparent` is written as `transparent`.** The Sass compiler wrote it as `rgba(0,0,0,0)`: with `$container-background: transparent` on every container, and in the rules for a striped data table in dark mode. Outlook for Windows does not read `rgba()`.
+
 ## 2.0.0-beta.14
 
 ### Added

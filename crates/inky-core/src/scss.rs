@@ -382,7 +382,11 @@ fn compile(
         let css = grass::from_path(&entry_path, &options)
             .map_err(|e| InkyError::Scss(places.error(&e)))?;
         Ok(Compiled {
-            css: css.replace(" !important", "!important"),
+            css: css
+                .replace(" !important", "!important")
+                // The compiler writes `transparent` as a color with no
+                // opacity. Outlook for Windows does not read `rgba()`.
+                .replace("rgba(0,0,0,0)", "transparent"),
             notes: notes.into_said(),
         })
     })

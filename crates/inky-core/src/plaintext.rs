@@ -7,7 +7,7 @@ pub fn html_to_plain_text(html: &str) -> String {
     process_node(document.root_element().id(), &document, &mut ctx);
     let raw = ctx.output;
     let wrapped = word_wrap(&raw, 78);
-    collapse_blank_lines(&wrapped)
+    collapse_blank_lines(&trim_line_ends(&wrapped))
 }
 
 #[derive(Default)]
@@ -22,13 +22,25 @@ impl Context {
         self.output.push_str(s);
     }
 
+    /// Add text of the email. A space at the start of a line, or after
+    /// another space, is the space between two tags of the source: it is
+    /// not written.
+    fn push_text(&mut self, text: &str) {
+        let text = if self.output.is_empty() || self.output.ends_with(['\n', ' ']) {
+            text.trim_start_matches(' ')
+        } else {
+            text
+        };
+        self.output.push_str(text);
+    }
+
     fn ensure_blank_line(&mut self) {
-        let trimmed_end = self.output.trim_end_matches(' ');
-        if trimmed_end.is_empty() {
+        self.trim_spaces();
+        if self.output.is_empty() {
             return;
         }
-        if !trimmed_end.ends_with("\n\n") {
-            if trimmed_end.ends_with('\n') {
+        if !self.output.ends_with("\n\n") {
+            if self.output.ends_with('\n') {
                 self.output.push('\n');
             } else {
                 self.output.push_str("\n\n");
@@ -44,10 +56,38 @@ impl Context {
     }
 
     fn ensure_newline(&mut self) {
+        self.trim_spaces();
         if !self.output.is_empty() && !self.output.ends_with('\n') {
             self.output.push('\n');
         }
     }
+}
+
+/// The characters with no width that pad a preheader. They are not text.
+fn is_padding(c: char) -> bool {
+    matches!(c, '\u{34f}' | '\u{200b}' | '\u{200c}' | '\u{feff}')
+}
+
+fn has_class(el: &scraper::node::Element, name: &str) -> bool {
+    el.classes().any(|class| class == name)
+}
+
+/// A quote: each line of it starts with `> `.
+fn quote(node_id: ego_tree::NodeId, doc: &Html, ctx: &mut Context) {
+    ctx.ensure_blank_line();
+    let mut inner = Context::default();
+    process_children(node_id, doc, &mut inner);
+    for line in inner.output.trim().lines() {
+        ctx.push(&format!("> {}\n", line));
+    }
+    ctx.push("\n");
+}
+
+/// A block: it starts on a line of its own, and what follows it does too.
+fn block(node_id: ego_tree::NodeId, doc: &Html, ctx: &mut Context) {
+    ctx.ensure_newline();
+    process_children(node_id, doc, ctx);
+    ctx.ensure_newline();
 }
 
 fn process_node(node_id: ego_tree::NodeId, doc: &Html, ctx: &mut Context) {
@@ -58,18 +98,13 @@ fn process_node(node_id: ego_tree::NodeId, doc: &Html, ctx: &mut Context) {
                 ctx.push(text);
             } else {
                 // Collapse whitespace. The padding after a preheader is
-                // made of characters with no width: it is not text.
-                let visible = text.replace(['\u{34f}', '\u{200c}'], "");
-                let collapsed = if visible.chars().all(|c| c == '\u{a0}' || c.is_whitespace())
-                    && visible.contains('\u{a0}')
-                    && visible.len() != text.len()
-                {
-                    String::new()
-                } else {
-                    collapse_whitespace(&visible)
-                };
-                if !collapsed.is_empty() {
-                    ctx.push(&collapsed);
+                // made of characters with no width and of spaces that do
+                // not break: it is not text.
+                let padded = text.chars().any(is_padding);
+                let visible: String = text.chars().filter(|c| !is_padding(*c)).collect();
+                let collapsed = collapse_whitespace(&visible);
+                if !(padded && collapsed.trim().is_empty()) {
+                    ctx.push_text(&collapsed);
                 }
             }
         }
@@ -153,41 +188,37 @@ fn process_node(node_id: ego_tree::NodeId, doc: &Html, ctx: &mut Context) {
                     }
                     process_children(node_id, doc, ctx);
                 }
-                "blockquote" => {
-                    ctx.ensure_blank_line();
-                    let inner = {
-                        let mut inner_ctx = Context {
-                            ol_counter: Vec::new(),
-                            ..Default::default()
-                        };
-                        process_children(node_id, doc, &mut inner_ctx);
-                        inner_ctx.output
-                    };
-                    for line in inner.trim().lines() {
-                        ctx.push(&format!("> {}\n", line));
-                    }
-                    ctx.push("\n");
-                }
+                "blockquote" => quote(node_id, doc, ctx),
                 "pre" | "code" => {
                     let was_pre = ctx.in_pre;
                     ctx.in_pre = true;
                     process_children(node_id, doc, ctx);
                     ctx.in_pre = was_pre;
                 }
-                "table" if el.classes().any(|class| class == "data-table") => {
+                // The `<blockquote>` and the `<button>` of Inky are tables.
+                "table" if has_class(el, "blockquote") => quote(node_id, doc, ctx),
+                "table" if has_class(el, "button") => {
+                    ctx.ensure_blank_line();
+                    process_children(node_id, doc, ctx);
+                    ctx.ensure_blank_line();
+                }
+                "div" if has_class(el, "preheader") => {
+                    block(node_id, doc, ctx);
+                    ctx.ensure_blank_line();
+                }
+                "table" if has_class(el, "data-table") => {
                     // A table of data: a line for each row.
                     ctx.trim_spaces();
                     ctx.ensure_blank_line();
                     data_table_rows(node_id, doc, ctx);
                     ctx.ensure_blank_line();
                 }
-                "table" => {
-                    // For Inky structural tables, just extract content
-                    process_children(node_id, doc, ctx);
-                }
-                "div" | "td" | "th" | "tr" | "tbody" | "thead" | "tfoot" | "span" | "center"
-                | "section" | "article" | "main" | "header" | "footer" | "nav" | "aside"
-                | "figure" | "figcaption" | "details" | "summary" | "html" | "body" => {
+                // The tables of the layout: the content of a cell is a
+                // block, so that two cells are not one line.
+                "table" | "td" | "th" | "div" | "center" | "section" | "article" | "main"
+                | "header" | "footer" | "nav" | "aside" | "figure" | "figcaption" | "details"
+                | "summary" => block(node_id, doc, ctx),
+                "tr" | "tbody" | "thead" | "tfoot" | "span" | "html" | "body" => {
                     process_children(node_id, doc, ctx);
                 }
                 _ => {
@@ -264,11 +295,13 @@ fn extract_text_inner(node_id: ego_tree::NodeId, doc: &Html, out: &mut String) {
     }
 }
 
+/// One space for each run of white space. A space that does not break
+/// (`&nbsp;`) is a space here: plain text has no such thing.
 fn collapse_whitespace(s: &str) -> String {
     let mut result = String::with_capacity(s.len());
     let mut last_was_ws = false;
     for ch in s.chars() {
-        if ch.is_ascii_whitespace() {
+        if ch.is_ascii_whitespace() || ch == '\u{a0}' {
             if !last_was_ws {
                 result.push(' ');
                 last_was_ws = true;
@@ -357,6 +390,15 @@ fn is_url(s: &str) -> bool {
         || (s.starts_with('(') && (s.contains("http://") || s.contains("https://")))
 }
 
+/// Take the spaces off the end of each line. A line of spaces alone is then
+/// an empty line.
+fn trim_line_ends(text: &str) -> String {
+    text.split('\n')
+        .map(|line| line.trim_end_matches(' '))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Collapse runs of more than 2 consecutive newlines down to 2.
 fn collapse_blank_lines(text: &str) -> String {
     let mut result = String::with_capacity(text.len());
@@ -374,8 +416,9 @@ fn collapse_blank_lines(text: &str) -> String {
         }
     }
 
-    // Trim trailing whitespace
-    let trimmed = result.trim_end();
+    // No empty line before the first line, and nothing after the last. The
+    // first line keeps its indent: it can be an item of a list.
+    let trimmed = result.trim_start_matches('\n').trim_end();
     if trimmed.is_empty() {
         String::new()
     } else {
@@ -562,6 +605,67 @@ mod tests {
             html_to_plain_text(html).trim(),
             "Your order\n\nItem | Qty | Price\nWidget | 2 | $8.00\nShipping | Track (https://example.com/track)\n\nThanks"
         );
+    }
+
+    #[test]
+    fn a_line_has_no_space_at_its_start_or_end() {
+        // The space between two tags of the source is not text.
+        let html = "<body>\n  <table><tr><td>\n    <p>  One  </p>\n    <span> Two </span>\n  </td></tr></table>\n</body>";
+        assert_eq!(html_to_plain_text(html), "One\n\nTwo\n");
+    }
+
+    #[test]
+    fn two_cells_are_two_lines() {
+        let html = "<table><tr><td>Left</td><td>Right</td></tr></table><div>Below</div>";
+        assert_eq!(html_to_plain_text(html), "Left\nRight\nBelow\n");
+    }
+
+    #[test]
+    fn the_padding_of_a_preheader_is_not_text() {
+        let pad = "\u{34f}\u{200c}\u{a0}".repeat(40);
+        let html = format!(
+            r#"<div class="preheader">Your key is inside.</div><div>{pad}</div><table><tr><td>Hello</td></tr></table>"#
+        );
+        assert_eq!(html_to_plain_text(&html), "Your key is inside.\n\nHello\n");
+    }
+
+    #[test]
+    fn a_cell_with_a_space_alone_is_no_line() {
+        // A spacer is a cell with `&nbsp;` in it.
+        let html = "<p>Above</p><table><tr><td>\u{a0}</td></tr></table><p>Below</p>";
+        assert_eq!(html_to_plain_text(html), "Above\n\nBelow\n");
+    }
+
+    #[test]
+    fn a_space_that_does_not_break_is_a_space() {
+        assert_eq!(html_to_plain_text("<p>10\u{a0}km</p>"), "10 km\n");
+    }
+
+    #[test]
+    fn the_quote_of_inky_is_a_quote() {
+        let html = r#"<p>She said:</p><table class="blockquote"><tr><td class="blockquote-inner">Great.<br>Really.</td></tr></table><p>After</p>"#;
+        assert_eq!(
+            html_to_plain_text(html),
+            "She said:\n\n> Great.\n> Really.\n\nAfter\n"
+        );
+    }
+
+    #[test]
+    fn a_button_is_a_line_of_its_own() {
+        let html = r#"<table class="blockquote"><tr><td>Quote</td></tr></table>
+            <table class="button"><tr><td>
+              <table><tr><td><a href="https://example.com/go">Go there</a></td></tr></table>
+            </td></tr></table>
+            Text after"#;
+        assert_eq!(
+            html_to_plain_text(html),
+            "> Quote\n\nGo there (https://example.com/go)\n\nText after\n"
+        );
+    }
+
+    #[test]
+    fn a_list_at_the_start_keeps_its_indent() {
+        assert_eq!(html_to_plain_text("<ul><li>One</li></ul>"), "  * One\n");
     }
 
     #[test]

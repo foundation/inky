@@ -2144,3 +2144,108 @@ fn a_dark_theme_color_does_not_give_a_black_box_in_dark_mode() {
     let rule = dark_callout_rule(&darkest, "success");
     assert!(!rule.contains("#000") && !rule.contains("black"), "{rule}");
 }
+
+// --- A long word, the width of an image, `transparent` ---
+
+/// The rules of the stylesheet for a small screen.
+fn small_screen_rules(css: &str) -> &str {
+    let start = css
+        .find("@media only screen and (max-width:")
+        .expect("the rules for a small screen");
+    &css[start..]
+}
+
+/// The declarations of the first rule with the given selector.
+fn rule<'a>(css: &'a str, selector: &str) -> &'a str {
+    let open = format!("{selector}{{");
+    let start = css
+        .find(&open)
+        .unwrap_or_else(|| panic!("no rule {selector}"))
+        + open.len();
+    &css[start..start + css[start..].find('}').unwrap()]
+}
+
+#[test]
+fn a_long_word_breaks_in_a_column_that_has_the_whole_small_screen() {
+    // A cell of a table grows to hold its longest word, so a long address
+    // made the email wider than the screen of a phone.
+    for mode in [FrameworkCss::Full, FrameworkCss::Components] {
+        let css = css(mode, &[]).unwrap();
+        let small = small_screen_rules(&css);
+        assert!(
+            rule(small, "td.small-12,th.small-12").contains("word-break:break-word!important"),
+            "{small}"
+        );
+        // An email with no grid has no column: the cell of its container
+        // has the whole width.
+        assert_eq!(
+            rule(small, "td.container-inner"),
+            "word-break:break-word!important"
+        );
+        // Columns that share the width keep their words whole, and so do
+        // the cells of a data table, a menu and the social links.
+        for share in 1..12 {
+            let columns = rule(small, &format!("td.small-{share},th.small-{share}"));
+            assert!(columns.contains("word-break:normal!important"), "{columns}");
+        }
+        assert_eq!(
+            rule(small, "table.data-table,table.menu,table.social"),
+            "word-break:normal!important"
+        );
+        // On a large screen the columns share the width: nothing breaks a
+        // plain word there.
+        let large = &css[..css.len() - small.len()];
+        assert!(!large.contains("overflow-wrap:anywhere;word-break:break-word}td"));
+        assert!(
+            rule(large, "td,th").starts_with("word-wrap:break-word;"),
+            "{}",
+            rule(large, "td,th")
+        );
+    }
+}
+
+#[test]
+fn the_width_attribute_of_an_image_is_its_width_in_every_mail_client() {
+    // A width in the stylesheet wins over the attribute. With `width: auto`
+    // an image was the size of its file everywhere but in Outlook for
+    // Windows, which reads the attribute.
+    let html = build(
+        r#"<container><row><column><img class="logo" src="https://example.com/logo.png" alt="Example" width="36" height="36"></column></row></container>"#,
+        PipelineOptions::default(),
+    );
+    let style = style_of(&html, "logo");
+    assert!(!style.contains("width:auto"), "{style}");
+    assert!(style.contains("max-width:100%"), "{style}");
+    assert!(style.contains("height:auto"), "{style}");
+    assert!(html.contains(r#"width="36""#), "{html}");
+
+    let css = css(FrameworkCss::Full, &[]).unwrap();
+    assert!(
+        !rule(&css, "img").contains("width:auto"),
+        "{}",
+        rule(&css, "img")
+    );
+    assert_eq!(
+        rule(small_screen_rules(&css), "table.body img"),
+        "height:auto"
+    );
+}
+
+#[test]
+fn transparent_is_written_as_the_keyword() {
+    // The Sass compiler writes `transparent` as `rgba(0,0,0,0)`, and
+    // Outlook for Windows does not read `rgba()`.
+    let css = css(
+        FrameworkCss::Full,
+        &[("container-background", "transparent")],
+    )
+    .unwrap();
+    assert!(!css.contains("rgba(0,0,0,0)"), "{css}");
+    assert!(
+        rule(&css, "table.container").contains("background:transparent"),
+        "{}",
+        rule(&css, "table.container")
+    );
+    let default = self::css(FrameworkCss::Full, &[]).unwrap();
+    assert!(!default.contains("rgba(0,0,0,0)"));
+}

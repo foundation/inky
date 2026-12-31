@@ -127,6 +127,8 @@ Outlook on high-DPI displays can scale images unexpectedly. Always set explicit 
 ```
 Explicit `width` and `height` prevent layout shifts and Outlook scaling issues.
 
+The `width` is the width the image has in every mail client, for an `<image>` and for a plain `<img>`. The height follows the shape of the file. Where the screen or the column is narrower than the `width`, the image is as wide as the column.
+
 ### Always include alt text
 Alt text displays when images are blocked (many corporate email clients block images by default). Inky's validator catches missing `alt` attributes.
 
@@ -236,6 +238,14 @@ Inky uses a **desktop-first** approach: the base layout is for large screens, an
 - Font sizes can be adjusted with responsive classes.
 - `<spacer>` supports responsive heights: `<spacer sm="10" lg="20">`.
 - Visibility classes show/hide content per breakpoint (see below).
+- A word that is too long for the screen breaks: a long address, a key, a long name. Without this, one such word makes the whole email wider than the screen.
+
+### Long words
+A cell of a table grows to hold its longest word. On a small screen Inky stops that in a `<container>` and in every column that has the whole width, with `word-break: break-word`, so the word breaks and the email keeps the width of the screen.
+
+Words stay whole where cells share the width: in a `<data-table>`, a `<menu>`, the `<social>` links and columns that stay side by side on a small screen (`sm="6"`). A cell that may break anywhere breaks plain words such as "Amount" to make room for its neighbor. So put a long value, such as a license key or an address, in a `<code-box>` or in a column of its own, not in a table of data.
+
+On a large screen the columns share the width, so a cell still grows to hold a long word. Yahoo Mail and AOL take `word-break` out of an email; there a long word is as on a large screen.
 
 ### Visibility classes
 

@@ -44,10 +44,12 @@
   line-height: 100%!important;
 }
 
+// No `width` here: a width in the stylesheet wins over the `width` attribute,
+// so `<img width="36">` was 36 pixels in Outlook for Windows, which reads
+// the attribute, and the size of the file everywhere else.
 img {
   outline: none;
   text-decoration: none;
-  width: auto;
   max-width: 100%;
   clear: both;
   display: block;
@@ -67,8 +69,11 @@ table {
 }
 
 td, th {
-  // A word that is too long for its cell breaks. Text gets no hyphens:
-  // `hyphens: auto` broke plain words in an email that names its language.
+  // A word breaks when its cell cannot grow. A cell of a table grows to
+  // hold its longest word, so this alone does not keep a very long word
+  // inside the email: the rules for a small screen do that (media-query).
+  // Text gets no hyphens: `hyphens: auto` broke plain words in an email
+  // that names its language.
   word-wrap: break-word;
   border-collapse: collapse!important;
   box-sizing: border-box;
