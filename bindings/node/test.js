@@ -314,7 +314,7 @@ console.log("components:");
 
 {
   const byName = Object.fromEntries(variables().map(v => [v.name, v]));
-  assert("lists the variables", byName["primary-color"].default === "#1a73b5" && byName["primary-color"].group === "Global");
+  assert("lists the variables", byName["primary-color"].default === "#006bbb" && byName["primary-color"].group === "Global");
   assert("says what a dark variable colors", byName["dark-font-color"].description === "The color of text.");
 }
 

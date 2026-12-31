@@ -691,9 +691,9 @@ mod tests {
             css.contains("#ff0000") || css.contains("red"),
             "Should use overridden primary color"
         );
-        // Default primary is #1a73b5 — make sure it's NOT in the output
+        // Default primary is #006bbb — make sure it's NOT in the output
         assert!(
-            !css.contains("#1a73b5"),
+            !css.contains("#006bbb"),
             "Should not contain default primary color"
         );
     }

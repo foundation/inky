@@ -219,7 +219,7 @@ static RULES: &[Rule] = &[
         "invalid-color",
         Warning,
         "A color attribute of a component has a value that is not a CSS color, so no client shows the color.",
-        "Use a CSS color such as #1a73b5 or rgb(26, 115, 181).",
+        "Use a CSS color such as #006bbb or rgb(0, 107, 187).",
         source::check_invalid_color,
     ),
     source_rule(

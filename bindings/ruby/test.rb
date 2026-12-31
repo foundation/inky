@@ -209,7 +209,7 @@ by_id = Inky.rules.to_h { |r| [r[:id], r] }
 assert_true "lists the rules", by_id["missing-alt"][:severity] == "warning"
 
 by_name = Inky.variables.to_h { |v| [v[:name], v] }
-assert_true "lists the variables", by_name["primary-color"][:default] == "#1a73b5" && by_name["primary-color"][:group] == "Global"
+assert_true "lists the variables", by_name["primary-color"][:default] == "#006bbb" && by_name["primary-color"][:group] == "Global"
 assert_true "says what a dark variable colors", by_name["dark-font-color"][:description] == "The color of text."
 
 badge = '<p>Hello <badge color="#136933">ok</badge></p>'

@@ -87,7 +87,7 @@ An option that is not valid raises `InvalidArgumentException` (PHP), `Error` (No
 
 `rules()` returns one entry for each validation rule: `id`, `severity`, `stage` (`"source"` or `"output"`), `summary`, `fix` and `whole_email` (`true` for a rule that `fragment` skips).
 
-`variables()` returns one entry for each variable of the stylesheet, in the order of the stylesheet: `name` (without the `$`), `default`, `group` (`"Global"`, `"Button"`, `"Dark mode"`) and, for some, a `description`. A `default` is a value such as `#1a73b5`, or an expression that names other variables, such as `$light-gray`. In an attribute entry of `components()`, `value` is `"color"` for an attribute that takes a CSS color.
+`variables()` returns one entry for each variable of the stylesheet, in the order of the stylesheet: `name` (without the `$`), `default`, `group` (`"Global"`, `"Button"`, `"Dark mode"`) and, for some, a `description`. A `default` is a value such as `#006bbb`, or an expression that names other variables, such as `$light-gray`. In an attribute entry of `components()`, `value` is `"color"` for an attribute that takes a CSS color.
 
 Use them to show a reference in your own tool, to check a tag name before you write it, or to give an AI agent the facts in place of a guess.
 
@@ -194,7 +194,7 @@ const partial = inky.validate(html, { fragment: true, disable: ["insecure-link"]
 // The component reference, the rules, and the components a template uses
 const components = inky.components();
 const rules = inky.rules();
-const variables = inky.variables();   // [{ name: "primary-color", default: "#1a73b5", group: "Global" }, ...]
+const variables = inky.variables();   // [{ name: "primary-color", default: "#006bbb", group: "Global" }, ...]
 const used = inky.componentsUsed('<callout>Hi</callout><blockquote>Q</blockquote>');
 // [{ tag: "callout", count: 1, html_element: false },
 //  { tag: "blockquote", count: 1, html_element: true }]
@@ -368,7 +368,7 @@ $diagnostics = Inky::validate($html, ['fragment' => true, 'disable' => ['insecur
 // The component reference and the rules
 $components = Inky::components();
 $rules = Inky::rules();
-$variables = Inky::variables();   // [['name' => 'primary-color', 'default' => '#1a73b5', 'group' => 'Global'], ...]
+$variables = Inky::variables();   // [['name' => 'primary-color', 'default' => '#006bbb', 'group' => 'Global'], ...]
 
 // Version
 echo Inky::version(); // "2.0.0"
@@ -470,7 +470,7 @@ diagnostics = inky.validate(html, fragment=True, disable=["insecure-link"])
 # The component reference and the rules
 components = inky.components()
 rules = inky.rules()
-variables = inky.variables()   # [{"name": "primary-color", "default": "#1a73b5", "group": "Global"}, ...]
+variables = inky.variables()   # [{"name": "primary-color", "default": "#006bbb", "group": "Global"}, ...]
 
 # Version
 print(inky.version())  # "2.0.0"
@@ -579,7 +579,7 @@ diagnostics = Inky.validate(html, fragment: true, disable: ["insecure-link"])
 # The component reference and the rules
 components = Inky.components
 rules = Inky.rules
-variables = Inky.variables   # [{ name: "primary-color", default: "#1a73b5", group: "Global" }, ...]
+variables = Inky.variables   # [{ name: "primary-color", default: "#006bbb", group: "Global" }, ...]
 
 # Version
 puts Inky.version  # "2.0.0"

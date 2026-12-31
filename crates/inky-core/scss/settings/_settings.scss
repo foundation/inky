@@ -22,11 +22,11 @@
 // Rules for the page itself (html, body) and for plain text elements.
 // The components-only stylesheet turns them off.
 $inky-page-styles: true !default;
-$primary-color: #1a73b5 !default;
-$secondary-color: #777777 !default;
-$success-color: #3adb76 !default;
-$warning-color: #ffae00 !default;
-$alert-color: #ec5840 !default;
+$primary-color: #006bbb !default;
+$secondary-color: #7750b1 !default;
+$success-color: #1b7e2a !default;
+$warning-color: #955b00 !default;
+$alert-color: #af3c3a !default;
 $light-gray: #f3f3f3 !default;
 $medium-gray: #cacaca !default;
 $dark-gray: #8a8a8a !default;
@@ -144,11 +144,11 @@ $callout-padding-small: $callout-padding !default;
 $callout-radius: 0 !default;
 $callout-margin-bottom: $global-margin !default;
 $callout-border: 1px solid color.adjust($callout-background, $lightness: -20%) !default;
-$callout-border-primary: 1px solid color.adjust($primary-color, $lightness: -20%) !default;
-$callout-border-secondary: 1px solid color.adjust($secondary-color, $lightness: -20%) !default;
-$callout-border-success: 1px solid color.adjust($success-color, $lightness: -20%) !default;
-$callout-border-warning: 1px solid color.adjust($warning-color, $lightness: -20%) !default;
-$callout-border-alert: 1px solid color.adjust($alert-color, $lightness: -20%) !default;
+$callout-border-primary: 1px solid $primary-color !default;
+$callout-border-secondary: 1px solid $secondary-color !default;
+$callout-border-success: 1px solid $success-color !default;
+$callout-border-warning: 1px solid $warning-color !default;
+$callout-border-alert: 1px solid $alert-color !default;
 
 // 7. Menu
 // -------

@@ -29,6 +29,13 @@ $dark-link-color: #5ab5f7 !default;
 // rules out and keeps the others.
 $dark-mode-outlook: true !default;
 
+// The dark background of a callout, an alert or a code box with a color:
+// the color mixed into the background of the container. Whatever the
+// color is, bright or dark, the result is dark enough for light text.
+@function inky-dark-tint($color) {
+  @return color.mix($color, $dark-container-background, 40%);
+}
+
 // Color scheme meta support
 // Add these meta tags to your <head> for client support:
 //   <meta name="color-scheme" content="light dark">
@@ -163,23 +170,23 @@ $dark-mode-outlook: true !default;
   }
 
   th.callout-inner.primary {
-    background-color: color.adjust($primary-color, $lightness: -30%)!important;
+    background-color: inky-dark-tint($primary-color)!important;
   }
 
   th.callout-inner.secondary {
-    background-color: color.adjust($secondary-color, $lightness: -30%)!important;
+    background-color: inky-dark-tint($secondary-color)!important;
   }
 
   th.callout-inner.success {
-    background-color: color.adjust($success-color, $lightness: -30%)!important;
+    background-color: inky-dark-tint($success-color)!important;
   }
 
   th.callout-inner.warning {
-    background-color: color.adjust($warning-color, $lightness: -30%)!important;
+    background-color: inky-dark-tint($warning-color)!important;
   }
 
   th.callout-inner.alert {
-    background-color: color.adjust($alert-color, $lightness: -30%)!important;
+    background-color: inky-dark-tint($alert-color)!important;
   }
 
   // Blockquotes
@@ -198,31 +205,31 @@ $dark-mode-outlook: true !default;
 
   // Alerts
   td.alert-inner {
-    background-color: color.adjust($alert-box-info, $lightness: -30%)!important;
+    background-color: inky-dark-tint($alert-box-info)!important;
     color: $dark-font-color!important;
   }
 
   table.alert-success td.alert-inner {
-    background-color: color.adjust($alert-box-success, $lightness: -30%)!important;
+    background-color: inky-dark-tint($alert-box-success)!important;
   }
 
   table.alert-warning td.alert-inner {
-    background-color: color.adjust($alert-box-warning, $lightness: -30%)!important;
+    background-color: inky-dark-tint($alert-box-warning)!important;
   }
 
   table.alert-error td.alert-inner {
-    background-color: color.adjust($alert-box-error, $lightness: -30%)!important;
+    background-color: inky-dark-tint($alert-box-error)!important;
   }
 
   // Code boxes
   td.code-box-inner {
-    background-color: color.adjust($primary-color, $lightness: -30%)!important;
+    background-color: inky-dark-tint($primary-color)!important;
     color: $dark-font-color!important;
   }
 
   @each $name, $color in (secondary: $secondary-color, success: $success-color, warning: $warning-color, alert: $alert-color) {
     td.code-box-inner.#{$name} {
-      background-color: color.adjust($color, $lightness: -30%)!important;
+      background-color: inky-dark-tint($color)!important;
     }
   }
 

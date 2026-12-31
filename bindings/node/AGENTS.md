@@ -96,7 +96,7 @@ Round corners of a button are a theme variable, not an attribute: `$button-radiu
 
 When the Sass has an error, the build fails and names the line as you wrote it ("line 3 of the SCSS block"). `@warn` and `@debug` in the Sass are warnings of the build.
 
-A color attribute of a component (`color`, `text-color`, `bg-color`, `background`) takes a CSS color such as `#1a73b5`, not a name such as `success`. The names are for `<callout color="success">`, `<button color="alert">` and `<alert type="warning">`.
+A color attribute of a component (`color`, `text-color`, `bg-color`, `background`) takes a CSS color such as `#006bbb`, not a name such as `success`. The names are for `<callout color="success">`, `<button color="alert">` and `<alert type="warning">`.
 
 ## CSS and HTML of your own
 

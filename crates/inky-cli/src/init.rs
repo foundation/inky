@@ -162,7 +162,7 @@ const LAYOUT_DEFAULT: &str = r#"<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Tra
   <link rel="stylesheet" href="../styles/theme.scss">
   <!-- You can also use inline SCSS overrides instead of a linked file:
   <style type="text/scss">
-  $primary-color: #1a73b5;
+  $primary-color: #006bbb;
   $body-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   $global-width: 580px;
   $body-background: #f3f3f3;
@@ -185,11 +185,11 @@ const STYLES_THEME: &str = r#"// Inky Theme
 // See all available variables: https://github.com/foundation/inky/blob/develop/docs/styles.md
 
 // Colors
-// $primary-color: #1a73b5;
-// $secondary-color: #777777;
-// $success-color: #3adb76;
-// $warning-color: #ffae00;
-// $alert-color: #ec5840;
+// $primary-color: #006bbb;
+// $secondary-color: #7750b1;
+// $success-color: #1b7e2a;
+// $warning-color: #955b00;
+// $alert-color: #af3c3a;
 
 // Layout
 // $global-width: 580px;

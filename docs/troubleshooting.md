@@ -60,7 +60,7 @@ You can also override SCSS variables to disable components you don't use, reduci
 ```scss
 @use "sass:color";
 
-$brand: #1a73b5;
+$brand: #006bbb;
 
 // Error: No argument named $space.
 $hover: color.adjust($brand, $lightness: -10%, $space: oklch);
@@ -75,7 +75,7 @@ $wide: color.to-space($brand, oklch);
 ```scss
 @use "sass:color";
 
-$brand: #1a73b5;
+$brand: #006bbb;
 
 $hover: color.adjust($brand, $lightness: -10%);
 $hover: color.scale($brand, $lightness: -15%);

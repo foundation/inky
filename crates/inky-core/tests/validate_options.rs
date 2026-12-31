@@ -392,7 +392,7 @@ fn a_color_attribute_that_is_not_a_color_is_reported() {
     );
     assert_eq!(
         badge.fix.as_deref(),
-        Some("Use a CSS color such as #1a73b5 or rgb(26, 115, 181).")
+        Some("Use a CSS color such as #006bbb or rgb(0, 107, 187).")
     );
     let mut lines: Vec<_> = found.iter().map(|d| d.line).collect();
     lines.sort();
@@ -404,14 +404,14 @@ fn every_form_of_a_css_color_is_accepted() {
     let colors = [
         "#fff",
         "#FFFA",
-        "#1a73b5",
-        "#1a73b580",
+        "#006bbb",
+        "#006bbb80",
         "red",
         "RebeccaPurple",
         "transparent",
         "currentColor",
         "inherit",
-        "rgb(26, 115, 181)",
+        "rgb(0, 107, 187)",
         "rgba(0,0,0,.5)",
         "hsl(210 75% 40%)",
         "oklch(60% 0.15 250)",

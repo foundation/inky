@@ -439,13 +439,13 @@ assert_exit "rules: unknown rule exits 1" "$?" 1
 
 OUTPUT=$($INKY variables 2>&1)
 assert_contains "variables: lists a variable" "$OUTPUT" "primary-color"
-assert_contains "variables: shows the default" "$OUTPUT" "#1a73b5"
+assert_contains "variables: shows the default" "$OUTPUT" "#006bbb"
 assert_contains "variables: shows the group" "$OUTPUT" "Dark mode"
 OUTPUT=$($INKY variables dark-font-color 2>&1)
 assert_contains "variables <name>: says what it colors" "$OUTPUT" "The color of text."
 assert_not_contains "variables <name>: shows that one only" "$OUTPUT" "primary-color"
 OUTPUT=$($INKY variables '$primary-color' --json 2>/dev/null)
-assert_contains "variables --json: has the default" "$OUTPUT" '"default": "#1a73b5"'
+assert_contains "variables --json: has the default" "$OUTPUT" '"default": "#006bbb"'
 OUTPUT=$($INKY variables primary-colour 2>&1)
 assert_exit "variables: unknown variable exits 1" "$?" 1
 assert_contains "variables: the nearest name is suggested" "$OUTPUT" "primary-color"

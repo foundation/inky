@@ -100,13 +100,23 @@ Two options are for a host that puts the result into a page of its own.
 
 ## Global
 
+The five colors of the theme are the default colors of [Yeti](https://www.foundationcss.com/yeti/), so an email and a page look alike. White text on each has a contrast of 4.5:1 or more. Up to 2.0.0-beta.14 the colors were brighter. To keep those:
+
+```scss
+$primary-color: #1a73b5;
+$secondary-color: #777777;
+$success-color: #3adb76;
+$warning-color: #ffae00;
+$alert-color: #ec5840;
+```
+
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `$primary-color` | `#1a73b5` | Primary brand color (buttons, links, accents) |
-| `$secondary-color` | `#777777` | Secondary color |
-| `$success-color` | `#3adb76` | Success state color |
-| `$warning-color` | `#ffae00` | Warning state color |
-| `$alert-color` | `#ec5840` | Alert/error state color |
+| `$primary-color` | `#006bbb` | Primary brand color (buttons, links, accents) |
+| `$secondary-color` | `#7750b1` | Secondary color |
+| `$success-color` | `#1b7e2a` | Success state color |
+| `$warning-color` | `#955b00` | Warning state color |
+| `$alert-color` | `#af3c3a` | Alert/error state color |
 | `$light-gray` | `#f3f3f3` | Light gray |
 | `$medium-gray` | `#cacaca` | Medium gray |
 | `$dark-gray` | `#8a8a8a` | Dark gray |
@@ -262,7 +272,7 @@ $button-font-size: (
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `$button-background-hover` | 10% darker than primary | Primary button hover |
-| `$button-secondary-background-hover` | 10% lighter than secondary | Secondary button hover |
+| `$button-secondary-background-hover` | 10% darker than secondary | Secondary button hover |
 | `$button-success-background-hover` | 10% darker than success | Success button hover |
 | `$button-alert-background-hover` | 10% darker than alert | Alert button hover |
 | `$button-warning-background-hover` | 10% darker than warning | Warning button hover |
@@ -278,11 +288,11 @@ $button-font-size: (
 | `$callout-radius` | `0` | Corner radius. `0` is square |
 | `$callout-margin-bottom` | `$global-margin` | Space below callouts |
 | `$callout-border` | `1px solid (darkened background)` | Default callout border |
-| `$callout-border-primary` | `1px solid (darkened primary)` | Primary callout border |
-| `$callout-border-secondary` | `1px solid (darkened secondary)` | Secondary callout border |
-| `$callout-border-success` | `1px solid (darkened success)` | Success callout border |
-| `$callout-border-warning` | `1px solid (darkened warning)` | Warning callout border |
-| `$callout-border-alert` | `1px solid (darkened alert)` | Alert callout border |
+| `$callout-border-primary` | `1px solid $primary-color` | Primary callout border |
+| `$callout-border-secondary` | `1px solid $secondary-color` | Secondary callout border |
+| `$callout-border-success` | `1px solid $success-color` | Success callout border |
+| `$callout-border-warning` | `1px solid $warning-color` | Warning callout border |
+| `$callout-border-alert` | `1px solid $alert-color` | Alert callout border |
 
 ## Dividers
 
@@ -400,6 +410,8 @@ The space below a data table is the `spacing` attribute of the component.
 ## Dark Mode
 
 Dark mode styles are included automatically when you override any of these variables. They cover blockquotes, alerts, cards, badges, code boxes and data tables too. The build pipeline injects `<meta name="color-scheme">` tags when dark mode styles are detected.
+
+A callout, an alert or a code box with a color gets a dark background of that color: the color mixed into `$dark-container-background`, two parts in five. The text on it is `$dark-font-color`.
 
 | Variable | Default | Description |
 |----------|---------|-------------|

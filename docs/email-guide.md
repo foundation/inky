@@ -136,7 +136,7 @@ When images are blocked, you can make alt text more visually appealing by adding
 ```html
 <img src="hero.jpg" alt="Spring Collection"
   width="600" height="200"
-  style="font-size: 24px; font-family: Georgia, serif; font-weight: bold; color: #1a73b5;" />
+  style="font-size: 24px; font-family: Georgia, serif; font-weight: bold; color: #006bbb;" />
 ```
 
 This way, even with images blocked, readers see styled text rather than plain alt text.

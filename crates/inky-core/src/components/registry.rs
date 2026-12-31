@@ -395,7 +395,7 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             ),
             attr_default(
                 "bg-color",
-                "#1a73b5",
+                "#006bbb",
                 "Background color of a bulletproof button.",
             )
             .color(),

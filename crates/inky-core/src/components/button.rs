@@ -127,7 +127,7 @@ fn make_bulletproof_button(
         .unwrap_or_else(|| "0".to_string());
     let bg_color = el
         .css_attr("bg-color")
-        .unwrap_or_else(|| "#1a73b5".to_string());
+        .unwrap_or_else(|| "#006bbb".to_string());
     let text_color = el
         .css_attr("text-color")
         .unwrap_or_else(|| "#ffffff".to_string());

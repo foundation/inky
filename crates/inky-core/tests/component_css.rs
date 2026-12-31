@@ -1009,7 +1009,7 @@ fn variable(name: &str) -> &'static scss::VariableInfo {
 #[test]
 fn the_variables_are_listed_with_their_default_and_group() {
     let primary = variable("primary-color");
-    assert_eq!(primary.default, "#1a73b5");
+    assert_eq!(primary.default, "#006bbb");
     assert_eq!(primary.group, "Global");
 
     assert_eq!(variable("grid-column-count").group, "Grid");
@@ -2074,4 +2074,73 @@ fn the_variables_of_the_old_horizontal_rule_are_gone() {
     assert!(names.contains(&"divider-border"));
     let css = css(FrameworkCss::Full, &[]).unwrap();
     assert!(!css.contains("table.hr"), "nothing writes the class hr");
+}
+
+// --- The five colors of the theme ---
+
+const THEME_COLORS: [&str; 5] = ["primary", "secondary", "success", "warning", "alert"];
+
+/// The declarations of the dark rule for a callout with the given color.
+fn dark_callout_rule<'a>(css: &'a str, color: &str) -> &'a str {
+    let dark = &css[css.find("prefers-color-scheme").expect("dark rules")..];
+    let selector = format!("th.callout-inner.{color}");
+    let at = dark
+        .find(&selector)
+        .unwrap_or_else(|| panic!("no dark rule for {selector}"));
+    let open = at + dark[at..].find('{').unwrap();
+    &dark[open..open + dark[open..].find('}').unwrap()]
+}
+
+#[test]
+fn the_text_of_a_button_of_every_theme_color_can_be_read() {
+    for color in THEME_COLORS {
+        let html = build(
+            &format!(
+                r#"<container><row><column><button href="https://example.com" color="{color}">Go</button></column></row></container>"#
+            ),
+            PipelineOptions::default(),
+        );
+        let findings = inky_core::validate::check_low_contrast(&html);
+        assert!(
+            findings.is_empty(),
+            "{color}: {:?}",
+            findings.iter().map(|d| &d.message).collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn the_border_of_a_callout_with_a_color_is_the_color() {
+    let html = build(
+        r#"<container><callout color="success">Done</callout></container>"#,
+        PipelineOptions::default(),
+    );
+    let style = style_of(&html, "callout-inner success");
+    assert!(style.contains("border:1px solid #1b7e2a"), "{style}");
+}
+
+#[test]
+fn a_dark_theme_color_does_not_give_a_black_box_in_dark_mode() {
+    // The dark background was the color made 30% darker, which is black
+    // for a color that is dark already.
+    let default = css(FrameworkCss::Full, &[]).unwrap().to_lowercase();
+    let mut seen = Vec::new();
+    for color in THEME_COLORS {
+        let rule = dark_callout_rule(&default, color);
+        assert!(
+            !rule.contains("#000") && !rule.contains("black"),
+            "{color}: {rule}"
+        );
+        assert!(
+            !seen.contains(&rule),
+            "{color} has the tint of another color"
+        );
+        seen.push(rule);
+    }
+
+    let darkest = css(FrameworkCss::Full, &[("success-color", "#031a05")])
+        .unwrap()
+        .to_lowercase();
+    let rule = dark_callout_rule(&darkest, "success");
+    assert!(!rule.contains("#000") && !rule.contains("black"), "{rule}");
 }

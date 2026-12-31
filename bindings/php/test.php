@@ -228,7 +228,7 @@ $byId = array_column(Inky::rules(), null, 'id');
 assert_true('lists the rules', ($byId['missing-alt']['severity'] ?? '') === 'warning' && $byId['missing-alt']['fix'] !== '');
 
 $byName = array_column(Inky::variables(), null, 'name');
-assert_true('lists the variables', ($byName['primary-color']['default'] ?? '') === '#1a73b5' && $byName['primary-color']['group'] === 'Global');
+assert_true('lists the variables', ($byName['primary-color']['default'] ?? '') === '#006bbb' && $byName['primary-color']['group'] === 'Global');
 assert_true('says what a dark variable colors', ($byName['dark-font-color']['description'] ?? '') === 'The color of text.');
 
 $badge = '<p>Hello <badge color="#136933">ok</badge></p>';

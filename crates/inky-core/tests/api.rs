@@ -445,7 +445,7 @@ fn the_variables_are_a_list() {
         .expect("primary-color");
     assert_eq!(
         *primary,
-        json!({"name": "primary-color", "default": "#1a73b5", "group": "Global"})
+        json!({"name": "primary-color", "default": "#006bbb", "group": "Global"})
     );
     let dark = variables
         .as_array()

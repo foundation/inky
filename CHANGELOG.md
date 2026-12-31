@@ -17,6 +17,11 @@ All notable changes to the Inky project will be documented in this file.
   - The `type` of an `<alert>` is a color of the theme: `primary`, `success`, `warning` or `alert`. `info` and `error` still work, as `primary` and `alert`. The classes of the output (`alert-info`, `alert-error`) and the variables `$alert-box-info` and `$alert-box-error` keep their names.
   - The output of a template does not change: the classes of the stylesheet (`tiny`, `small`, `large`) are the same.
   - `inky migrate` writes `size="sm"` for the v1 class `small`, `size="xs"` for `tiny` and `size="lg"` for `large`. The layout of `inky init` and the documentation use the new words.
+- **The five colors of the theme are the default colors of Yeti.** An email built with the defaults looks different: `$primary-color` is `#006bbb` (was `#1a73b5`), `$secondary-color` is `#7750b1`, a violet (was the gray `#777777`), `$success-color` is `#1b7e2a` (was `#3adb76`), `$warning-color` is `#955b00` (was `#ffae00`) and `$alert-color` is `#af3c3a` (was `#ec5840`). White text on each has a contrast of 4.5:1 or more. Before, the text of a secondary, success, warning and alert button failed the rule `low-contrast` of Inky itself, at 4.4:1, 1.8:1, 1.8:1 and 3.4:1. An email that sets these variables is built as before. To keep the old colors, set the five variables to the old values; `docs/styles.md` has the lines.
+  - The default `bg-color` of a bulletproof button is `#006bbb`.
+  - The border of a callout with a color is the color itself (`$callout-border-primary` and the four others). It was the color made 20% darker, which is close to black for a dark color.
+  - In dark mode a callout, an alert and a code box with a color get the color mixed into `$dark-container-background`. They got the color made 30% darker, which is black for a dark color.
+  - A secondary button gets darker when the pointer is on it, as the other buttons do (`$button-secondary-background-hover`). It got lighter.
 
 ## 2.0.0-beta.14
 

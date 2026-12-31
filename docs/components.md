@@ -338,7 +338,7 @@ A bulletproof email button.
 | `expand` | -- | Full-width button (bare attribute) |
 | `hollow` | -- | Outline style (bare attribute) |
 | `bulletproof` | -- | Generate VML for Outlook (bare attribute) |
-| `bg-color` | `#1a73b5` | Background color (bulletproof mode) |
+| `bg-color` | `#006bbb` | Background color (bulletproof mode) |
 | `text-color` | `#ffffff` | Text color (bulletproof mode) |
 | `width` | `200` | Button width in pixels (bulletproof mode) |
 | `height` | `40` | Button height in pixels (bulletproof mode) |

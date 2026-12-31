@@ -219,7 +219,7 @@ by_id = {r["id"]: r for r in inky.rules()}
 assert_true("lists the rules", by_id["missing-alt"]["severity"] == "warning")
 
 by_name = {v["name"]: v for v in inky.variables()}
-assert_true("lists the variables", by_name["primary-color"]["default"] == "#1a73b5" and by_name["primary-color"]["group"] == "Global")
+assert_true("lists the variables", by_name["primary-color"]["default"] == "#006bbb" and by_name["primary-color"]["group"] == "Global")
 assert_true("says what a dark variable colors", by_name["dark-font-color"].get("description") == "The color of text.")
 
 badge = '<p>Hello <badge color="#136933">ok</badge></p>'
