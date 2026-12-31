@@ -68,7 +68,7 @@
     {
       "name": "h-line: creates a horizontal rule with classes",
       "input": "<h-line class=\"dotted\"></h-line>",
-      "expected": "<table class=\"h-line dotted\" aria-hidden=\"true\"><tbody><tr><th>&nbsp;</th></tr></tbody></table>"
+      "expected": "<table width=\"100%\" class=\"h-line dotted\" aria-hidden=\"true\"><tbody><tr><td class=\"divider-space\" height=\"20\" style=\"font-size:20px;line-height:20px;\">&nbsp;</td></tr><tr><th style=\"font-size:0;line-height:0;\">&nbsp;</th></tr><tr><td class=\"divider-space\" height=\"20\" style=\"font-size:20px;line-height:20px;\">&nbsp;</td></tr></tbody></table>"
     },
     {
       "name": "menu: creates a menu with item tags inside",

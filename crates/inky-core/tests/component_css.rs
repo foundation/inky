@@ -1888,3 +1888,32 @@ fn a_data_table_has_dark_rules() {
         "color:#f0f0f0!important"
     ));
 }
+
+// --- <h-line> and the old `$hr-*` variables ---
+
+#[test]
+fn the_v1_line_has_one_line() {
+    // Two rules styled `table.h-line`: the rule of the divider, and an old
+    // rule that drew a second line from `$hr-border`.
+    let html = with_variables(
+        "<container><row><column><h-line></h-line></column></row></container>",
+        &[],
+    );
+    let at = html.find(r#"class="h-line""#).expect("an h-line");
+    let table = &html[at..at + html[at..].find("</table>").unwrap()];
+    assert!(table.contains("border-top:1px solid #cacaca"), "{table}");
+    assert!(!table.contains("border-bottom"), "{table}");
+    assert!(!table.contains("padding-top:20px"), "{table}");
+    assert!(!table.contains("width:580px"), "{table}");
+}
+
+#[test]
+fn the_variables_of_the_old_horizontal_rule_are_gone() {
+    let names = scss::variable_names();
+    for name in ["hr-width", "hr-border", "hr-margin", "hr-align"] {
+        assert!(!names.contains(&name), "{name} styles nothing");
+    }
+    assert!(names.contains(&"divider-border"));
+    let css = css(FrameworkCss::Full, &[]).unwrap();
+    assert!(!css.contains("table.hr"), "nothing writes the class hr");
+}

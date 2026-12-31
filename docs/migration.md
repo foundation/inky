@@ -59,6 +59,7 @@ console.log(result.changes);   // ["<columns> -> <column>", ...]
 | `<columns>` | `<column>` | Plural to singular |
 | `</columns>` | `</column>` | Closing tag too |
 | `<h-line>` | `<divider>` | Renamed |
+| `$hr-border` | `$divider-border` | The variables `$hr-width`, `$hr-border`, `$hr-margin` and `$hr-align` are gone. The space around the line is the `spacing` attribute |
 | `<hr>` | `<divider>` | No change needed: a plain `<hr>` is built as a divider, with 20px of space above and below. Wrap it in `<raw>` to keep a plain one |
 | `<table class="body">…<center>` | `<page>` | Optional: the hand-written page table still works |
 | `large="6"` on `<column>` | `lg="6"` | Shorthand |

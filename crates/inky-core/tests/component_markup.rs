@@ -70,10 +70,18 @@ fn the_space_of_a_divider_cannot_add_markup_or_a_declaration() {
 }
 
 #[test]
-fn the_v1_line_keeps_its_one_row() {
+fn the_v1_line_is_a_divider_with_its_v1_class() {
+    // `<h-line>` had its space from a stylesheet rule that is gone. It
+    // gets the rows of space of a divider, and keeps the class that a
+    // stylesheet of the author may name.
     assert_eq!(
         transform("<h-line></h-line>"),
-        r#"<table role="presentation" cellpadding="0" cellspacing="0" class="h-line" aria-hidden="true"><tbody><tr><th>&nbsp;</th></tr></tbody></table>"#
+        transform("<divider></divider>").replace(r#"class="divider""#, r#"class="h-line""#)
+    );
+    assert_eq!(
+        transform(r#"<h-line class="dotted" spacing="8"></h-line>"#),
+        transform(r#"<divider class="dotted" spacing="8"></divider>"#)
+            .replace(r#"class="divider dotted""#, r#"class="h-line dotted""#)
     );
 }
 

@@ -33,7 +33,8 @@ table.divider {
   @include divider-styles;
 }
 
-// Legacy h-line support (same styles)
+// `<h-line>`, the v1 name of a divider, keeps its class and has the same
+// styles.
 table.h-line {
   @include divider-styles;
 }

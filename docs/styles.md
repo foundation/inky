@@ -284,15 +284,13 @@ $button-font-size: (
 | `$callout-border-warning` | `1px solid (darkened warning)` | Warning callout border |
 | `$callout-border-alert` | `1px solid (darkened alert)` | Alert callout border |
 
-## Horizontal Rules / Dividers
+## Dividers
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `$hr-width` | `$global-width` | HR width |
-| `$hr-border` | `1px solid $black` | HR border style |
-| `$hr-margin` | `20px` | HR margin |
-| `$hr-align` | `center` | HR alignment |
-| `$divider-border` | `1px solid $medium-gray` | Divider border (component) |
+| `$divider-border` | `1px solid $medium-gray` | The line of a `<divider>`, an `<hr>` and an `<h-line>` |
+
+The space above and below the line is not a variable. It is the `spacing` attribute of the component, because a height in the markup holds in every mail client.
 
 ## Menu
 
