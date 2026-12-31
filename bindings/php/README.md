@@ -3,8 +3,10 @@
 Transform [Inky](https://github.com/foundation/inky) email templates into email-safe HTML from PHP. The package calls the Inky engine, a native library that ships inside it, through PHP's FFI extension.
 
 ```bash
-composer require foundation/inky
+composer require "foundation/inky:^2.0@beta"
 ```
+
+Inky 2 is in beta. Composer installs only stable versions unless you name the beta, so the command needs `@beta` until 2.0 is final.
 
 ```php
 use Inky\Inky;

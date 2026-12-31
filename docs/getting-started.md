@@ -19,16 +19,20 @@ brew install foundation/inky/inky
 ### npm (Node.js library)
 
 ```bash
-npm install @foundation/inky
+npm install @foundation/inky@beta
 ```
+
+Inky 2 is in beta. npm keeps the newest beta under the tag `beta`, and a plain `npm install @foundation/inky` installs an older one.
 
 The npm package is the Node.js library. It does not install the `inky` command; use Homebrew, Cargo or a direct download for that. See [Language Bindings](bindings.md#nodejs) for the API.
 
 ### Cargo (from source)
 
 ```bash
-cargo install inky-cli
+cargo install inky-cli --version "^2.0.0-beta"
 ```
+
+Inky 2 is in beta. Cargo installs only stable versions unless you name the beta, so a plain `cargo install inky-cli` finds no version until 2.0 is final.
 
 ### Direct download
 

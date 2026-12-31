@@ -261,6 +261,15 @@ inky variables                  # every variable of the theme
     <button href="https://example.com" size="lg">View your order</button>
 ```
 
+Your editor can show the same reference while you type. `inky components` writes the list in the two formats that editors read:
+
+```bash
+inky components --format html-data > .vscode/inky.html-data.json   # VS Code, Cursor, Windsurf
+inky components --format web-types > inky.web-types.json           # PhpStorm, WebStorm
+```
+
+The editor then completes the tags, the attributes and the words an attribute takes. [Editor Completion](getting-started.md#editor-completion) has the settings that point the editor at the file.
+
 ## Outlook
 
 Outlook for Windows shows an email in its own way. Two flags are for it:

@@ -3,8 +3,10 @@
 Inky turns simple HTML into email-safe table markup. This package is the Inky 2 engine, written in Rust and compiled to WASM, with a small JavaScript wrapper and TypeScript definitions.
 
 ```bash
-npm install @foundation/inky
+npm install @foundation/inky@beta
 ```
+
+Inky 2 is in beta. npm keeps the newest beta under the tag `beta`, and a plain `npm install @foundation/inky` installs an older one.
 
 ```js
 const inky = require("@foundation/inky");

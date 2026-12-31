@@ -265,7 +265,7 @@ Or set it in `inky.config.json`:
 brew tap foundation/inky && brew install inky
 
 # Cargo
-cargo install inky-cli
+cargo install inky-cli --version "^2.0.0-beta"
 
 # Direct download — make sure the binary is on your PATH
 export PATH="$PATH:/path/to/inky"

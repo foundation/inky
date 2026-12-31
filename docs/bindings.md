@@ -149,8 +149,10 @@ On failure, `build` raises a language-specific typed exception carrying the non-
 ### Install
 
 ```bash
-npm install @foundation/inky
+npm install @foundation/inky@beta
 ```
+
+Inky 2 is in beta. npm keeps the newest beta under the tag `beta`, and a plain `npm install @foundation/inky` installs an older one. So the command needs `@beta` until 2.0 is final.
 
 The unscoped `inky` package on npm is Inky v1. The 2.0 betas published there, up to `2.0.0-beta.10`, expose a different, lower-level API; use `@foundation/inky`.
 
@@ -278,8 +280,10 @@ The package has two files that give an editor completion for the tags and attrib
 ### Install
 
 ```bash
-composer require foundation/inky
+composer require "foundation/inky:^2.0@beta"
 ```
+
+Inky 2 is in beta. Composer installs only stable versions unless you name the beta, so the command needs `@beta` until 2.0 is final.
 
 The package includes `libinky` for these systems, so there is nothing else to download or build:
 
@@ -420,6 +424,8 @@ General functions (`transform`, `migrate`, `validate`, …) throw a plain `Runti
 pip install inky-email
 ```
 
+Inky 2 is in beta, and every version of the package on PyPI is a beta. pip installs the newest beta when a package has no stable version, so the command needs no `--pre`.
+
 You also need the `libinky` shared library. Build from source:
 
 ```bash
@@ -520,14 +526,16 @@ General functions raise `InkyError` (a `RuntimeError` subclass) if the native ca
 ### Install
 
 ```bash
-gem install inky-email
+gem install inky-email --pre
 ```
 
 Or in your `Gemfile`:
 
 ```ruby
-gem "inky-email"
+gem "inky-email", "~> 2.0.beta"
 ```
+
+Inky 2 is in beta. RubyGems installs only stable versions unless you ask for a beta, so the command needs `--pre` and the version in the Gemfile needs `.beta` until 2.0 is final.
 
 You also need the `libinky` shared library. Build from source:
 

@@ -66,11 +66,13 @@ Inky writes for the clients in the [compatibility table](docs/compatibility.md):
 brew install foundation/inky/inky
 
 # Cargo
-cargo install inky-cli
+cargo install inky-cli --version "^2.0.0-beta"
 
 # npm (Node.js library, no CLI)
-npm install @foundation/inky
+npm install @foundation/inky@beta
 ```
+
+Inky 2 is in beta, so Cargo and npm need the version named: a plain `cargo install inky-cli` finds no version, and a plain `npm install @foundation/inky` installs an older beta.
 
 Scaffold a project, build it, and watch it while you write:
 
