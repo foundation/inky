@@ -1,0 +1,115 @@
+{
+  "name": "Northwind Coffee",
+  "description": "Six emails of one coffee roaster, built with Inky from one layout, one theme and three partials.",
+  "base": "src/emails",
+  "build": {
+    "plain_text": true,
+    "trim_css": true
+  },
+  "image_base": "https://foundationcss.com/inky/examples/img/",
+  "shared": ["src/layouts/default.html", "src/partials/header.inky", "src/partials/footer.inky", "src/partials/rule.inky", "src/styles/theme.scss"],
+  "images": [
+    {
+      "file": "northwind-logo.png",
+      "width": 320,
+      "height": 80,
+      "shown": "160 x 40",
+      "alt": "Northwind Coffee",
+      "subject": "The name of the roaster in a light color with no background. It sits on a band of #6f4e37."
+    },
+    {
+      "file": "trail-hero.jpg",
+      "width": 1160,
+      "height": 580,
+      "shown": "The background of a band 580 wide and about 250 high, cut to fill it. White text sits on it.",
+      "alt": "",
+      "subject": "A mountain ridge above a small lake. Dark enough for white text."
+    },
+    {
+      "file": "glass-amber.jpg",
+      "width": 516,
+      "height": 344,
+      "shown": "258 x 172, and the full width of a phone",
+      "alt": "",
+      "subject": "A dark amber vase with a narrow neck. The title of the card names it, so the picture has no text of its own."
+    },
+    {
+      "file": "glass-cobalt.jpg",
+      "width": 516,
+      "height": 344,
+      "shown": "258 x 172, and the full width of a phone",
+      "alt": "",
+      "subject": "A cobalt blue vase. The title of the card names it, so the picture has no text of its own."
+    },
+    {
+      "file": "glass-furnace.jpg",
+      "width": 1160,
+      "height": 652,
+      "shown": "580 x 326",
+      "alt": "Molten glass on a blowpipe at the mouth of the furnace",
+      "subject": "Molten glass on the end of a blowpipe at the mouth of the furnace."
+    }
+  ],
+  "examples": [
+    {
+      "slug": "welcome",
+      "title": "Welcome",
+      "description": "The first email after someone signs up: one button to confirm the address, the first bag in a callout, three steps in columns, and a note from the roaster.",
+      "subject": "Welcome to Northwind Coffee",
+      "preheader": "Confirm your email and we roast your first bag this week.",
+      "template": "src/emails/welcome.inky",
+      "data": "data/welcome.json",
+      "components": ["spacer", "row", "column", "button", "callout", "blockquote"]
+    },
+    {
+      "slug": "receipt",
+      "title": "Receipt",
+      "description": "An order with its items in a table. A loop writes one row for each item of the data, and the button shows only when there is a tracking link.",
+      "subject": "Your receipt for order NW-20931",
+      "preheader": "Order NW-20931: $50.50",
+      "template": "src/emails/receipt.inky",
+      "data": "data/receipt.json",
+      "components": ["spacer", "row", "column", "badge", "data-table", "button"]
+    },
+    {
+      "slug": "newsletter",
+      "title": "Newsletter",
+      "description": "A monthly letter: a photo band with text on it, a quote, two product cards, three coffees in columns from the data, and a row of social links.",
+      "subject": "Coffee for the trail",
+      "preheader": "A new blend for long walks, vases from a local maker, and three roasts for June.",
+      "template": "src/emails/newsletter.inky",
+      "data": "data/newsletter.json",
+      "components": ["row", "column", "spacer", "blockquote", "button", "card", "badge", "callout", "social", "social-link"]
+    },
+    {
+      "slug": "invitation",
+      "title": "Event invitation",
+      "description": "An invitation with a photo, the time and place in a callout, one button in the middle, a calendar link that is different in Outlook, and questions in an accordion.",
+      "subject": "You are invited: Glass and Coffee, Thursday, June 18",
+      "preheader": "An evening with glassmaker Ines Marek at the roastery. Doors open at 6:30 pm.",
+      "template": "src/emails/invitation.inky",
+      "data": "data/invitation.json",
+      "components": ["image", "spacer", "row", "column", "callout", "center", "button", "outlook", "not-outlook", "accordion", "accordion-item"]
+    },
+    {
+      "slug": "password-reset",
+      "title": "Password reset",
+      "description": "A code in a box, a button for when the page is closed, and a warning with where the request came from.",
+      "subject": "Your code to reset your password",
+      "preheader": "The code is good for 15 minutes. If you did not ask for it, you can ignore this email.",
+      "template": "src/emails/password-reset.inky",
+      "data": "data/password-reset.json",
+      "components": ["spacer", "row", "column", "code-box", "button", "alert", "data-table"]
+    },
+    {
+      "slug": "service-notice",
+      "title": "Service notice",
+      "description": "A change to a delivery: the old and the new date in one callout, the plan in a table with a row for each step of the data, a coupon code, and two buttons that sit one under the other on a phone.",
+      "subject": "Your next bag ships one week later",
+      "preheader": "We are putting in a new roaster. Your January bag leaves on Tuesday, January 13, and the next order is 15% off.",
+      "template": "src/emails/service-notice.inky",
+      "data": "data/service-notice.json",
+      "components": ["spacer", "row", "column", "callout", "alert", "data-table", "code-box", "button"]
+    }
+  ]
+}

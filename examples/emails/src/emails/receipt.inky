@@ -1,0 +1,47 @@
+<layout src="../layouts/default.html" title="Your receipt for order {{ order.number }}" preheader="Order {{ order.number }}: {{ order.total }}">
+<spacer sm="28" lg="40"></spacer>
+<row>
+  <column>
+    <h1>Thanks for your order, {{ customer.first_name }}.</h1>
+    <p class="lead">Order {{ order.number }} is on its way. <badge color="#2f6b3c">Shipped</badge></p>
+  </column>
+</row>
+<row>
+  <column>
+    <data-table>
+      <thead>
+        <tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Price</th></tr>
+      </thead>
+      <tbody>
+        {% for item in order.items %}
+        <tr><td>{{ item.name }}</td><td class="text-right">{{ item.qty }}</td><td class="text-right">{{ item.price }}</td></tr>
+        {% endfor %}
+        <tr><td colspan="2" class="text-right">Shipping</td><td class="text-right">{{ order.shipping }}</td></tr>
+        <tr><td colspan="2" class="text-right"><strong>Total</strong></td><td class="text-right"><strong>{{ order.total }}</strong></td></tr>
+      </tbody>
+    </data-table>
+    {% if order.tracking_url %}
+    <spacer height="24"></spacer>
+    <button href="{{ order.tracking_url }}">Track the parcel</button>
+    {% endif %}
+  </column>
+</row>
+<include src="../partials/rule.inky">
+<row>
+  <column lg="6">
+    <p><strong>Ship to</strong><br>
+    {{ customer.name }}<br>
+    {{ order.address.street }}<br>
+    {{ order.address.city }}</p>
+  </column>
+  <column lg="6">
+    <p><strong>Paid with</strong><br>
+    {{ order.payment }}<br>
+    {{ order.date }}</p>
+  </column>
+</row>
+<row>
+  <column>
+    <p><small>Something wrong with the order? Reply to this email within 30 days, and we replace the bag or give your money back.</small></p>
+  </column>
+</row>

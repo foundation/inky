@@ -1,0 +1,12 @@
+{
+  "customer": { "name": "Priya" },
+  "event": {
+    "date": "Thursday, June 18",
+    "doors": "6:30 pm",
+    "rsvp_url": "https://northwindcoffee.example/events/glass-and-coffee/yes/abc123",
+    "decline_url": "https://northwindcoffee.example/events/glass-and-coffee/no/abc123",
+    "ics_url": "https://northwindcoffee.example/events/glass-and-coffee.ics",
+    "google_url": "https://northwindcoffee.example/events/glass-and-coffee/google"
+  },
+  "unsubscribe_url": "https://northwindcoffee.example/unsubscribe/abc123"
+}

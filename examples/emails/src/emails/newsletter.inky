@@ -1,0 +1,79 @@
+<layout src="../layouts/default.html" title="Coffee for the trail" preheader="A new blend for long walks, vases from a local maker, and three roasts for {{ month }}.">
+<row class="collapse">
+  <column background="https://foundationcss.com/inky/examples/img/trail-hero.jpg" bg-color="#3d4a36">
+    <spacer sm="64" lg="88"></spacer>
+    <h1 class="text-center" style="color: #ffffff">Coffee for the trail</h1>
+    <p class="text-center" style="color: #ffffff">The {{ month }} letter from the roastery</p>
+    <spacer sm="64" lg="88"></spacer>
+  </column>
+</row>
+<spacer sm="28" lg="40"></spacer>
+<row>
+  <column>
+    <p class="lead">Hello {{ customer.name }}. The days are long, so we made a coffee to take with you.</p>
+    <p>Trail Blend is a medium roast that stays sweet when it cools in a flask. Half Colombia, half Ethiopia, and good cold too.</p>
+    <blockquote author="Tomás, subscriber since 2023">
+      <p>I took the Trail Blend up to the ridge last weekend. It was still good at the top.</p>
+    </blockquote>
+    <button href="https://northwindcoffee.example/shop/trail-blend">Try Trail Blend</button>
+  </column>
+</row>
+<include src="../partials/rule.inky">
+<row>
+  <column>
+    <h2>New in the shop</h2>
+    <p>Hand-blown vases by Ines Marek, made two streets from the roastery.</p>
+  </column>
+</row>
+<row>
+  <column lg="6">
+    <card title="Amber vase" image="https://foundationcss.com/inky/examples/img/glass-amber.jpg" href="https://northwindcoffee.example/shop/amber-vase">
+      <p>A narrow neck, for one or two stems. Put it where the sun comes in.</p>
+      <p><strong>$64</strong> <badge color="#8a5a00">New</badge></p>
+    </card>
+  </column>
+  <column lg="6">
+    <card title="Cobalt vase" image="https://foundationcss.com/inky/examples/img/glass-cobalt.jpg" href="https://northwindcoffee.example/shop/cobalt-vase">
+      <p>Deep blue all the way through. No two are alike.</p>
+      <p><strong>$58</strong> <badge color="#8a5a00">New</badge></p>
+    </card>
+  </column>
+</row>
+<include src="../partials/rule.inky">
+<row>
+  <column>
+    <h2>Roasting in {{ month }}</h2>
+  </column>
+</row>
+<row>
+  {% for roast in roasts %}
+  <column lg="4">
+    <h3>{{ roast.name }}</h3>
+    <p><small>{{ roast.origin }}</small><br>
+    {{ roast.notes }}<br>
+    <strong>{{ roast.price }}</strong></p>
+  </column>
+  {% endfor %}
+</row>
+<row>
+  <column>
+    <button href="https://northwindcoffee.example/shop" hollow>See all the coffees</button>
+  </column>
+</row>
+<row>
+  <column>
+    <callout>
+      <p><strong>Save the date</strong><br>
+      Ines shows her new work at the roastery on {{ event.date }}. Subscribers get in first: <a href="{{ event.url }}">reply to the invitation</a>.</p>
+    </callout>
+  </column>
+</row>
+<row>
+  <column>
+    <social>
+      <social-link platform="instagram" href="https://instagram.com/northwindcoffee.example" color="#6f4e37">Instagram</social-link>
+      <social-link platform="mastodon" href="https://mastodon.example/@northwindcoffee" color="#6f4e37">Mastodon</social-link>
+      <social-link platform="youtube" href="https://youtube.com/@northwindcoffee.example" color="#6f4e37">YouTube</social-link>
+    </social>
+  </column>
+</row>

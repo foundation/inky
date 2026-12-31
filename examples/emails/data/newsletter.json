@@ -1,0 +1,31 @@
+{
+  "customer": {
+    "name": "Priya"
+  },
+  "month": "June",
+  "roasts": [
+    {
+      "name": "Trail Blend",
+      "origin": "Colombia, Ethiopia",
+      "notes": "Caramel, orange, cocoa",
+      "price": "$17.00"
+    },
+    {
+      "name": "Kenya AA",
+      "origin": "Nyeri, Kenya",
+      "notes": "Blackcurrant, grapefruit",
+      "price": "$18.50"
+    },
+    {
+      "name": "Sumatra",
+      "origin": "Mandheling, Aceh",
+      "notes": "Cedar, dark chocolate",
+      "price": "$16.00"
+    }
+  ],
+  "event": {
+    "date": "June 18",
+    "url": "https://northwindcoffee.example/events/glass-and-coffee"
+  },
+  "unsubscribe_url": "https://northwindcoffee.example/unsubscribe/abc123"
+}

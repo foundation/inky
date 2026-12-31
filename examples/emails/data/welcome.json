@@ -1,0 +1,14 @@
+{
+  "customer": {
+    "first_name": "Priya",
+    "name": "Priya Patel"
+  },
+  "plan": "Monthly",
+  "confirm_url": "https://northwindcoffee.example/confirm/abc123",
+  "first_bag": {
+    "name": "Kenya AA, 12 oz",
+    "notes": "Bright and juicy, with notes of blackcurrant and grapefruit",
+    "roast_day": "Thursday"
+  },
+  "unsubscribe_url": "https://northwindcoffee.example/unsubscribe/abc123"
+}

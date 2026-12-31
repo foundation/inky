@@ -1,6 +1,7 @@
 # Build output
 /build
 /dist
+/examples/emails/dist
 
 # Rust
 /target

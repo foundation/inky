@@ -1,0 +1,18 @@
+{
+  "customer": { "name": "Priya" },
+  "month": "January",
+  "delivery": {
+    "old_date": "Tuesday, January 6",
+    "new_date": "Tuesday, January 13"
+  },
+  "steps": [
+    { "date": "Jan 5", "text": "The old roaster does its last batch. The roastery closes." },
+    { "date": "Jan 9", "text": "The new roaster is in. We roast test batches until the coffee tastes right." },
+    { "date": "Jan 12", "text": "We roast your bag." },
+    { "date": "Jan 13", "text": "Your bag ships. You get a link to track it." }
+  ],
+  "coupon": { "code": "NEWROASTER15", "until": "February 28" },
+  "account_url": "https://northwindcoffee.example/account",
+  "pause_url": "https://northwindcoffee.example/account/skip/abc123",
+  "unsubscribe_url": "https://northwindcoffee.example/unsubscribe/abc123"
+}

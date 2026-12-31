@@ -1,0 +1,64 @@
+<layout src="../layouts/default.html" title="Your next bag ships one week later" preheader="We are putting in a new roaster. Your {{ month }} bag leaves on {{ delivery.new_date }}, and the next order is 15% off.">
+<spacer sm="28" lg="40"></spacer>
+<row>
+  <column>
+    <h1>Your next bag ships one week later</h1>
+    <p class="lead">Hello {{ customer.name }}. We are putting in a new roaster, and the roastery is closed while we do.</p>
+  </column>
+</row>
+<row>
+  <column>
+    <callout>
+      <row>
+        <column lg="6">
+          <p><small>Was</small><br><s>{{ delivery.old_date }}</s></p>
+        </column>
+        <column lg="6">
+          <p><small>Now</small><br><strong>{{ delivery.new_date }}</strong></p>
+        </column>
+      </row>
+    </callout>
+    <alert type="success">You do not need to do anything. Your {{ month }} bag ships on the new date.</alert>
+  </column>
+</row>
+<include src="../partials/rule.inky">
+<row>
+  <column>
+    <h2>The plan</h2>
+    <data-table>
+      <tbody>
+        {% for step in steps %}
+        <tr><th style="white-space: nowrap">{{ step.date }}</th><td>{{ step.text }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </data-table>
+  </column>
+</row>
+<spacer height="16"></spacer>
+<include src="../partials/rule.inky">
+<row>
+  <column>
+    <h2>Sorry for the wait</h2>
+    <p>Take 15% off your next order in the shop. The code works until {{ coupon.until }}.</p>
+    <code-box size="sm">{{ coupon.code }}</code-box>
+  </column>
+</row>
+<include src="../partials/rule.inky">
+<row>
+  <column>
+    <h2>Does the new date not suit you?</h2>
+  </column>
+</row>
+<row>
+  <column lg="6">
+    <button href="{{ account_url }}" expand>Change my delivery</button>
+  </column>
+  <column lg="6">
+    <button href="{{ pause_url }}" expand hollow>Skip this bag</button>
+  </column>
+</row>
+<row>
+  <column>
+    <p>You can also <a href="{{ account_url }}/address">send this bag to another address</a> or <a href="{{ account_url }}/coffee">choose another coffee</a>.</p>
+  </column>
+</row>

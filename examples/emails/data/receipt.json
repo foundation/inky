@@ -1,0 +1,31 @@
+{
+  "customer": {
+    "first_name": "Priya",
+    "name": "Priya Patel"
+  },
+  "order": {
+    "number": "NW-20931",
+    "date": "December 29, 2026",
+    "shipping": "Free",
+    "total": "$50.50",
+    "payment": "Visa ending in 4242",
+    "tracking_url": "https://northwindcoffee.example/track/NW-20931",
+    "address": {
+      "street": "2210 Alder Way",
+      "city": "Portland, OR 97205"
+    },
+    "items": [
+      {
+        "name": "Sumatra Mandheling, 12 oz",
+        "qty": 2,
+        "price": "$32.00"
+      },
+      {
+        "name": "Kenya AA, 12 oz",
+        "qty": 1,
+        "price": "$18.50"
+      }
+    ]
+  },
+  "unsubscribe_url": "https://northwindcoffee.example/unsubscribe/abc123"
+}

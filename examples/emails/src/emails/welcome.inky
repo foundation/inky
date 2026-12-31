@@ -1,0 +1,46 @@
+<layout src="../layouts/default.html" title="Welcome to Northwind Coffee" preheader="Confirm your email and we roast your first bag this week.">
+<spacer sm="28" lg="40"></spacer>
+<row>
+  <column>
+    <h1>Welcome, {{ customer.first_name }}.</h1>
+    <p class="lead">One step is left. Confirm your email, and we roast your first bag on {{ first_bag.roast_day }}.</p>
+    <button href="{{ confirm_url }}">Confirm my email</button>
+  </column>
+</row>
+<row>
+  <column>
+    <callout>
+      <p><strong>Your first bag</strong><br>
+      {{ first_bag.name }}. {{ first_bag.notes }}.</p>
+    </callout>
+  </column>
+</row>
+<include src="../partials/rule.inky">
+<row>
+  <column>
+    <h2>What happens next</h2>
+  </column>
+</row>
+<row>
+  <column lg="4">
+    <h3>1. We roast</h3>
+    <p>Your beans are roasted to order on {{ first_bag.roast_day }}, never before.</p>
+  </column>
+  <column lg="4">
+    <h3>2. We ship</h3>
+    <p>The bag leaves the next morning. You get a link to track it.</p>
+  </column>
+  <column lg="4">
+    <h3>3. You brew</h3>
+    <p>Wait three days after the roast date. The coffee is at its best then.</p>
+  </column>
+</row>
+<include src="../partials/rule.inky">
+<row>
+  <column>
+    <blockquote author="Maya Okafor, head roaster">
+      <p>Grind it right before you brew. Nothing else you do makes as much difference.</p>
+    </blockquote>
+    <p>Questions? Reply to this email. A person on the roasting team reads every one.</p>
+  </column>
+</row>

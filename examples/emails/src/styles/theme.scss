@@ -1,0 +1,135 @@
+// The look of every email of Northwind Coffee. The first part sets variables
+// of Inky's stylesheet. The rules at the end are for what has no variable.
+
+// Colors: one brown, and warm neutrals in place of Inky's grays.
+$primary-color: #6f4e37;
+$body-background: #f7f3ee;
+$global-font-color: #2b211b;
+$small-font-color: #6e6259;
+$subheader-color: #6e6259;
+$success-color: #2f6b3c;
+$warning-color: #8a5a00;
+
+// Type: Georgia for the headings, the font of the system for the text.
+$header-font-family: Georgia, 'Times New Roman', serif;
+$global-line-height: 150%;
+$h1-font-size: 30px;
+$h2-font-size: 22px;
+$h3-font-size: 17px;
+$header-margin-bottom: 8px;
+$paragraph-margin-bottom: 16px;
+$lead-font-size: 18px;
+$lead-line-height: 150%;
+$small-font-size: 13px;
+
+// Room: more space at the sides of the text, less on a phone.
+$global-gutter: 32px;
+$global-gutter-small: 20px;
+
+// The components: the same radius and the same thin warm line everywhere.
+$button-radius: 6px;
+$button-padding: (
+  tiny: 4px 8px 4px 8px,
+  small: 6px 12px 6px 12px,
+  default: 11px 22px 11px 22px,
+  large: 14px 28px 14px 28px,
+);
+$callout-background: #f7f3ee;
+$callout-border: 1px solid #e7ded4;
+$callout-radius: 6px;
+$callout-padding: 20px;
+$card-border: 1px solid #e7ded4;
+$card-radius: 6px;
+$card-title-font-size: 17px;
+$card-title-font-weight: normal;
+$blockquote-border: 3px solid #d9c9b8;
+$blockquote-cite-color: #6e6259;
+$blockquote-cite-font-size: 13px;
+$alert-box-radius: 6px;
+$badge-background: #6f4e37;
+$badge-font-size: 11px;
+$code-box-color: #2b211b;
+$code-box-radius: 6px;
+$data-table-padding: 10px 12px 10px 0;
+$data-table-border: 1px solid #e7ded4;
+$data-table-header-background: transparent;
+$menu-item-color: #6e6259;
+$menu-item-padding: 4px 0;
+$menu-item-gutter: 20px;
+
+// Dark mode: warm darks, and links in a light tan in place of blue.
+$dark-body-background: #1c1815;
+$dark-container-background: #27211d;
+$dark-font-color: #f1ebe4;
+$dark-muted-color: #b3a69a;
+$dark-border-color: #453b33;
+$dark-link-color: #e0bf9f;
+
+// The header and the footer sit on the color behind them, not on the white
+// of the container.
+table.container.band {
+  background: transparent;
+}
+
+// The title of a card is a heading in all but its tag.
+table.body td.card-title {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+// The smallest heading is the size of the text, so it is bold.
+table.body h3 {
+  font-weight: bold;
+}
+
+// The last paragraph of a box does not add its space to the padding, and
+// neither does a column in a callout.
+th.callout-inner p:last-child,
+td.card-body p:last-child {
+  margin-bottom: 0;
+}
+table.body th.callout-inner th.columns {
+  padding-bottom: 0;
+}
+
+// The title of an accordion, in the cream of the page.
+table.body td.accordion-title {
+  background-color: #f7f3ee;
+}
+
+// The links of a menu and of a social row sit together. Without this
+// they spread over the full width.
+table.body table.menu,
+table.body table.social {
+  width: auto;
+}
+
+// A little air between the links of a social row.
+table.body td.social-link {
+  padding: 0 12px;
+}
+
+// The line of a divider, in the warm gray of the other lines.
+table.body table.divider th {
+  border-top-color: #e7ded4;
+}
+
+// In dark mode the band of the header keeps the color of the brand, and
+// the header and the footer stay on the color behind them.
+@media (prefers-color-scheme: dark) {
+  table.wrapper.brand td.wrapper-inner {
+    background-color: #6f4e37 !important;
+  }
+  table.container.band {
+    background-color: transparent !important;
+  }
+  // Inky 2.0.0-beta.15 leaves the title of an accordion light in dark mode,
+  // under text that is light too.
+  td.accordion-title {
+    background-color: #332b26 !important;
+  }
+  // Inky 2.0.0-beta.15 makes the body dark but leaves the page behind it
+  // light. It shows under an email that is shorter than the window.
+  html {
+    background-color: #1c1815 !important;
+  }
+}

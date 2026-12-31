@@ -1,0 +1,47 @@
+<layout src="../layouts/default.html" title="You are invited: Glass and Coffee, {{ event.date }}" preheader="An evening with glassmaker Ines Marek at the roastery. Doors open at {{ event.doors }}.">
+<image src="https://foundationcss.com/inky/examples/img/glass-furnace.jpg" alt="Molten glass on a blowpipe at the mouth of the furnace" width="580">
+<spacer sm="28" lg="40"></spacer>
+<row>
+  <column>
+    <h1 class="text-center">Glass and Coffee</h1>
+    <p class="text-center lead">An evening with glassmaker Ines Marek</p>
+    <p class="text-center">{{ customer.name }}, come and see the new work of Ines before the doors open to everyone. She makes the vases in our shop, and we pour three coffees chosen to go with them.</p>
+  </column>
+</row>
+<row>
+  <column>
+    <callout>
+      <row>
+        <column sm="6" lg="6">
+          <p class="text-center"><strong>When</strong><br>{{ event.date }}<br>Doors open at {{ event.doors }}</p>
+        </column>
+        <column sm="6" lg="6">
+          <p class="text-center"><strong>Where</strong><br>Northwind Roastery<br>118 Roast St, Seattle</p>
+        </column>
+      </row>
+    </callout>
+    <spacer height="8"></spacer>
+    <center>
+      <button href="{{ event.rsvp_url }}">Yes, I am coming</button>
+    </center>
+    <outlook>
+      <p class="text-center"><small><a href="{{ event.ics_url }}">Add the evening to your Outlook calendar</a></small></p>
+    </outlook>
+    <not-outlook>
+      <p class="text-center"><small>Add it to your calendar: <a href="{{ event.google_url }}">Google</a> or <a href="{{ event.ics_url }}">Apple and others</a></small></p>
+    </not-outlook>
+  </column>
+</row>
+<include src="../partials/rule.inky">
+<row>
+  <column>
+    <h2>Good to know</h2>
+    <accordion>
+      <accordion-item title="Can I bring someone?">Yes. Each invitation is for two people. Tell us both names when you reply.</accordion-item>
+      <accordion-item title="Where do I park?">The lot behind the roastery is free after 6 pm. The 14 bus stops at the door.</accordion-item>
+      <accordion-item title="Can I buy the glass?">Every piece is for sale on the evening. Subscribers get 10% off.</accordion-item>
+    </accordion>
+    <spacer height="16"></spacer>
+    <p>Can you not come? <a href="{{ event.decline_url }}">Tell us</a>, and we give your place to the next person on the list.</p>
+  </column>
+</row>

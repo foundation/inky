@@ -1,0 +1,19 @@
+<container class="band">
+  <spacer height="32"></spacer>
+  <row>
+    <column>
+      <menu>
+        <item href="https://northwindcoffee.example/shop">Shop</item>
+        <item href="https://northwindcoffee.example/account">Account</item>
+        <item href="https://northwindcoffee.example/help">Help</item>
+      </menu>
+    </column>
+  </row>
+  <row>
+    <column>
+      <p><small>Northwind Coffee Co., 118 Roast St, Seattle, WA 98101<br>
+      You get this email because you have an account with us. <a href="{{ unsubscribe_url }}">Unsubscribe</a></small></p>
+    </column>
+  </row>
+  <spacer height="16"></spacer>
+</container>

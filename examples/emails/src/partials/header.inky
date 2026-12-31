@@ -1,0 +1,11 @@
+<wrapper class="brand" bg-color="#6f4e37">
+  <container class="band">
+    <spacer height="22"></spacer>
+    <row>
+      <column>
+        <a href="https://northwindcoffee.example/"><img src="https://foundationcss.com/inky/examples/img/northwind-logo.png" alt="Northwind Coffee" width="160" height="40"></a>
+      </column>
+    </row>
+    <spacer height="6"></spacer>
+  </container>
+</wrapper>
