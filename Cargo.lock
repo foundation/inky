@@ -569,7 +569,7 @@ dependencies = [
 
 [[package]]
 name = "inky"
-version = "2.0.0-beta.13"
+version = "2.0.0-beta.14"
 dependencies = [
  "inky-core",
  "js-sys",
@@ -578,7 +578,7 @@ dependencies = [
 
 [[package]]
 name = "inky-cli"
-version = "2.0.0-beta.13"
+version = "2.0.0-beta.14"
 dependencies = [
  "clap",
  "colored",
@@ -594,7 +594,7 @@ dependencies = [
 
 [[package]]
 name = "inky-core"
-version = "2.0.0-beta.13"
+version = "2.0.0-beta.14"
 dependencies = [
  "codemap",
  "css-inline",
@@ -610,7 +610,7 @@ dependencies = [
 
 [[package]]
 name = "inky-ffi"
-version = "2.0.0-beta.13"
+version = "2.0.0-beta.14"
 dependencies = [
  "cbindgen",
  "inky-core",
