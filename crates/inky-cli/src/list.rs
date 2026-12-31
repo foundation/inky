@@ -3,14 +3,26 @@
 
 use colored::Colorize;
 use inky_core::catalog;
+use inky_core::reference;
 use inky_core::scss::{self, VariableInfo};
 use inky_core::validate::{self, Severity};
 use inky_core::Config;
 
 use crate::failure::Outcome;
 
+/// What `inky components` writes for a program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum ComponentFormat {
+    /// The catalog: every tag with its attributes and an example
+    Json,
+    /// Custom data for VS Code and the editors built on it
+    HtmlData,
+    /// web-types for the JetBrains editors
+    WebTypes,
+}
+
 /// `inky components`: list the components, or show one.
-pub fn cmd_components(tag: Option<String>, json: bool) -> Outcome {
+pub fn cmd_components(tag: Option<String>, format: Option<ComponentFormat>) -> Outcome {
     let all = catalog::components(&Config::default());
     let components: Vec<&catalog::ComponentInfo> = match &tag {
         Some(name) => {
@@ -26,9 +38,23 @@ pub fn cmd_components(tag: Option<String>, json: bool) -> Outcome {
         None => all.iter().collect(),
     };
 
-    if json {
-        println!("{}", serde_json::to_string_pretty(&components).unwrap());
-        return Ok(());
+    match format {
+        Some(ComponentFormat::Json) => {
+            println!("{}", serde_json::to_string_pretty(&components).unwrap());
+            return Ok(());
+        }
+        Some(ComponentFormat::HtmlData) => {
+            print!("{}", reference::html_data(&owned(&components)));
+            return Ok(());
+        }
+        Some(ComponentFormat::WebTypes) => {
+            print!(
+                "{}",
+                reference::web_types(&owned(&components), env!("CARGO_PKG_VERSION"))
+            );
+            return Ok(());
+        }
+        None => {}
     }
     let detailed = tag.is_some();
     for component in components {
@@ -65,7 +91,8 @@ pub fn cmd_components(tag: Option<String>, json: bool) -> Outcome {
                 "  {}{}  {}",
                 attribute.name.cyan(),
                 default.dimmed(),
-                attribute.description
+                // The descriptions mark code with backticks, for Markdown.
+                attribute.description.replace('`', "")
             );
             if !attribute.values.is_empty() {
                 println!("    {}", attribute.values.join(" | ").dimmed());
@@ -145,4 +172,8 @@ pub fn cmd_variables(name: Option<String>, json: bool) -> Outcome {
         println!("\nSet one with `--var name=value`, or under `variables` in inky.config.json.");
     }
     Ok(())
+}
+
+fn owned(components: &[&catalog::ComponentInfo]) -> Vec<catalog::ComponentInfo> {
+    components.iter().map(|c| (*c).clone()).collect()
 }

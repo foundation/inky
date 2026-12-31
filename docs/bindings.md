@@ -83,7 +83,7 @@ An option that is not valid raises `InvalidArgumentException` (PHP), `Error` (No
 
 ### Components and rules
 
-`components()` returns one entry for each tag: `tag`, `summary`, `since` (`"v1"`, or `"v2"` for a tag Inky v1 does not have), `aliases` (other names Inky accepts, such as `columns` for `column`), `html_element` (`true` when the tag is also standard HTML, which Inky takes over), `attributes` (each with `name`, `description`, where it has one a `default`, and `values` when it takes one of a few words, such as `["xs", "sm", "md", "lg"]`) and an `example`.
+`components()` returns one entry for each tag: `tag`, `summary`, `since` (`"v1"`, or `"v2"` for a tag Inky v1 does not have), `aliases` (other names Inky accepts, such as `columns` for `column`), `html_element` (`true` when the tag is also standard HTML, which Inky takes over), `attributes` (each with `name`, `description`, where it has one a `default`, and `values` when it takes one of a few words, such as `["xs", "sm", "md", "lg"]`) and an `example`. A `description` is a sentence or two of text; code in it, such as a class or a value, is between backticks.
 
 `rules()` returns one entry for each validation rule: `id`, `severity`, `stage` (`"source"` or `"output"`), `summary`, `fix` and `whole_email` (`true` for a rule that `fragment` skips).
 
@@ -262,6 +262,10 @@ interface BuildResult { html: string; text?: string; warnings: string[]; compone
 interface RuleInfo { id: string; severity: "warning" | "error"; stage: "source" | "output";
   summary: string; fix: string; whole_email: boolean; }
 ```
+
+### Editor completion
+
+The package has two files that give an editor completion for the tags and attributes of Inky: `inky.html-data.json` for VS Code and `inky.web-types.json` for PhpStorm and WebStorm. The JetBrains editors find theirs through the `package.json` of the package. For VS Code, see [Editor Completion](getting-started.md#editor-completion).
 
 ---
 

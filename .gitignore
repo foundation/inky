@@ -11,6 +11,8 @@
 /bindings/node/inky.js
 /bindings/node/inky.d.ts
 /bindings/node/inky_bg.wasm
+/bindings/node/inky.html-data.json
+/bindings/node/inky.web-types.json
 
 # WASM: where wasm-pack writes when it is run without --out-dir.
 # The build scripts write to /build.

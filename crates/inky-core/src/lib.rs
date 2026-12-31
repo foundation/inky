@@ -20,6 +20,7 @@ pub mod migrate;
 #[cfg(feature = "pipeline")]
 pub mod pipeline;
 pub mod plaintext;
+pub mod reference;
 mod render;
 mod scanner;
 #[cfg(feature = "pipeline")]

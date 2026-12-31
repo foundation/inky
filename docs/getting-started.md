@@ -305,6 +305,8 @@ List the components, or show one with its attributes and an example. This is the
 inky components              # every tag, one line each
 inky components blockquote   # attributes, defaults and an example
 inky components --json       # the list for a program
+inky components --format html-data   # completion for VS Code
+inky components --format web-types   # completion for PhpStorm and WebStorm
 ```
 
 Each entry says whether the tag is new in v2 (`since`), whether it is also a standard HTML tag that Inky takes over (`html_element`), and which other names it has (`aliases`).
@@ -571,6 +573,40 @@ inky validate src/ --json
 For `build --json`, each file entry also includes an `html` field with the transformed output.
 
 `inky rules --json` and `inky components --json` give the rules and the component reference in the same way.
+
+## Editor Completion
+
+Inky knows every tag, every attribute and the words an attribute takes. It writes that list in the two formats editors read, from the same registry the renderer and the validator use. The editor then offers `<callout>` and its `color`, with `primary`, `secondary`, `success`, `warning` and `alert`, and shows the description and an example when you point at a tag.
+
+**VS Code, Cursor and Windsurf** read a custom-data file. Write it once, and again after you update Inky:
+
+```bash
+mkdir -p .vscode
+inky components --format html-data > .vscode/inky.html-data.json
+```
+
+Then two settings, in `.vscode/settings.json`. The second one is for templates that end in `.inky`: the editor reads them as HTML.
+
+```json
+{
+  "html.customData": ["./.vscode/inky.html-data.json"],
+  "files.associations": { "*.inky": "html" }
+}
+```
+
+**PhpStorm and WebStorm** read web-types. Write the file and name it in the `package.json` of the project:
+
+```bash
+inky components --format web-types > inky.web-types.json
+```
+
+```json
+{ "web-types": "./inky.web-types.json" }
+```
+
+The npm package `@foundation/inky` ships both files. With it installed, PhpStorm and WebStorm find the web-types on their own, and VS Code takes `./node_modules/@foundation/inky/inky.html-data.json` in `html.customData`.
+
+Five tags of Inky are also HTML tags (`<button>`, `<menu>`, `<center>`, `<video>`, `<blockquote>`). On these the editor offers the attributes of Inky beside the attributes of HTML. Completion is a help while you type; `inky validate` is the check.
 
 ## Configuration File
 

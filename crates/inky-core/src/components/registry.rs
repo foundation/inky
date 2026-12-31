@@ -38,6 +38,8 @@ pub struct AttributeInfo {
     /// The value used when the attribute is left out, if there is one.
     #[cfg_attr(feature = "serialize", serde(skip_serializing_if = "Option::is_none"))]
     pub default: Option<&'static str>,
+    /// A sentence or two of plain text. Code in it, such as a class or a
+    /// value, is between backticks.
     pub description: &'static str,
     /// `"color"` for an attribute that takes a CSS color.
     #[cfg_attr(
@@ -53,6 +55,13 @@ pub struct AttributeInfo {
     /// `(older name, value)`. The catalog does not list them.
     #[cfg_attr(feature = "serialize", serde(skip))]
     pub older_values: &'static [(&'static str, &'static str)],
+    /// The component does not use the attribute itself: it is copied to the
+    /// output, where the stylesheet or the mail client reads it.
+    #[cfg_attr(feature = "serialize", serde(skip))]
+    pub(crate) kept: bool,
+    /// The attribute is written without a value: `<button expand>`.
+    #[cfg_attr(feature = "serialize", serde(skip))]
+    pub(crate) bare: bool,
 }
 
 impl AttributeInfo {
@@ -75,6 +84,16 @@ impl AttributeInfo {
             older_values,
             ..self
         }
+    }
+
+    /// The attribute is written without a value.
+    const fn bare(self) -> Self {
+        Self { bare: true, ..self }
+    }
+
+    /// The attribute is copied to the output as it is.
+    const fn kept(self) -> Self {
+        Self { kept: true, ..self }
     }
 
     /// True when `value` is one of the words the attribute takes, or an
@@ -109,6 +128,8 @@ const fn attr(name: &'static str, description: &'static str) -> AttributeInfo {
         value: ValueKind::Text,
         values: &[],
         older_values: &[],
+        kept: false,
+        bare: false,
     }
 }
 
@@ -124,6 +145,8 @@ const fn attr_default(
         value: ValueKind::Text,
         values: &[],
         older_values: &[],
+        kept: false,
+        bare: false,
     }
 }
 
@@ -254,7 +277,10 @@ impl ComponentDef {
     /// attribute of the element is copied to the output.
     pub(crate) fn reads(&self, attribute: &str) -> bool {
         attribute == CLASS.name
-            || self.attributes.iter().any(|a| a.name == attribute)
+            || self
+                .attributes
+                .iter()
+                .any(|a| a.name == attribute && !a.kept)
             || self.also_reads.contains(&attribute)
     }
 
@@ -302,7 +328,10 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         |c| &c.row,
         "v1",
         "A horizontal band of columns. Add class=\"collapse\" to remove the gutters.",
-        &[CLASS],
+        &[attr(
+            "class",
+            "Extra CSS classes, kept on the output. The class `collapse` removes the gutters between the columns.",
+        )],
         "<row>\n  <column sm=\"12\" lg=\"6\">Left</column>\n  <column sm=\"12\" lg=\"6\">Right</column>\n</row>",
     )
     .render(|el, ctx| row::make_row(el, ctx.config)),
@@ -314,17 +343,24 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             attr_default(
                 "sm",
                 "12",
-                "Columns it spans on a small screen. v1 name: small.",
+                "Columns it spans on a small screen. v1 name: `small`.",
             ),
             attr_default(
                 "lg",
                 "an equal share of the row",
-                "Columns it spans on a large screen. v1 name: large.",
+                "Columns it spans on a large screen. v1 name: `large`.",
             ),
+            attr_default(
+                "valign",
+                "top",
+                "Where the content is in a column that is shorter than the one beside it.",
+            )
+            .values(&["top", "middle", "bottom"])
+            .kept(),
             attr(
                 "no-expander",
                 "Leave out the expander cell of a full-width column (bare attribute).",
-            ),
+            ).bare(),
             attr("background", "The address of a background image."),
             attr(
                 "bg-color",
@@ -333,9 +369,12 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             .color(),
             attr(
                 "bg-width",
-                "The width of the content of the column in pixels. With it, Outlook for Windows gets the background image as VML; without it, Outlook for Windows shows bg-color.",
+                "The width of the content of the column in pixels. With it, Outlook for Windows gets the background image as VML; without it, Outlook for Windows shows `bg-color`.",
             ),
-            CLASS,
+            attr(
+                "class",
+                "Extra CSS classes, kept on the output. The class `large-offset-N` moves the column N grid columns to the right.",
+            ),
         ],
         "<row>\n  <column sm=\"12\" lg=\"4\">One third</column>\n  <column sm=\"12\" lg=\"8\">Two thirds</column>\n</row>",
     )
@@ -381,18 +420,18 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "A link that looks like a button. It needs an href.",
         &[
             attr("href", "The address the button opens."),
-            attr("target", "The link target, such as _blank."),
+            attr("target", "The link target, such as `_blank`."),
             attr_default("size", "md", "The size of the button.")
                 .values(SIZES)
                 .older_values(OLDER_SIZES),
             attr("color", "A color of the theme. Without it the button is primary.")
                 .values(THEME_COLORS),
-            attr("expand", "Full width (bare attribute)."),
-            attr("hollow", "Outline style (bare attribute)."),
+            attr("expand", "Full width (bare attribute).").bare(),
+            attr("hollow", "Outline style (bare attribute).").bare(),
             attr(
                 "bulletproof",
                 "Add VML so that Outlook shows the shape and the color (bare attribute).",
-            ),
+            ).bare(),
             attr_default(
                 "bg-color",
                 "#006bbb",
@@ -424,9 +463,9 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "v1",
         "Vertical space.",
         &[
-            attr_default("height", "16", "Height in pixels. v1 name: size."),
-            attr("sm", "Height on a small screen. v1 name: size-sm."),
-            attr("lg", "Height on a large screen. v1 name: size-lg."),
+            attr_default("height", "16", "Height in pixels. v1 name: `size`."),
+            attr("sm", "Height on a small screen. v1 name: `size-sm`."),
+            attr("lg", "Height on a large screen. v1 name: `size-lg`."),
             CLASS,
         ],
         "<spacer height=\"24\"></spacer>",
@@ -441,9 +480,12 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             attr_default(
                 "spacing",
                 "20",
-                "The space above and below the line, in pixels. 0 gives none.",
+                "The space above and below the line, in pixels. `0` gives the line alone.",
             ),
-            CLASS,
+            attr(
+                "class",
+                "Extra CSS classes, kept on the output. The class `dotted` or `dashed` changes the line.",
+            ),
         ],
         "<divider></divider>",
     )
@@ -476,9 +518,9 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "v1",
         "A row or a column of links. Each link is an <item>.",
         &[
-            attr_default("direction", "horizontal", "vertical for a column of links.")
+            attr_default("direction", "horizontal", "`vertical` for a column of links.")
                 .values(&["horizontal", "vertical"]),
-            attr("align", "center to center the menu."),
+            attr("align", "`center` to center the menu."),
             CLASS,
         ],
         "<menu align=\"center\">\n  <item href=\"https://example.com/shop\">Shop</item>\n  <item href=\"https://example.com/help\">Help</item>\n</menu>",
@@ -491,7 +533,7 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "One link of a <menu>.",
         &[
             attr("href", "The address the link opens."),
-            attr("target", "The link target, such as _blank."),
+            attr("target", "The link target, such as `_blank`."),
             CLASS,
         ],
         "<menu>\n  <item href=\"https://example.com/shop\">Shop</item>\n</menu>",
@@ -511,12 +553,15 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "An image that fits its column and never grows past its width.",
         &[
             attr("src", "The image address."),
-            attr("alt", "The text shown when the image is not."),
+            attr(
+                "alt",
+                "The text shown when the image is not. Every image needs one.",
+            ),
             attr("width", "Width in pixels."),
             attr(
                 "retina",
                 "Show at half the width, for an image made at double size (bare attribute).",
-            ),
+            ).bare(),
             CLASS,
         ],
         "<image src=\"https://example.com/photo.jpg\" alt=\"Our new store\" width=\"560\">",
@@ -552,7 +597,7 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             attr("background", "The address of the background image."),
             attr(
                 "bg-color",
-                "A background color. It shows where the image does not.",
+                "A background color. It shows where the image does not, and when images are turned off.",
             )
             .color(),
             attr_default("width", "600", "Width in pixels."),
@@ -625,8 +670,18 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "v2",
         "A small pill label, for a status or a tag.",
         &[
-            attr_default("color", "#333333", "The background color.").color(),
-            attr_default("text-color", "#fefefe", "The text color.").color(),
+            attr_default(
+                "color",
+                "#333333",
+                "The background color. Without it, the variable $badge-background.",
+            )
+            .color(),
+            attr_default(
+                "text-color",
+                "#fefefe",
+                "The text color. Without it, the variable $badge-color.",
+            )
+            .color(),
             CLASS,
         ],
         "<badge color=\"#c0392b\">New</badge>",
@@ -640,7 +695,7 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             attr_default("align", "center", "The side the code is on.").values(SIDES),
             attr(
                 "size",
-                "sm, for a long value that the reader copies: a smaller font with no extra space between the characters.",
+                "For a long value that the reader copies: a smaller font with no extra space between the characters.",
             )
             .values(&["sm"])
             .older_values(&[("small", "sm")]),
@@ -653,7 +708,7 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             attr_default(
                 "spacing",
                 "16",
-                "The space below the box, in pixels. 0 gives none.",
+                "The space below the box, in pixels. `0` gives none.",
             ),
             CLASS,
         ],
@@ -668,11 +723,11 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             attr(
                 "striped",
                 "A background on every second row (bare attribute).",
-            ),
+            ).bare(),
             attr_default(
                 "spacing",
                 "16",
-                "The space below the table, in pixels. 0 gives none.",
+                "The space below the table, in pixels. `0` gives none.",
             ),
             CLASS,
         ],
@@ -707,9 +762,14 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
             attr("author", "The name shown under the quote."),
             attr(
                 "cite",
-                "The address of the source: it makes the author a link. A cite that is not an address is used as the author.",
+                "The address of the source: it makes the author a link. A `cite` that is not an address is used as the author.",
             ),
-            attr_default("color", "#cacaca", "The color of the rule.").color(),
+            attr_default(
+                "color",
+                "#cacaca",
+                "The color of the rule. Without it, the color in the variable $blockquote-border.",
+            )
+            .color(),
             attr(
                 "background",
                 "A background color; the quote then gets padding on every side.",

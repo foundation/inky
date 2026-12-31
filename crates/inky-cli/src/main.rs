@@ -92,6 +92,10 @@ enum Commands {
         /// Output as JSON (for machine consumption)
         #[arg(long)]
         json: bool,
+
+        /// Write the list for a program: json, or a file that gives an editor completion (html-data for VS Code, web-types for PhpStorm and WebStorm)
+        #[arg(long, value_enum, conflicts_with = "json")]
+        format: Option<list::ComponentFormat>,
     },
 
     /// List the validation rules: what each checks and how to fix it
@@ -214,7 +218,10 @@ fn run(command: Commands) -> Outcome {
         } => validate::cmd_validate(input, json, strict, disable, fragment),
         Commands::Rules { rule, json } => list::cmd_rules(rule, json),
         Commands::Variables { name, json } => list::cmd_variables(name, json),
-        Commands::Components { tag, json } => list::cmd_components(tag, json),
+        Commands::Components { tag, json, format } => {
+            let format = format.or(json.then_some(list::ComponentFormat::Json));
+            list::cmd_components(tag, format)
+        }
         Commands::Migrate {
             input,
             output,

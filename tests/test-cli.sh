@@ -437,6 +437,18 @@ assert_contains "rules --json: has whole_email" "$OUTPUT" '"whole_email"'
 $INKY rules nope >/dev/null 2>&1
 assert_exit "rules: unknown rule exits 1" "$?" 1
 
+OUTPUT=$($INKY components button 2>&1)
+assert_contains "components <tag>: lists the values of an attribute" "$OUTPUT" "xs | sm | md | lg"
+assert_not_contains "components <tag>: shows no Markdown" "$OUTPUT" '`'
+OUTPUT=$($INKY components --format html-data 2>/dev/null)
+assert_contains "components --format html-data: is custom data" "$OUTPUT" '"version": 1.1'
+assert_contains "components --format html-data: has the tags" "$OUTPUT" '"name": "callout"'
+OUTPUT=$($INKY components --format web-types 2>/dev/null)
+assert_contains "components --format web-types: names the package" "$OUTPUT" '"name": "@foundation/inky"'
+assert_contains "components --format web-types: has the elements" "$OUTPUT" '"elements"'
+$INKY components --format html-data --json >/dev/null 2>&1
+assert_exit "components: --format and --json together exit 2" "$?" 2
+
 OUTPUT=$($INKY variables 2>&1)
 assert_contains "variables: lists a variable" "$OUTPUT" "primary-color"
 assert_contains "variables: shows the default" "$OUTPUT" "#006bbb"

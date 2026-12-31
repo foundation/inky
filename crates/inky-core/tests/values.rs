@@ -323,3 +323,30 @@ fn migrate_writes_the_size_of_today_for_a_v1_class() {
         assert!(!result.html.contains("class="), "{}", result.html);
     }
 }
+
+// --- An attribute that is kept on the output ---
+
+#[test]
+fn the_valign_of_a_column_is_in_the_catalog_and_stays_on_the_cell() {
+    let valign = attribute("column", "valign");
+    assert_eq!(valign.values, ["top", "middle", "bottom"]);
+    assert_eq!(valign.default, Some("top"));
+
+    let html = transform(r#"<row><column valign="middle">Hi</column></row>"#);
+    assert!(html.contains(r#"valign="middle""#), "{html}");
+}
+
+#[test]
+fn a_valign_that_a_column_does_not_take_is_reported() {
+    let found =
+        findings(r#"<container><row><column valign="center">Hi</column></row></container>"#);
+    let diagnostic = found
+        .iter()
+        .find(|d| d.rule == "unknown-value")
+        .expect("unknown-value");
+    assert!(
+        fix(diagnostic).contains("valign takes: top, middle, bottom."),
+        "{}",
+        fix(diagnostic)
+    );
+}

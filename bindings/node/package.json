@@ -20,12 +20,15 @@
   ],
   "main": "index.js",
   "types": "index.d.ts",
+  "web-types": "./inky.web-types.json",
   "files": [
     "index.js",
     "index.d.ts",
     "inky.js",
     "inky.d.ts",
     "inky_bg.wasm",
+    "inky.html-data.json",
+    "inky.web-types.json",
     "AGENTS.md"
   ],
   "publishConfig": {

@@ -86,9 +86,11 @@ Creates a horizontal row of columns.
 
 **Attributes:**
 
+<!-- attributes: row -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `class` | -- | Additional CSS classes. `collapse` removes the gutters between columns |
+| `class` | -- | Extra CSS classes, kept on the output. The class `collapse` removes the gutters between the columns. |
+<!-- /attributes -->
 
 A row has a gutter between its columns and one on its outside, left of the first column and right of the last. The variable `$global-gutter-outer` sets the outer one. With the [component styles](styles.md#component-styles-only) it is `0`, so the columns line up with the content around them.
 
@@ -131,16 +133,18 @@ A grid column inside a `<row>`. Based on a 12-column grid (configurable).
 
 **Attributes:**
 
+<!-- attributes: column -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `sm` | `12` | Small screen column span |
-| `lg` | auto | Large screen column span (auto-calculated from sibling count) |
-| `valign` | `top` | Vertical alignment: `top`, `middle`, `bottom` |
-| `no-expander` | -- | Suppress the expander element on full-width columns |
-| `background` | -- | The address of a background image |
-| `bg-color` | -- | A background color. With an image, it shows where the image does not |
-| `bg-width` | -- | The width of the content of the column in pixels. With it, Outlook for Windows gets the background image |
-| `class` | -- | Additional CSS classes. `large-offset-N` pushes the column N grid columns to the right |
+| `sm` | `12` | Columns it spans on a small screen. v1 name: `small`. |
+| `lg` | an equal share of the row | Columns it spans on a large screen. v1 name: `large`. |
+| `valign` | `top` | Where the content is in a column that is shorter than the one beside it. Values: `top`, `middle`, `bottom`. |
+| `no-expander` | -- | Leave out the expander cell of a full-width column (bare attribute). |
+| `background` | -- | The address of a background image. |
+| `bg-color` | -- | A background color. With an image, it shows where the image does not. |
+| `bg-width` | -- | The width of the content of the column in pixels. With it, Outlook for Windows gets the background image as VML; without it, Outlook for Windows shows `bg-color`. |
+| `class` | -- | Extra CSS classes, kept on the output. The class `large-offset-N` moves the column N grid columns to the right. |
+<!-- /attributes -->
 
 ```html
 <!-- Explicit sizing -->
@@ -203,11 +207,13 @@ Wraps content in a full-width background section. The wrapper expands to the ful
 
 **Attributes:**
 
+<!-- attributes: wrapper -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `background` | -- | The address of a background image. Outlook for Windows gets it as VML |
-| `bg-color` | -- | A background color. With an image, it shows where the image does not |
-| `class` | -- | Additional CSS classes |
+| `background` | -- | The address of a background image. Outlook for Windows gets it as VML. |
+| `bg-color` | -- | A background color. With an image, it shows where the image does not. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <wrapper class="header">Content</wrapper>
@@ -294,10 +300,12 @@ Equal-width item grid.
 
 **Attributes:**
 
+<!-- attributes: block-grid -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `up` | -- | Number of items per row |
-| `class` | -- | Additional CSS classes |
+| `up` | -- | The number of cells in a row. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <block-grid up="3">
@@ -329,21 +337,23 @@ A bulletproof email button.
 
 **Attributes:**
 
+<!-- attributes: button -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `href` | -- | Link URL |
-| `target` | -- | Link target (`_blank`, etc.) |
-| `size` | `md` | `xs`, `sm`, `md`, `lg` |
-| `color` | -- | `primary`, `secondary`, `success`, `warning`, `alert`. Without it the button is primary |
-| `expand` | -- | Full-width button (bare attribute) |
-| `hollow` | -- | Outline style (bare attribute) |
-| `bulletproof` | -- | Generate VML for Outlook (bare attribute) |
-| `bg-color` | `#006bbb` | Background color (bulletproof mode) |
-| `text-color` | `#ffffff` | Text color (bulletproof mode) |
-| `width` | `200` | Button width in pixels (bulletproof mode) |
-| `height` | `40` | Button height in pixels (bulletproof mode) |
-| `radius` | `0` | Corner radius in pixels for Outlook for Windows (bulletproof mode) |
-| `class` | -- | Additional CSS classes |
+| `href` | -- | The address the button opens. |
+| `target` | -- | The link target, such as `_blank`. |
+| `size` | `md` | The size of the button. Values: `xs`, `sm`, `md`, `lg`. |
+| `color` | -- | A color of the theme. Without it the button is primary. Values: `primary`, `secondary`, `success`, `warning`, `alert`. |
+| `expand` | -- | Full width (bare attribute). |
+| `hollow` | -- | Outline style (bare attribute). |
+| `bulletproof` | -- | Add VML so that Outlook shows the shape and the color (bare attribute). |
+| `bg-color` | `#006bbb` | Background color of a bulletproof button. |
+| `text-color` | `#ffffff` | Text color of a bulletproof button. |
+| `width` | `200` | Width in pixels of a bulletproof button. |
+| `height` | `40` | Height in pixels of a bulletproof button. |
+| `radius` | `0` | Corner radius in pixels of a bulletproof button in Outlook for Windows. The other clients take the variable `$button-radius`. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 **Round corners** are a setting of the theme, not of one button: every button of an email has the same corners. Set the variable `$button-radius`. The default is `0`, a square button.
 
@@ -416,12 +426,14 @@ Vertical whitespace.
 
 **Attributes:**
 
+<!-- attributes: spacer -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `height` | `16` | Height in pixels |
-| `sm` | -- | Small screen height (responsive) |
-| `lg` | -- | Large screen height (responsive) |
-| `class` | -- | Additional CSS classes |
+| `height` | `16` | Height in pixels. v1 name: `size`. |
+| `sm` | -- | Height on a small screen. v1 name: `size-sm`. |
+| `lg` | -- | Height on a large screen. v1 name: `size-lg`. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <spacer height="16"></spacer>
@@ -446,10 +458,12 @@ A horizontal rule, with space above and below it.
 
 **Attributes:**
 
+<!-- attributes: divider -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `spacing` | `20` | The space above and below the line, in pixels. `0` gives the line alone |
-| `class` | -- | `dotted` or `dashed` changes the line |
+| `spacing` | `20` | The space above and below the line, in pixels. `0` gives the line alone. |
+| `class` | -- | Extra CSS classes, kept on the output. The class `dotted` or `dashed` changes the line. |
+<!-- /attributes -->
 
 ```html
 <divider></divider>
@@ -479,10 +493,12 @@ A highlighted content box.
 
 **Attributes:**
 
+<!-- attributes: callout -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `color` | -- | `primary`, `secondary`, `success`, `warning`, `alert`. Without it the callout is plain |
-| `class` | -- | Additional CSS classes |
+| `color` | -- | A color of the theme. Without it the callout is plain. Values: `primary`, `secondary`, `success`, `warning`, `alert`. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <callout color="primary">Important message here.</callout>
@@ -509,19 +525,23 @@ Horizontal or vertical navigation menu.
 
 **Menu attributes:**
 
+<!-- attributes: menu -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `direction` | -- | `vertical` for vertical layout |
-| `align` | -- | `center` to center the menu |
-| `class` | -- | Additional CSS classes |
+| `direction` | `horizontal` | `vertical` for a column of links. Values: `horizontal`, `vertical`. |
+| `align` | -- | `center` to center the menu. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 **Item attributes:**
 
+<!-- attributes: item -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `href` | -- | Link URL |
-| `target` | -- | Link target |
-| `class` | -- | Additional CSS classes |
+| `href` | -- | The address the link opens. |
+| `target` | -- | The link target, such as `_blank`. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <menu align="center" direction="vertical">
@@ -538,13 +558,15 @@ Responsive image with proper width handling for email clients.
 
 **Attributes:**
 
+<!-- attributes: image -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `src` | -- | Image URL |
-| `alt` | -- | Alt text (required) |
-| `width` | -- | Width in pixels |
-| `retina` | -- | Renders at half width for high-DPI displays (bare attribute) |
-| `class` | -- | Additional CSS classes |
+| `src` | -- | The image address. |
+| `alt` | -- | The text shown when the image is not. Every image needs one. |
+| `width` | -- | Width in pixels. |
+| `retina` | -- | Show at half the width, for an image made at double size (bare attribute). |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <image src="hero.jpg" alt="Hero banner" width="600">
@@ -585,13 +607,15 @@ HTML5 video with poster fallback for email clients.
 
 **Attributes:**
 
+<!-- attributes: video -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `src` | -- | Video file URL (mp4) |
-| `poster` | -- | Poster image URL |
-| `href` | `src` value | Link destination for fallback |
-| `width` | `600` | Width in pixels |
-| `alt` | `Video` | Alt text for poster image |
+| `src` | -- | The address of the video file (mp4). |
+| `poster` | -- | The address of the poster image. |
+| `href` | the src | Where the poster links to. |
+| `width` | `600` | Width in pixels. |
+| `alt` | `Video` | Alt text of the poster image. |
+<!-- /attributes -->
 
 ```html
 <video src="movie.mp4" poster="poster.jpg" href="https://example.com/watch" width="600" alt="Watch now">
@@ -607,13 +631,15 @@ Full-width background image section with VML fallback for Outlook.
 
 **Attributes:**
 
+<!-- attributes: hero -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `background` | -- | Background image URL |
-| `bg-color` | -- | A background color. It shows where the image does not, and when images are turned off |
-| `width` | `600` | Width in pixels |
-| `height` | `400` | Height in pixels |
-| `class` | -- | Additional CSS classes |
+| `background` | -- | The address of the background image. |
+| `bg-color` | -- | A background color. It shows where the image does not, and when images are turned off. |
+| `width` | `600` | Width in pixels. |
+| `height` | `400` | Height in pixels. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <hero background="hero.jpg" width="600" height="400">
@@ -636,19 +662,23 @@ A row of social media icon links.
 
 **`<social>` attributes:**
 
+<!-- attributes: social -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `align` | `center` | Horizontal alignment |
-| `class` | -- | Additional CSS classes |
+| `align` | `center` | The side the links are on. Values: `left`, `center`, `right`. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 **`<social-link>` attributes:**
 
+<!-- attributes: social-link -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `platform` | -- | Platform name (see list below) |
-| `href` | `#` | Profile/page URL |
-| `icon` | -- | Custom icon image URL |
-| `color` | platform default | Override the default platform color |
+| `platform` | -- | facebook, twitter, x, instagram, linkedin, youtube, github, tiktok, reddit, behance, pinterest, snapchat, threads, mastodon, bluesky, discord, whatsapp, telegram or dribbble. |
+| `href` | `#` | The address of the profile. |
+| `icon` | -- | The address of an icon image to show. |
+| `color` | the color of the platform | The link color. |
+<!-- /attributes -->
 
 ```html
 <social align="center">
@@ -685,12 +715,14 @@ A card with optional image, title, and body.
 
 **Attributes:**
 
+<!-- attributes: card -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `image` | -- | Card image URL |
-| `title` | -- | Card title text |
-| `href` | -- | Makes the image clickable |
-| `class` | -- | Additional CSS classes |
+| `image` | -- | The address of the image at the top. |
+| `title` | -- | The title. |
+| `href` | -- | The address the image links to. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <card image="photo.jpg" title="Card Title" href="https://example.com">
@@ -710,11 +742,13 @@ A notification/alert banner.
 
 **Attributes:**
 
+<!-- attributes: alert -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `type` | `primary` | `primary`, `success`, `warning`, `alert` |
-| `color` | type default | Override background color |
-| `class` | -- | Additional CSS classes |
+| `type` | `primary` | What the notice is, as a color of the theme: primary for news, success for done, warning for careful, alert for wrong. Values: `primary`, `success`, `warning`, `alert`. |
+| `color` | the color of the type | The background color. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 Each type is a color of the theme: `primary` is `$primary-color`, `success` is `$success-color`, `warning` is `$warning-color` and `alert` is `$alert-color`. The background is a light tint of that color, so an alert follows your theme. `info` and `error` are older names of `primary` and `alert`, and still work. Change the colors and spacing with the [alert variables](styles.md#alerts).
 
@@ -741,11 +775,13 @@ An inline pill/label element.
 
 **Attributes:**
 
+<!-- attributes: badge -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `color` | `$badge-background` (`#333333`) | Background color |
-| `text-color` | `$badge-color` (`#ffffff`) | Text color |
-| `class` | -- | Additional CSS classes |
+| `color` | `#333333` | The background color. Without it, the variable `$badge-background`. |
+| `text-color` | `#fefefe` | The text color. Without it, the variable `$badge-color`. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <badge color="#e74c3c" text-color="#ffffff">New</badge>
@@ -769,13 +805,17 @@ A box for a code that the reader types or copies: a one-time code, a license key
 
 **Attributes:**
 
+<!-- attributes: code-box -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `align` | `center` | `left`, `center` or `right` |
-| `size` | -- | `sm`, for a long value that the reader copies: a smaller font with no extra space between the characters. `small` is an older name of it |
-| `color` | `primary` | `primary`, `secondary`, `success`, `warning`, `alert`. The background is a light tint of this color of the theme |
-| `spacing` | `16` | Space below the box, in pixels. `0` gives none |
-| `class` | -- | Additional CSS classes |
+| `align` | `center` | The side the code is on. Values: `left`, `center`, `right`. |
+| `size` | -- | For a long value that the reader copies: a smaller font with no extra space between the characters. Value: `sm`. |
+| `color` | `primary` | A color of the theme. The background is a light tint of it. Values: `primary`, `secondary`, `success`, `warning`, `alert`. |
+| `spacing` | `16` | The space below the box, in pixels. `0` gives none. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
+
+`size="small"` is an older name of `size="sm"` and still works.
 
 ```html
 <code-box>482 913</code-box>
@@ -810,11 +850,13 @@ A table that is a table: the lines of an order, a list of records, a comparison.
 
 **Attributes:**
 
+<!-- attributes: data-table -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `striped` | -- | A background on every second row (bare attribute) |
-| `spacing` | `16` | Space below the table, in pixels. `0` gives none |
-| `class` | -- | Additional CSS classes |
+| `striped` | -- | A background on every second row (bare attribute). |
+| `spacing` | `16` | The space below the table, in pixels. `0` gives none. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <data-table striped>
@@ -870,10 +912,12 @@ Collapsible content sections.
 
 **`<accordion-item>` attributes:**
 
+<!-- attributes: accordion-item -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `title` | `Untitled` | Section title |
-| `class` | -- | Additional CSS classes |
+| `title` | `Untitled` | The title of the section. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <accordion>
@@ -898,13 +942,15 @@ A quotation with a rule on its left and an optional author line.
 
 **Attributes:**
 
+<!-- attributes: blockquote -->
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `author` | -- | The name shown under the quote |
-| `cite` | -- | The address of the source. It makes the author a link. A `cite` that is not an address is used as the author |
-| `color` | `$blockquote-border` | Color of the rule |
-| `background` | -- | Background color. The quote then gets padding on every side |
-| `class` | -- | Additional CSS classes |
+| `author` | -- | The name shown under the quote. |
+| `cite` | -- | The address of the source: it makes the author a link. A `cite` that is not an address is used as the author. |
+| `color` | `#cacaca` | The color of the rule. Without it, the color in the variable `$blockquote-border`. |
+| `background` | -- | A background color; the quote then gets padding on every side. |
+| `class` | -- | Extra CSS classes, kept on the output. |
+<!-- /attributes -->
 
 ```html
 <blockquote author="Jane Doe" cite="https://example.com/post" color="#3498db">
