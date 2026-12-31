@@ -29,6 +29,7 @@ pub fn inline_css_with_files(
     // Resolve <link rel="stylesheet"> tags to inline <style> blocks ourselves,
     // rather than relying on css_inline's file URL resolution which breaks on Windows.
     let html = resolve_link_tags(html, files);
+    let html = hide_remote_links(&html);
 
     let inliner = CssInliner::options()
         .keep_style_tags(false)
@@ -44,7 +45,43 @@ pub fn inline_css_with_files(
     // What is left stays in the `<head>`: Gmail reads a `<style>` block
     // there and not one in the `<body>`, so the rules for small screens
     // must not move behind the content.
+    let result = result.replace(&format!("rel=\"{REMOTE_REL}\""), "rel=\"stylesheet\"");
     Ok(move_styles_to_head_end(&result))
+}
+
+/// What a link to a stylesheet on another server is called while the CSS
+/// is inlined.
+const REMOTE_REL: &str = "inky-remote-stylesheet";
+
+/// Keep the inliner away from a `<link rel="stylesheet">` that points at
+/// another server, such as the link of a web font. The inliner does not
+/// load from the network: it stops the build at such a link, and takes
+/// the link out when told to pass over it. The link gets another `rel`
+/// here and its own back after inlining, so it reaches the mail app as
+/// written.
+fn hide_remote_links(html: &str) -> String {
+    static LINK: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"(?i)<link\s+[^>]*rel\s*=\s*["']stylesheet["'][^>]*>"#).unwrap()
+    });
+    static HREF: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"(?i)href\s*=\s*["']([^"']+)["']"#).unwrap());
+    static REL: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"(?i)rel\s*=\s*["']stylesheet["']"#).unwrap());
+
+    LINK.replace_all(html, |caps: &regex::Captures| {
+        let link = &caps[0];
+        let remote = HREF.captures(link).is_some_and(|href| {
+            let href = href[1].trim().to_ascii_lowercase();
+            href.starts_with("http://") || href.starts_with("https://") || href.starts_with("//")
+        });
+        if remote {
+            REL.replace(link, format!("rel=\"{REMOTE_REL}\""))
+                .to_string()
+        } else {
+            link.to_string()
+        }
+    })
+    .to_string()
 }
 
 /// Replace `<link rel="stylesheet" href="...">` tags with inline `<style>` blocks
@@ -148,6 +185,37 @@ mod tests {
         let (head, body) = result.split_at(result.find("</head>").unwrap());
         assert!(head.contains("@media (max-width:596px)"), "{result}");
         assert!(!body.contains("<style"), "{result}");
+    }
+
+    // A web font is loaded with a link to a stylesheet on another server.
+    // Its rules cannot be inlined, and a mail app that reads the link loads
+    // the font itself.
+    #[test]
+    fn a_link_to_a_stylesheet_on_another_server_stays_as_written() {
+        for href in [
+            "https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap",
+            "http://fonts.example.com/a.css",
+            "//fonts.example.com/a.css",
+        ] {
+            for link in [
+                format!(r#"<link href="{href}" rel="stylesheet">"#),
+                format!(r#"<link rel='stylesheet' href='{href}'>"#),
+            ] {
+                let html = format!(
+                    r#"<html><head>{link}<style>.red{{color:red}}</style></head><body><p class="red">Hello</p></body></html>"#
+                );
+                let result = inline_css(&html, None).unwrap();
+                let head = &result[..result.find("</head>").unwrap()];
+                let escaped = href.replace('&', "&amp;");
+                assert!(
+                    head.contains(&format!(r#"href="{escaped}""#)),
+                    "{href}: {result}"
+                );
+                assert!(head.contains(r#"rel="stylesheet""#), "{result}");
+                assert!(!result.contains(REMOTE_REL), "{result}");
+                assert!(result.contains("color: red") || result.contains("color:red"));
+            }
+        }
     }
 
     #[test]

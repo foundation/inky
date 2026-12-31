@@ -2,6 +2,17 @@
 
 All notable changes to the Inky project will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- **Six example emails** in `examples/emails`: welcome, receipt, newsletter, event invitation, password reset and service notice of one brand. They are one Inky project, with one layout, one theme and a data file for each email, and a test builds them on every change.
+
+### Fixed
+
+- **A link to a web font no longer stops the build.** A `<link rel="stylesheet">` that points at another server, such as a Google Fonts link, made the build fail with "Loading external URLs requires the `http` feature". The link now stays in the `<head>` as written: its rules cannot be inlined, and a mail app that reads the link loads the font itself.
+- **A short email has no light strip under it in dark mode.** The page styles give `html` the page color, and only `body` went dark. `html` now takes `$dark-body-background` too.
+
 ## 2.0.0-beta.15
 
 ### Added

@@ -304,6 +304,14 @@ $dark-mode-outlook: true !default;
 
 @if $dark-mode {
   @media (prefers-color-scheme: dark) {
+    // The page styles give `html` the page color, for a mail that is
+    // shorter than its window. It goes dark with the body.
+    @if $inky-page-styles {
+      html {
+        background-color: $dark-body-background!important;
+      }
+    }
+
     @include inky-dark-rules;
   }
 

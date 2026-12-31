@@ -554,6 +554,26 @@ fn a_component_that_goes_dark_sets_the_color_of_its_own_text() {
 }
 
 #[test]
+fn the_page_under_a_short_email_goes_dark_too() {
+    // The page styles give `html` the light page color. A mail shorter
+    // than its window ends in a strip of it when only `body` goes dark.
+    let full = css(FrameworkCss::Full, &[("dark-body-background", "#101112")]).unwrap();
+    let dark = dark_rules(&full);
+    assert!(
+        a_rule_sets(dark, "html", "background-color:#101112!important"),
+        "{dark}"
+    );
+    assert!(
+        a_rule_sets(dark, "body", "background-color:#101112!important"),
+        "{dark}"
+    );
+
+    // Without the page styles `html` has no color to take back.
+    let components = css(FrameworkCss::Components, &[]).unwrap();
+    assert!(!a_rule_sets(dark_rules(&components), "html", ""));
+}
+
+#[test]
 fn a_transparent_container_stays_transparent_in_dark_mode() {
     // A container with no background is a place on the page, not a sheet:
     // the logo above the sheet, the footer below it.
@@ -1304,7 +1324,11 @@ fn outlook_s_dark_rules_are_the_same_rules_as_the_other_dark_rules() {
     let css = css(FrameworkCss::Full, &[]).unwrap();
     let count = |rules: &str| rules.matches("!important").count();
     assert!(count(dark_rules(&css)) > 20);
-    assert_eq!(count(outlook_dark_rules(&css)), count(dark_rules(&css)));
+    // One rule is not Outlook's: the color of `html`, which is the page of
+    // Outlook itself there and not a part of the mail.
+    assert!(a_rule_sets(dark_rules(&css), "html", "!important"));
+    assert!(!outlook_dark_rules(&css).contains("html"));
+    assert_eq!(count(outlook_dark_rules(&css)) + 1, count(dark_rules(&css)));
 }
 
 #[test]
