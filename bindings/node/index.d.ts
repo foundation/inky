@@ -38,6 +38,8 @@ export interface ComponentAttribute {
   /** The value used when the attribute is left out */
   default?: string;
   description: string;
+  /** "color" when the attribute takes a CSS color */
+  value?: "color";
   /** The words the attribute takes, when it takes one of a few: ["xs", "sm", "md", "lg"] */
   values?: string[];
 }
