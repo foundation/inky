@@ -16,6 +16,14 @@ fn reference_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/components.md")
 }
 
+/// The reference with the line ends of the repository. Git on Windows
+/// checks a text file out with CRLF line ends, and the registry writes LF.
+/// `None` when the crate has no documentation beside it, as published.
+fn read_reference() -> Option<String> {
+    let document = std::fs::read_to_string(reference_path()).ok()?;
+    Some(document.replace("\r\n", "\n"))
+}
+
 fn open(tag: &str) -> String {
     format!("<!-- attributes: {tag} -->")
 }
@@ -54,9 +62,7 @@ fn with_tables(document: &str, components: &[ComponentInfo]) -> (String, Vec<Str
 
 #[test]
 fn the_attribute_tables_of_the_reference_are_those_of_the_registry() {
-    let path = reference_path();
-    // The crate as published has no documentation beside it.
-    let Ok(document) = std::fs::read_to_string(&path) else {
+    let Some(document) = read_reference() else {
         return;
     };
     let components = catalog::components(&Config::default());
@@ -68,7 +74,7 @@ fn the_attribute_tables_of_the_reference_are_those_of_the_registry() {
     );
     if std::env::var_os("INKY_UPDATE_DOCS").is_some() {
         if expected != document {
-            std::fs::write(&path, &expected).expect("write docs/components.md");
+            std::fs::write(reference_path(), &expected).expect("write docs/components.md");
         }
         return;
     }
@@ -81,7 +87,7 @@ fn the_attribute_tables_of_the_reference_are_those_of_the_registry() {
 
 #[test]
 fn the_reference_names_the_number_of_components() {
-    let Ok(document) = std::fs::read_to_string(reference_path()) else {
+    let Some(document) = read_reference() else {
         return;
     };
     let count = catalog::components(&Config::default()).len();
