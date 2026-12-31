@@ -18,6 +18,8 @@ This page shows how to add Inky to a Python app. At the end you have:
 
 The layout, the theme and the emails are Inky files. Your Python code gives the data and sends the result.
 
+The app of this page is in [inky-example-python](https://github.com/foundation/inky-example-python), in `examples/11-howto-app`. You can run it, and the ten other examples there.
+
 For every function of the package, see [Language Bindings](bindings.md#python).
 
 ## Install

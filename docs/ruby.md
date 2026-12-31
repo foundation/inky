@@ -18,6 +18,8 @@ This page shows how to add Inky to a Ruby app. At the end you have:
 
 The layout, the theme and the emails are Inky files. Your Ruby code gives the data and sends the result.
 
+The app of this page is in [inky-example-ruby](https://github.com/foundation/inky-example-ruby), in `examples/11-howto-app`. You can run it, and the ten other examples there.
+
 For every function of the gem, see [Language Bindings](bindings.md#ruby).
 
 ## Install
