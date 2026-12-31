@@ -238,14 +238,14 @@ Inky uses a **desktop-first** approach: the base layout is for large screens, an
 - Font sizes can be adjusted with responsive classes.
 - `<spacer>` supports responsive heights: `<spacer sm="10" lg="20">`.
 - Visibility classes show/hide content per breakpoint (see below).
-- A word that is too long for the screen breaks: a long address, a key, a long name. Without this, one such word makes the whole email wider than the screen.
+- A word that is too long for the screen breaks: a long address, a key, a long name (see below).
 
 ### Long words
-A cell of a table grows to hold its longest word. On a small screen Inky stops that in a `<container>` and in every column that has the whole width, with `word-break: break-word`, so the word breaks and the email keeps the width of the screen.
+A cell of a table grows to hold its longest word, so one long address or key makes the whole email wider. Inky stops that where a cell has the whole width: in a `<container>`, and in what is in it, a word that is too long for its line breaks (`word-break: break-word`). This is so on every screen.
 
-Words stay whole where cells share the width: in a `<data-table>`, a `<menu>`, the `<social>` links and columns that stay side by side on a small screen (`sm="6"`). A cell that may break anywhere breaks plain words such as "Amount" to make room for its neighbor. So put a long value, such as a license key or an address, in a `<code-box>` or in a column of its own, not in a table of data.
+Words stay whole where cells share the width: in a `<data-table>`, a `<menu>`, the `<social>` links, and columns that sit side by side. A cell that may break anywhere breaks plain words such as "Amount" to make room for its neighbor. On a large screen that is every column narrower than the row; on a small screen it is a column with an `sm` below 12, and a column that stacks there has the whole width and breaks a long word.
 
-On a large screen the columns share the width, so a cell still grows to hold a long word. Yahoo Mail and AOL take `word-break` out of an email; there a long word is as on a large screen.
+So put a long value, such as a license key or an address, in a `<code-box>` or in a column of its own, not in a table of data or a narrow column. Yahoo Mail and AOL take `word-break` out of an email; there a long word still makes the email wider.
 
 ### Visibility classes
 

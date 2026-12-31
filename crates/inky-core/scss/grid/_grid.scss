@@ -50,6 +50,26 @@ table.container table.row {
   display: table;
 }
 
+// A word that is too long for the email breaks: a long address, a key, a
+// name. A cell of a table grows to hold its longest word, so one such word
+// made the whole email wider. The cell of a container has the whole width,
+// and what is in it inherits the rule. `word-break: break-word` lets a cell
+// stay narrow; mail clients take `overflow-wrap: anywhere` out more often
+// (Gmail does).
+td.container-inner {
+  word-break: break-word;
+}
+
+// Cells that share the width keep their words whole: a cell that may break
+// anywhere breaks plain words such as "Amount" to make room for its
+// neighbor. These are the cells of a data table, a menu and the social
+// links, and the columns that are narrower than the row (below).
+table.data-table,
+table.menu,
+table.social {
+  word-break: normal;
+}
+
 td.columns,
 td.column,
 th.columns,
@@ -111,6 +131,9 @@ th.column {
     width: zf-grid-calc-px($i, $grid-column-count, $global-width);
     padding-left: math.div($global-gutter, 2);
     padding-right: math.div($global-gutter, 2);
+    @if $i < $grid-column-count {
+      word-break: normal;
+    }
   }
 
   td.large-#{$i}.first,

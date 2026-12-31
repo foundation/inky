@@ -2166,42 +2166,72 @@ fn rule<'a>(css: &'a str, selector: &str) -> &'a str {
 }
 
 #[test]
-fn a_long_word_breaks_in_a_column_that_has_the_whole_small_screen() {
+fn a_long_word_breaks_where_a_cell_has_the_whole_width() {
     // A cell of a table grows to hold its longest word, so a long address
-    // made the email wider than the screen of a phone.
+    // made the whole email wider.
     for mode in [FrameworkCss::Full, FrameworkCss::Components] {
         let css = css(mode, &[]).unwrap();
         let small = small_screen_rules(&css);
+        let large = &css[..css.len() - small.len()];
+
+        // The cell of a container has the whole width, on every screen.
+        // What is in it inherits the rule.
+        assert_eq!(rule(large, "td.container-inner"), "word-break:break-word");
+        // Cells that share the width keep their words whole: a cell that
+        // may break anywhere breaks "Amount" to make room for its neighbor.
+        assert_eq!(
+            rule(large, "table.data-table,table.menu,table.social"),
+            "word-break:normal"
+        );
+        for share in 1..12 {
+            let columns = rule(large, &format!("td.large-{share},th.large-{share}"));
+            assert!(columns.ends_with("word-break:normal"), "{columns}");
+        }
+        assert!(!rule(large, "td.large-12,th.large-12").contains("word-break"));
+
+        // On a small screen the width of a column is the one of its `sm`.
         assert!(
             rule(small, "td.small-12,th.small-12").contains("word-break:break-word!important"),
             "{small}"
         );
-        // An email with no grid has no column: the cell of its container
-        // has the whole width.
-        assert_eq!(
-            rule(small, "td.container-inner"),
-            "word-break:break-word!important"
-        );
-        // Columns that share the width keep their words whole, and so do
-        // the cells of a data table, a menu and the social links.
         for share in 1..12 {
             let columns = rule(small, &format!("td.small-{share},th.small-{share}"));
             assert!(columns.contains("word-break:normal!important"), "{columns}");
         }
-        assert_eq!(
-            rule(small, "table.data-table,table.menu,table.social"),
-            "word-break:normal!important"
-        );
-        // On a large screen the columns share the width: nothing breaks a
-        // plain word there.
-        let large = &css[..css.len() - small.len()];
-        assert!(!large.contains("overflow-wrap:anywhere;word-break:break-word}td"));
+
+        // `overflow-wrap: anywhere` on every cell is what breaks plain
+        // words: it is only on the code box.
         assert!(
             rule(large, "td,th").starts_with("word-wrap:break-word;"),
             "{}",
             rule(large, "td,th")
         );
+        assert!(!rule(large, "td,th").contains("word-break"));
     }
+}
+
+#[test]
+fn a_built_email_has_the_rule_for_long_words_on_its_cells() {
+    let html = build(
+        r#"<container><row><column lg="12"><p>Whole</p></column></row><row><column lg="6"><p>Half</p></column><column lg="6"><data-table><tr><td>Cell</td></tr></data-table></column></row></container>"#,
+        PipelineOptions::default(),
+    );
+    assert!(
+        style_of(&html, "container-inner").contains("word-break:break-word"),
+        "{html}"
+    );
+    assert!(
+        style_of(&html, "small-12 large-6 columns first").contains("word-break:normal"),
+        "{html}"
+    );
+    assert!(
+        !style_of(&html, "small-12 large-12 columns first last").contains("word-break"),
+        "{html}"
+    );
+    assert!(
+        style_of(&html, "data-table").contains("word-break:normal"),
+        "{html}"
+    );
 }
 
 #[test]

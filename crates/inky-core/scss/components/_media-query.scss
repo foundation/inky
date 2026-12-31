@@ -96,15 +96,10 @@ $small-text-pad-left: if(
 
   // Basic grid rules
   //
-  // In a column that has the whole width, a word that is too long for the
-  // screen breaks: a long address, a key, a name. A cell of a table grows
-  // to hold its longest word, so one such word made the email wider than
-  // the screen. `word-break: break-word` lets the cell stay narrow, and
-  // what is in the column inherits it. Mail clients take
-  // `overflow-wrap: anywhere` out more often (Gmail does). A column that
-  // shares the width keeps its words whole: there a cell that may break
-  // anywhere breaks plain words to make room for its neighbor. On a large
-  // screen all columns can share the width, so nothing changes there.
+  // On a small screen a column has the width its `sm` gives it, so the
+  // rule for long words follows that: a column with the whole width
+  // breaks a word that is too long for the screen, and a column that
+  // shares the width keeps its words whole (see the grid).
   @for $i from 1 through $grid-column-count {
     td.small-#{$i},
     th.small-#{$i} {
@@ -116,21 +111,6 @@ $small-text-pad-left: if(
         word-break: normal!important;
       }
     }
-  }
-
-  // The cell of a container has the whole width too. An email with no
-  // grid in its container, such as a card with the text straight in it,
-  // has no column to say it.
-  td.container-inner {
-    word-break: break-word!important;
-  }
-
-  // These share the width between their cells too, also in a column that
-  // has the whole width.
-  table.data-table,
-  table.menu,
-  table.social {
-    word-break: normal!important;
   }
 
   //If it's the last column in column count (12 by default),
