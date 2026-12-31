@@ -154,7 +154,7 @@ The variable does not write the `dir` attribute. Write it yourself, so that the 
 | `$global-radius` | `3px` | Default border radius |
 | `$global-breakpoint` | `$global-width + $global-gutter` | Responsive breakpoint |
 | `$body-background` | `$light-gray` | Page background color |
-| `$container-background` | `$white` | Container background color |
+| `$container-background` | `$white` | Container background color. With `transparent` a container is a place on the page and not a sheet, and it gets no background in dark mode either |
 | `$container-radius` | `0` | Container border radius |
 
 ## Grid
@@ -347,7 +347,7 @@ The names start with `$alert-box` because `$alert-color` is already the theme's 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `$card-background` | `transparent` | Background |
+| `$card-background` | `transparent` | Background. A card with a background gets `$dark-container-background` in dark mode |
 | `$card-border` | `1px solid #e0e0e0` | Border |
 | `$card-radius` | `$global-radius` | Corner radius |
 | `$card-padding` | `$global-padding` | Padding of the title and the body |
@@ -396,7 +396,7 @@ Dark mode styles are included automatically when you override any of these varia
 | `$dark-mode` | `true` | `false` leaves every dark mode rule out, for an email that has one look only |
 | `$dark-mode-outlook` | `true` | `false` leaves out the copy of the dark rules for the dark mode of Outlook.com and the Outlook apps |
 | `$dark-body-background` | `#1a1a1a` | Dark mode page background |
-| `$dark-container-background` | `#2d2d2d` | Dark mode container background |
+| `$dark-container-background` | `#2d2d2d` | Dark mode background of a container, a wrapper and a card that has a background |
 | `$dark-font-color` | `#f0f0f0` | Dark mode text color |
 | `$dark-muted-color` | `#a0a0a0` | Dark mode muted text color |
 | `$dark-border-color` | `#444444` | Dark mode border color |

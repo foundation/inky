@@ -506,6 +506,8 @@ fn a_rule_sets(rules: &str, selector: &str, declaration: &str) -> bool {
         let Some((selectors, declarations)) = rule.rsplit_once('{') else {
             return false;
         };
+        // The first rule of a media query has the query before its selectors.
+        let selectors = selectors.rsplit('{').next().unwrap_or(selectors);
         selectors.split(',').any(|one| one.trim() == selector) && declarations.contains(declaration)
     })
 }
@@ -529,6 +531,69 @@ fn a_component_that_goes_dark_sets_the_color_of_its_own_text() {
     ] {
         assert!(
             a_rule_sets(dark, selector, "color:#f0f0f0!important"),
+            "{selector}: {dark}"
+        );
+    }
+}
+
+#[test]
+fn a_transparent_container_stays_transparent_in_dark_mode() {
+    // A container with no background is a place on the page, not a sheet:
+    // the logo above the sheet, the footer below it.
+    for mode in [FrameworkCss::Full, FrameworkCss::Components] {
+        let default = css(mode, &[]).unwrap();
+        assert!(a_rule_sets(
+            dark_rules(&default),
+            ".container",
+            "background-color:#2d2d2d!important"
+        ));
+        let clear = css(mode, &[("container-background", "transparent")]).unwrap();
+        let dark = dark_rules(&clear);
+        assert!(
+            !a_rule_sets(dark, ".container", "background-color"),
+            "{dark}"
+        );
+        // It does not go dark, so it does not set the color of its text.
+        assert!(!a_rule_sets(dark, ".container", "color:#f0f0f0"), "{dark}");
+        assert!(a_rule_sets(dark, ".wrapper-inner", "background-color"));
+    }
+}
+
+#[test]
+fn a_card_with_a_background_goes_dark() {
+    // A white card under the light text of dark mode cannot be read.
+    for mode in [FrameworkCss::Full, FrameworkCss::Components] {
+        let default = css(mode, &[]).unwrap();
+        assert!(!a_rule_sets(
+            dark_rules(&default),
+            "table.card",
+            "background-color"
+        ));
+        let white = css(mode, &[("card-background", "#ffffff")]).unwrap();
+        let dark = dark_rules(&white);
+        assert!(
+            a_rule_sets(dark, "table.card", "background-color:#2d2d2d!important"),
+            "{dark}"
+        );
+    }
+    // Without the page styles, a card that goes dark sets its own text.
+    let white = css(FrameworkCss::Components, &[("card-background", "#ffffff")]).unwrap();
+    let dark = dark_rules(&white);
+    for selector in ["table.card", "table.card p", "table.card td"] {
+        assert!(
+            a_rule_sets(dark, selector, "color:#f0f0f0!important"),
+            "{selector}: {dark}"
+        );
+    }
+}
+
+#[test]
+fn small_print_is_muted_in_dark_mode() {
+    let css = css(FrameworkCss::Full, &[]).unwrap();
+    let dark = dark_rules(&css);
+    for selector in ["small", ".small"] {
+        assert!(
+            a_rule_sets(dark, selector, "color:#a0a0a0!important"),
             "{selector}: {dark}"
         );
     }

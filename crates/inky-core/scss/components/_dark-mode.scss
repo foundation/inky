@@ -50,8 +50,15 @@ $dark-mode-outlook: true !default;
     }
   }
 
-  .container {
-    background-color: $dark-container-background!important;
+  // A container with no background is a place on the page, not a sheet.
+  $container-goes-dark: $container-background != transparent;
+  // A card with a background of its own would stay light under light text.
+  $card-goes-dark: $card-background != transparent;
+
+  @if $container-goes-dark {
+    .container {
+      background-color: $dark-container-background!important;
+    }
   }
 
   // Text colors
@@ -69,14 +76,28 @@ $dark-mode-outlook: true !default;
     color: $dark-muted-color!important;
   }
 
+  // Small print stays muted: the text rule above would make it as bright
+  // as the text around it.
+  @if $inky-page-styles {
+    small,
+    .small {
+      color: $dark-muted-color!important;
+    }
+  }
+
   // Without the page styles, text has the color of the email around the
   // component. A component that gets a dark background here sets the color
   // of its own text, so that the text can be read whatever that email does.
   @if $component-text and not $inky-page-styles {
-    .container,
-    .wrapper-inner,
-    th.callout-inner,
-    td.alert-inner {
+    $goes-dark: ('.wrapper-inner', 'th.callout-inner', 'td.alert-inner');
+    @if $container-goes-dark {
+      $goes-dark: append($goes-dark, '.container', comma);
+    }
+    @if $card-goes-dark {
+      $goes-dark: append($goes-dark, 'table.card', comma);
+    }
+
+    #{$goes-dark} {
       &, h1, h2, h3, h4, h5, h6, p, li, td, th {
         color: $dark-font-color!important;
       }
@@ -171,6 +192,10 @@ $dark-mode-outlook: true !default;
   // Cards
   table.card {
     border-color: $dark-border-color!important;
+
+    @if $card-goes-dark {
+      background-color: $dark-container-background!important;
+    }
   }
 
   // Badges keep their own colors: the text rule above would change them.
