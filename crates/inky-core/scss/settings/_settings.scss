@@ -244,3 +244,16 @@ $code-box-background-fade: 90% !default;
 $code-box-border: none !default;
 $code-box-radius: $global-radius !default;
 $code-box-padding: $global-padding !default;
+
+// 14. Data table
+// --------------
+
+// The space inside each cell.
+$data-table-padding: 8px 12px !default;
+// The line under each row.
+$data-table-border: 1px solid #e0e0e0 !default;
+// The background of the header row. `transparent` gives none.
+$data-table-header-background: $light-gray !default;
+$data-table-header-font-weight: bold !default;
+// The background of every second row of a table with `striped`.
+$data-table-stripe-background: #f9f9f9 !default;

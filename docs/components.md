@@ -1,7 +1,7 @@
 ---
 raw: true
 title: "Component Reference"
-description: "Reference for all 30 Inky components — container, row, column, button, callout, card, hero, social, and more."
+description: "Reference for all 31 Inky components — container, row, column, button, callout, card, hero, social, and more."
 nav_group: "Features"
 nav_order: 1
 ---
@@ -792,6 +792,64 @@ There are two looks. The default is for a short code that the reader reads and t
 The font, the size and the colors come from the stylesheet. Change them with the [code box variables](styles.md#code-boxes). For a coupon with a dashed border, set `$code-box-border` to `1px dashed #999999`.
 
 With [data merging](data-merging.md), the code is a value: `<code-box>{{ code }}</code-box>`.
+
+---
+
+### `<data-table>`
+
+A table that is a table: the lines of an order, a list of records, a comparison. Write the rows and cells as HTML.
+
+**Attributes:**
+
+| Attribute | Default | Description |
+|-----------|---------|-------------|
+| `striped` | -- | A background on every second row (bare attribute) |
+| `spacing` | `16` | Space below the table, in pixels. `0` gives none |
+| `class` | -- | Additional CSS classes |
+
+```html
+<data-table striped>
+  <thead>
+    <tr><th>Item</th><th class="text-right">Price</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Widget</td><td class="text-right">$8.00</td></tr>
+    <tr><td>Shipping</td><td class="text-right">$4.50</td></tr>
+    <tr><th>Total</th><th class="text-right">$12.50</th></tr>
+  </tbody>
+</data-table>
+```
+
+Output:
+
+```html
+<table width="100%" cellpadding="0" cellspacing="0" class="data-table striped">
+  <thead>
+    <tr><th>Item</th><th class="text-right">Price</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Widget</td><td class="text-right">$8.00</td></tr>
+    <tr><td>Shipping</td><td class="text-right">$4.50</td></tr>
+    <tr><th>Total</th><th class="text-right">$12.50</th></tr>
+  </tbody>
+</table>
+<table role="presentation" cellpadding="0" cellspacing="0" class="spacer" aria-hidden="true">
+  <tbody><tr><td height="16" style="font-size:16px;line-height:16px;">&nbsp;</td></tr></tbody>
+</table>
+```
+
+Use it for data, not for layout. For layout there are `<row>` and `<column>`. The tables that Inky writes for layout have `role="presentation"`, so a screen reader skips them. A data table does not have it: a screen reader reads it as a table and names the header of each cell. Put the column headers in `<th>` cells in a `<thead>`.
+
+The look comes from the stylesheet: padding in each cell, a line under each row, a background and bold text for the header row. `<th>` in the body is a bold cell, for a row header or a total. Change the look with the [data table variables](styles.md#data-tables).
+
+- **Alignment:** a cell starts on the left. Put `text-right` or `text-center` on a cell for a column of numbers.
+- **Column width:** the table fills the width it is in, and the mail client sizes the columns by their content. Set a width on a header cell (`<th width="80">`) when you need one.
+- **Other tags:** `colspan`, `rowspan` and every other attribute of a row or a cell stay as written. A component in a cell, such as a `<button>`, is built as anywhere else.
+- **Phones:** a table does not stack. Keep it to three or four short columns, so that it fits a phone.
+- **Dark mode:** the lines, the header and the stripes get dark colors.
+- **Plain text:** the plain text version has one line for each row, with ` | ` between the cells.
+
+A table that comes from Markdown or from an editor is a plain `<table>`. Inky does not style it, because older emails use plain tables for layout. Put it inside the component to give it the look: `<data-table><table>...</table></data-table>` builds one table, not two.
 
 ---
 

@@ -9,8 +9,8 @@ use std::collections::HashMap;
 
 use super::{
     accordion, alert, badge, block_grid, blockquote, button, callout, card, code_box, column,
-    container, divider, hero, inky, menu, outlook, page, preview, row, social, spacer, video,
-    wrapper, ComponentFn,
+    container, data_table, divider, hero, inky, menu, outlook, page, preview, row, social, spacer,
+    video, wrapper, ComponentFn,
 };
 use crate::config::ComponentNames;
 
@@ -120,6 +120,9 @@ pub(crate) enum Role {
     Page,
     /// Its `<td>` cells are protected from the HTML parser.
     BlockGrid,
+    /// Its rows are put in a `<table>` before the HTML is parsed, and the
+    /// engine gives it the content of that table.
+    DataTable,
     /// Taken out of the flow and placed first in the body.
     Preheader,
     /// Written as an `<img>` before the HTML is parsed.
@@ -595,6 +598,26 @@ pub(crate) static COMPONENTS: &[ComponentDef] = &[
         "<code-box>482 913</code-box>",
     )
     .render(|el, _| code_box::make_code_box(el)),
+    ComponentDef::new(
+        |c| &c.data_table,
+        "v2",
+        "A table that is a table: the lines of an order, a list of records. Write the rows and cells as HTML (<tr>, <th>, <td>).",
+        &[
+            attr(
+                "striped",
+                "A background on every second row (bare attribute).",
+            ),
+            attr_default(
+                "spacing",
+                "16",
+                "The space below the table, in pixels. 0 gives none.",
+            ),
+            CLASS,
+        ],
+        "<data-table>\n  <thead>\n    <tr><th>Item</th><th class=\"text-right\">Price</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>Widget</td><td class=\"text-right\">$4.00</td></tr>\n  </tbody>\n</data-table>",
+    )
+    .render(|el, _| data_table::make_data_table(el))
+    .role(Role::DataTable),
     ComponentDef::new(
         |c| &c.accordion,
         "v2",

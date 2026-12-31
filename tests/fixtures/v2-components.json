@@ -399,6 +399,21 @@
       "name": "divider: a plain hr is a divider",
       "input": "<p>Above</p><hr><p>Below</p>",
       "expected": "<p>Above</p><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"divider\" aria-hidden=\"true\"><tbody><tr><td class=\"divider-space\" height=\"20\" style=\"font-size:20px;line-height:20px;\">&nbsp;</td></tr><tr><th style=\"font-size:0;line-height:0;\">&nbsp;</th></tr><tr><td class=\"divider-space\" height=\"20\" style=\"font-size:20px;line-height:20px;\">&nbsp;</td></tr></tbody></table><p>Below</p>"
+    },
+    {
+      "name": "data-table: the rows stay as written, with space below",
+      "input": "<data-table><thead><tr><th>Item</th><th class=\"text-right\">Price</th></tr></thead><tbody><tr><td>Widget</td><td class=\"text-right\">$4</td></tr></tbody></data-table>",
+      "expected": "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" class=\"data-table\"><thead><tr><th>Item</th><th class=\"text-right\">Price</th></tr></thead><tbody><tr><td>Widget</td><td class=\"text-right\">$4</td></tr></tbody></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" class=\"spacer\" aria-hidden=\"true\"><tbody><tr><td height=\"16\" style=\"font-size:16px;line-height:16px;\">&nbsp;</td></tr></tbody></table>"
+    },
+    {
+      "name": "data-table: striped, with a class and no space",
+      "input": "<data-table striped class=\"orders\" spacing=\"0\"><tr><th>A</th></tr><tr><td>1</td></tr></data-table>",
+      "expected": "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" class=\"data-table orders striped\"><tbody><tr><th>A</th></tr><tr><td>1</td></tr></tbody></table>"
+    },
+    {
+      "name": "data-table: a table written inside it is the data table",
+      "input": "<p>Above</p><data-table spacing=\"0\"><table><tr><td><button href=\"https://example.com/\">Pay</button></td></tr></table></data-table><p>Below</p>",
+      "expected": "<p>Above</p><table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" class=\"data-table\"><tbody><tr><td><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" class=\"button\"><tbody><tr><td><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tbody><tr><td><a href=\"https://example.com/\">Pay</a></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table><p>Below</p>"
     }
   ]
 }

@@ -36,6 +36,13 @@ impl Context {
         }
     }
 
+    /// Take the spaces off the end: the space between two tags in the
+    /// source is not the start of a line.
+    fn trim_spaces(&mut self) {
+        let length = self.output.trim_end_matches(' ').len();
+        self.output.truncate(length);
+    }
+
     fn ensure_newline(&mut self) {
         if !self.output.is_empty() && !self.output.ends_with('\n') {
             self.output.push('\n');
@@ -167,6 +174,13 @@ fn process_node(node_id: ego_tree::NodeId, doc: &Html, ctx: &mut Context) {
                     process_children(node_id, doc, ctx);
                     ctx.in_pre = was_pre;
                 }
+                "table" if el.classes().any(|class| class == "data-table") => {
+                    // A table of data: a line for each row.
+                    ctx.trim_spaces();
+                    ctx.ensure_blank_line();
+                    data_table_rows(node_id, doc, ctx);
+                    ctx.ensure_blank_line();
+                }
                 "table" => {
                     // For Inky structural tables, just extract content
                     process_children(node_id, doc, ctx);
@@ -186,6 +200,38 @@ fn process_node(node_id: ego_tree::NodeId, doc: &Html, ctx: &mut Context) {
             process_children(node_id, doc, ctx);
         }
         _ => {}
+    }
+}
+
+/// The rows of a data table, one line each, with ` | ` between the cells.
+/// A cell with no text is left out.
+fn data_table_rows(node_id: ego_tree::NodeId, doc: &Html, ctx: &mut Context) {
+    let node = doc.tree.get(node_id).unwrap();
+    for child in node.children() {
+        let Some(el) = child.value().as_element() else {
+            continue;
+        };
+        match el.name() {
+            "thead" | "tbody" | "tfoot" => data_table_rows(child.id(), doc, ctx),
+            "tr" => {
+                let cells: Vec<String> = child
+                    .children()
+                    .filter(|cell| cell.value().is_element())
+                    .map(|cell| {
+                        let mut text = Context::default();
+                        process_children(cell.id(), doc, &mut text);
+                        text.output.split_whitespace().collect::<Vec<_>>().join(" ")
+                    })
+                    .filter(|text| !text.is_empty())
+                    .collect();
+                if !cells.is_empty() {
+                    ctx.ensure_newline();
+                    ctx.push(&cells.join(" | "));
+                    ctx.push("\n");
+                }
+            }
+            _ => process_node(child.id(), doc, ctx),
+        }
     }
 }
 
@@ -500,6 +546,22 @@ mod tests {
         assert!(!result.contains("<table"));
         assert!(!result.contains("<tr"));
         assert!(!result.contains("<td"));
+    }
+
+    #[test]
+    fn a_data_table_is_a_line_for_each_row() {
+        let html = r#"<p>Your order</p>
+        <table class="data-table striped">
+          <thead><tr><th>Item</th><th>Qty</th><th>Price</th></tr></thead>
+          <tbody>
+            <tr><td>Widget</td><td>2</td><td>$8.00</td></tr>
+            <tr><td>Shipping</td><td></td><td><a href="https://example.com/track">Track</a></td></tr>
+          </tbody>
+        </table><p>Thanks</p>"#;
+        assert_eq!(
+            html_to_plain_text(html).trim(),
+            "Your order\n\nItem | Qty | Price\nWidget | 2 | $8.00\nShipping | Track (https://example.com/track)\n\nThanks"
+        );
     }
 
     #[test]

@@ -69,6 +69,7 @@ pub struct Inky {
 struct Patterns {
     self_closing: Regex,
     block_grid: Regex,
+    data_table: Regex,
     image: Regex,
     preheader: Regex,
 }
@@ -95,6 +96,12 @@ impl Patterns {
             block_grid: pattern(format!(
                 r"(?s)(<(?:{e})(?:\s[^>]*)?>)(.*?)(</(?:{e})>)",
                 e = any_of(components::names_of(Role::BlockGrid, names))
+            )),
+            // Not a self-closing tag: that one has no rows, and its match
+            // would run on to the end of the next data table.
+            data_table: pattern(format!(
+                r"(?is)(<(?:{e})(?:\s(?:[^>]*[^>/])?)?>)(.*?)(</(?:{e})\s*>)",
+                e = any_of(components::names_of(Role::DataTable, names))
             )),
             // A quoted value may hold `>`.
             image: pattern(format!(
@@ -142,6 +149,10 @@ impl Inky {
 
         // Preserve <td> content inside <block-grid> from html5ever stripping
         let html = preserve_block_grid_tds(&html, &self.patterns.block_grid);
+
+        // Put the rows of a <data-table> in a <table>: html5ever drops a
+        // row or a cell that is not in one
+        let html = wrap_data_table_rows(&html, &self.patterns.data_table);
 
         // Expand `<tag/>` to `<tag></tag>`: HTML parsing ignores the
         // self-closing slash on non-void elements, which would make the
@@ -226,6 +237,26 @@ fn preserve_block_grid_tds(html: &str, re: &Regex) -> String {
             .replace("<td>", "###bgtd###")
             .replace("</td>", "###/bgtd###");
         format!("{}{}{}", open, protected, close)
+    })
+    .to_string()
+}
+
+/// Put the rows of a `<data-table>` in a `<table>`. html5ever drops `<tr>`,
+/// `<th>` and `<td>` tags that are not in a table, and the tag of the
+/// component is not one to it. An author who wrote a `<table>` of their own
+/// inside the component has done the same already.
+fn wrap_data_table_rows(html: &str, re: &Regex) -> String {
+    re.replace_all(html, |caps: &regex::Captures| {
+        let (open, inner, close) = (&caps[1], &caps[2], &caps[3]);
+        let has_table = inner
+            .trim_start()
+            .get(..6)
+            .is_some_and(|start| start.eq_ignore_ascii_case("<table"));
+        if has_table {
+            format!("{open}{inner}{close}")
+        } else {
+            format!("{open}<table>{inner}</table>{close}")
+        }
     })
     .to_string()
 }

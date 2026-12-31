@@ -54,6 +54,7 @@ $dark-mode-outlook: true !default;
   $container-goes-dark: $container-background != transparent;
   // A card with a background of its own would stay light under light text.
   $card-goes-dark: $card-background != transparent;
+  $data-table-header-goes-dark: $data-table-header-background != transparent;
 
   @if $container-goes-dark {
     .container {
@@ -95,6 +96,9 @@ $dark-mode-outlook: true !default;
     }
     @if $card-goes-dark {
       $goes-dark: append($goes-dark, 'table.card', comma);
+    }
+    @if $data-table-header-goes-dark {
+      $goes-dark: append($goes-dark, 'table.data-table > thead > tr > th', comma);
     }
 
     #{$goes-dark} {
@@ -187,6 +191,30 @@ $dark-mode-outlook: true !default;
     td.code-box-inner.#{$name} {
       background-color: color.adjust($color, $lightness: -30%)!important;
     }
+  }
+
+  // Data tables
+  table.data-table > * > tr > th,
+  table.data-table > * > tr > td {
+    border-bottom-color: $dark-border-color!important;
+  }
+
+  @if $data-table-header-goes-dark {
+    table.data-table > thead > tr > th {
+      background-color: color.adjust($dark-container-background, $lightness: 5%)!important;
+    }
+  }
+
+  // The stripes go first for every row: a client that does not know
+  // `nth-child` would keep the light stripe under light text.
+  table.data-table.striped > tbody > tr > th,
+  table.data-table.striped > tbody > tr > td {
+    background-color: transparent!important;
+  }
+
+  table.data-table.striped > tbody > tr:nth-child(even) > th,
+  table.data-table.striped > tbody > tr:nth-child(even) > td {
+    background-color: color.adjust($dark-container-background, $lightness: 3%)!important;
   }
 
   // Cards

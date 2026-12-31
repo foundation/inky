@@ -1699,3 +1699,149 @@ fn a_code_box_goes_dark_with_text_that_can_be_read() {
     ));
     assert!(rules.contains("td.code-box-inner.success{background-color:"));
 }
+
+// --- <data-table> ---
+
+const ORDER: &str = r##"<container><row><column><data-table striped>
+<thead><tr><th class="head">Item</th><th class="head-price text-right">Price</th></tr></thead>
+<tbody>
+<tr><td class="first">Widget</td><td class="first-price text-right">$4</td></tr>
+<tr><td class="second">Gadget <button class="pay" href="https://example.com/">Pay</button></td><td>$9</td></tr>
+</tbody>
+</data-table></column></row></container>"##;
+
+#[test]
+fn a_data_table_gets_its_look_from_the_stylesheet() {
+    let html = with_variables(ORDER, &[]);
+    let cell = style_of(&html, "first");
+    assert!(
+        has_all(
+            cell,
+            &["padding:8px 12px", "border-bottom:1px solid #e0e0e0"]
+        ),
+        "{cell}"
+    );
+    let head = style_of(&html, "head");
+    assert!(
+        has_all(
+            head,
+            &[
+                "padding:8px 12px",
+                "border-bottom:1px solid #e0e0e0",
+                "font-weight:bold",
+                "background:#f3f3f3"
+            ]
+        ),
+        "{head}"
+    );
+    let table = style_of(&html, "data-table striped");
+    assert!(has_all(table, &["width:100%"]), "{table}");
+}
+
+#[test]
+fn the_look_of_a_data_table_follows_its_variables() {
+    let html = with_variables(
+        ORDER,
+        &[
+            ("data-table-padding", "4px 6px"),
+            ("data-table-border", "2px dotted #123456"),
+            ("data-table-header-background", "#ffeecd"),
+            ("data-table-header-font-weight", "normal"),
+        ],
+    );
+    let head = style_of(&html, "head");
+    assert!(
+        has_all(
+            head,
+            &[
+                "padding:4px 6px",
+                "border-bottom:2px dotted #123456",
+                "font-weight:normal",
+                "background:#ffeecd"
+            ]
+        ),
+        "{head}"
+    );
+}
+
+#[test]
+fn every_second_row_of_a_striped_data_table_has_a_background() {
+    let html = with_variables(ORDER, &[("data-table-stripe-background", "#fafafa")]);
+    assert!(!style_of(&html, "first").contains("background"));
+    assert!(
+        style_of(&html, "second").contains("background:#fafafa"),
+        "{}",
+        style_of(&html, "second")
+    );
+    // Without `striped` no row has one.
+    let plain = with_variables(&ORDER.replace(" striped", ""), &[]);
+    assert!(!style_of(&plain, "second").contains("background"));
+}
+
+#[test]
+fn a_cell_of_a_data_table_takes_an_alignment_class() {
+    let html = with_variables(ORDER, &[]);
+    for class in ["head-price text-right", "first-price text-right"] {
+        let style = style_of(&html, class);
+        assert!(style.contains("text-align:right"), "{class}: {style}");
+        assert!(!style.contains("text-align:left"), "{class}: {style}");
+    }
+    // A header cell starts on the left, as the other cells do.
+    assert!(style_of(&html, "head").contains("text-align:left"));
+}
+
+#[test]
+fn a_component_in_a_data_table_keeps_its_own_look() {
+    // The cells of a button are not cells of the data table.
+    let html = with_variables(ORDER, &[]);
+    let at = html.find(r#"class="button pay""#).expect("a button");
+    let button = &html[at..at
+        + html[at..]
+            .find("</table></td></tr></tbody></table>")
+            .unwrap()];
+    assert!(
+        !button.contains("border-bottom:1px solid #e0e0e0"),
+        "{button}"
+    );
+    assert!(!button.contains("padding:8px 12px"), "{button}");
+}
+
+#[test]
+fn the_components_stylesheet_has_the_data_table() {
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    assert!(
+        css.contains("table.data-table"),
+        "no rule for table.data-table"
+    );
+}
+
+#[test]
+fn a_data_table_has_dark_rules() {
+    for mode in [FrameworkCss::Full, FrameworkCss::Components] {
+        let css = css(mode, &[]).unwrap();
+        let dark = dark_rules(&css);
+        assert!(
+            a_rule_sets(
+                dark,
+                "table.data-table>*>tr>td",
+                "border-bottom-color:#444!important"
+            ),
+            "{dark}"
+        );
+        assert!(
+            a_rule_sets(
+                dark,
+                "table.data-table>thead>tr>th",
+                "background-color:#3a3a3a!important"
+            ),
+            "{dark}"
+        );
+    }
+    // Without the page styles, a header that goes dark sets its own text.
+    let css = css(FrameworkCss::Components, &[]).unwrap();
+    assert!(a_rule_sets(
+        dark_rules(&css),
+        "table.data-table>thead>tr>th",
+        "color:#f0f0f0!important"
+    ));
+}

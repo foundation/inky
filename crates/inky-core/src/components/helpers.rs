@@ -36,6 +36,18 @@ pub fn space_row(class: &str, height: u32) -> String {
     )
 }
 
+/// Space below a component whose table is the author's own rows, so that
+/// it cannot take a row of space: the table that `<spacer>` writes. A
+/// height of 0 gives none.
+pub fn space_table(height: u32) -> String {
+    if height == 0 {
+        return String::new();
+    }
+    format!(
+        r#"<table role="presentation" cellpadding="0" cellspacing="0" class="spacer" aria-hidden="true"><tbody><tr><td height="{height}" style="font-size:{height}px;line-height:{height}px;">&nbsp;</td></tr></tbody></table>"#
+    )
+}
+
 /// Build a class string from a base class and element classes.
 pub fn build_classes(base: &str, el: &El) -> String {
     let mut classes = vec![base.to_string()];

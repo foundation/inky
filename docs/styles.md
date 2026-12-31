@@ -387,9 +387,21 @@ The names start with `$alert-box` because `$alert-color` is already the theme's 
 
 The space below a code box is not a variable. It is the `spacing` attribute of the component, because a height in the markup holds in every mail client.
 
+## Data tables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `$data-table-padding` | `8px 12px` | Space inside each cell |
+| `$data-table-border` | `1px solid #e0e0e0` | Line under each row. `none` gives a table with no lines |
+| `$data-table-header-background` | `$light-gray` | Background of the header row. `transparent` gives none |
+| `$data-table-header-font-weight` | `bold` | Text weight of a `<th>` cell |
+| `$data-table-stripe-background` | `#f9f9f9` | Background of every second row of a table with `striped` |
+
+The space below a data table is the `spacing` attribute of the component.
+
 ## Dark Mode
 
-Dark mode styles are included automatically when you override any of these variables. They cover blockquotes, alerts, cards, badges and code boxes too. The build pipeline injects `<meta name="color-scheme">` tags when dark mode styles are detected.
+Dark mode styles are included automatically when you override any of these variables. They cover blockquotes, alerts, cards, badges, code boxes and data tables too. The build pipeline injects `<meta name="color-scheme">` tags when dark mode styles are detected.
 
 | Variable | Default | Description |
 |----------|---------|-------------|

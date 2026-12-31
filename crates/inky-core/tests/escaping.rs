@@ -58,6 +58,7 @@ const COMPONENTS: &[(&str, &[&str])] = &[
     ("badge", &["color", "text-color"]),
     ("code-box", &["align", "color", "size", "spacing"]),
     ("page", &[]),
+    ("data-table", &["spacing"]),
     ("blockquote", &["cite", "color"]),
 ];
 

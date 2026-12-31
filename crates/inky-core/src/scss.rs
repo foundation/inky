@@ -100,6 +100,10 @@ const SCSS_FILES: &[(&str, &str)] = &[
         include_str!("../scss/components/_code-box.scss"),
     ),
     (
+        "components/_data-table.scss",
+        include_str!("../scss/components/_data-table.scss"),
+    ),
+    (
         "components/_dark-mode.scss",
         include_str!("../scss/components/_dark-mode.scss"),
     ),

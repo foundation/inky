@@ -408,3 +408,133 @@ fn an_hr_takes_the_attributes_of_a_divider() {
         transform(r#"<divider class="soft" spacing="8"></divider>"#)
     );
 }
+
+// --- <data-table> ---
+
+const ROWS: &str = "<thead><tr><th>Item</th><th>Price</th></tr></thead><tbody><tr><td>Widget</td><td>$4</td></tr></tbody>";
+
+/// The table of a `<data-table>`, without the space below it.
+fn data_table(attrs: &str, classes: &str, rows: &str) -> String {
+    format!(
+        r#"<table width="100%" cellpadding="0" cellspacing="0"{attrs} class="{classes}">{rows}</table>"#
+    )
+}
+
+/// The space below a data table: what `<spacer>` writes.
+fn space_below(height: u32) -> String {
+    transform(&format!(r#"<spacer height="{height}"></spacer>"#))
+}
+
+#[test]
+fn a_data_table_keeps_its_rows_as_written() {
+    // The rows and cells are HTML: a table is rows and cells, and Inky has
+    // no other words for them.
+    assert_eq!(
+        transform(&format!("<data-table>{ROWS}</data-table>")),
+        data_table("", "data-table", ROWS) + &space_below(16)
+    );
+}
+
+#[test]
+fn a_data_table_is_not_a_layout_table() {
+    // A screen reader reads it as a table, with its header cells.
+    let html = transform(&format!("<data-table>{ROWS}</data-table>"));
+    let table = &html[..html.find('>').unwrap()];
+    assert!(!table.contains("role="), "{table}");
+}
+
+#[test]
+fn rows_with_no_tbody_get_one() {
+    assert_eq!(
+        transform("<data-table><tr><th>A</th></tr><tr><td>1</td></tr></data-table>"),
+        data_table(
+            "",
+            "data-table",
+            "<tbody><tr><th>A</th></tr><tr><td>1</td></tr></tbody>"
+        ) + &space_below(16)
+    );
+}
+
+#[test]
+fn a_data_table_takes_stripes_a_class_and_other_attributes() {
+    assert_eq!(
+        transform(&format!(
+            r#"<data-table striped class="orders" id="summary">{ROWS}</data-table>"#
+        )),
+        data_table(r#" id="summary""#, "data-table orders striped", ROWS) + &space_below(16)
+    );
+}
+
+#[test]
+fn the_space_below_a_data_table_is_an_attribute() {
+    assert_eq!(
+        transform(&format!(r#"<data-table spacing="32">{ROWS}</data-table>"#)),
+        data_table("", "data-table", ROWS) + &space_below(32)
+    );
+    assert_eq!(
+        transform(&format!(r#"<data-table spacing="0">{ROWS}</data-table>"#)),
+        data_table("", "data-table", ROWS)
+    );
+}
+
+#[test]
+fn a_component_in_a_cell_of_a_data_table_is_transformed() {
+    let html = transform(
+        r#"<data-table><tr><td><button href="https://example.com/">Pay</button></td></tr></data-table>"#,
+    );
+    assert!(html.contains(r#"class="button""#), "{html}");
+    assert!(!html.contains("<button"), "{html}");
+}
+
+#[test]
+fn a_table_written_inside_a_data_table_is_the_data_table() {
+    // An author who wraps a table of their own gets one table, not two.
+    assert_eq!(
+        transform(&format!(
+            "<data-table>\n<table>{ROWS}</table>\n</data-table>"
+        )),
+        transform(&format!("<data-table>{ROWS}</data-table>"))
+    );
+}
+
+#[test]
+fn text_around_a_data_table_stays_where_it_is() {
+    let html = transform(&format!(
+        "<p>Above</p><data-table spacing=\"0\">{ROWS}</data-table><p>Below</p>"
+    ));
+    assert_eq!(
+        html,
+        format!(
+            "<p>Above</p>{}<p>Below</p>",
+            data_table("", "data-table", ROWS)
+        )
+    );
+}
+
+#[test]
+fn what_is_not_a_row_of_a_data_table_goes_before_it() {
+    // A browser moves text that is between the rows of a table to the
+    // place before the table. Nothing the author wrote is lost.
+    assert_eq!(
+        transform(r#"<data-table spacing="0">Prices<tr><td>1</td></tr></data-table>"#),
+        format!(
+            "Prices{}",
+            data_table("", "data-table", "<tbody><tr><td>1</td></tr></tbody>")
+        )
+    );
+}
+
+#[test]
+fn an_empty_data_table_does_not_take_what_comes_after_it() {
+    let html = transform(&format!(
+        r#"<data-table spacing="0" /><p>Between</p><data-table spacing="0">{ROWS}</data-table>"#
+    ));
+    assert_eq!(
+        html,
+        format!(
+            "{}<p>Between</p>{}",
+            data_table("", "data-table", ""),
+            data_table("", "data-table", ROWS)
+        )
+    );
+}

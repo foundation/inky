@@ -1,0 +1,43 @@
+// Inky Email Framework
+// get.foundation/inky/
+// Licensed under MIT Open Source
+
+////
+/// @group data-table
+////
+
+// The rules ask for the cells of the table itself (`>`): a component in a
+// cell, such as a button, has cells of its own.
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+
+  > * > tr > th,
+  > * > tr > td {
+    padding: $data-table-padding;
+    border-bottom: $data-table-border;
+    vertical-align: top;
+  }
+
+  > * > tr > th {
+    font-weight: $data-table-header-font-weight;
+  }
+
+  > thead > tr > th {
+    @if $data-table-header-background != transparent {
+      background: $data-table-header-background;
+    }
+  }
+
+  &.striped > tbody > tr:nth-child(even) > th,
+  &.striped > tbody > tr:nth-child(even) > td {
+    background: $data-table-stripe-background;
+  }
+}
+
+// A browser centers a header cell. `:where()` gives the rule no weight, so
+// a class such as `text-right` on the cell wins.
+:where(table.data-table > * > tr > th) {
+  text-align: $global-left;
+}

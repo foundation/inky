@@ -9,6 +9,7 @@ mod card;
 mod code_box;
 mod column;
 mod container;
+mod data_table;
 mod divider;
 mod helpers;
 mod hero;

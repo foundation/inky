@@ -33,6 +33,8 @@ Options are attributes, not classes: `<button color="secondary" size="large">`, 
 
 A code that the reader types or copies (a one-time code, a license key, a coupon) goes in `<code-box>`, not in a `<callout>` or a `<code>` tag: the box has a monospace font and never breaks the code with a hyphen. Add `size="small"` for a long value that the reader copies, such as a license key or a DNS record.
 
+Rows of data (the lines of an order, a list of records) go in `<data-table>`, with the rows and cells as HTML: `<data-table><thead><tr><th>Item</th><th class="text-right">Price</th></tr></thead><tbody><tr><td>Widget</td><td class="text-right">$8.00</td></tr></tbody></data-table>`. Do not build them from `<row>` and `<column>`, which are for layout, and do not write a plain `<table>`, which has no look in an email. Add `striped` for a background on every second row.
+
 ## Tags that are also HTML
 
 Inky takes over five standard HTML tags and replaces them with its own markup: `<button>`, `<menu>`, `<center>`, `<video>` and `<blockquote>`. A plain `<hr>` is built as a `<divider>`. A build result lists the components a template used, with `html_element: true` on these.
@@ -47,7 +49,7 @@ Inky leaves everything inside `<raw>` alone. Use it also for markup from a merge
 
 ## Tags that exist only in v2
 
-These tags are not in Inky v1 (the `inky` package on npm, versions 1.x): `<divider>`, `<image>`, `<video>`, `<hero>`, `<social>`, `<social-link>`, `<card>`, `<alert>`, `<badge>`, `<code-box>`, `<accordion>`, `<accordion-item>`, `<blockquote>`, `<outlook>`, `<not-outlook>`, `<preheader>` and `<page>`. Check which version a project uses before you write them. In the components list they have `since: "v2"`.
+These tags are not in Inky v1 (the `inky` package on npm, versions 1.x): `<divider>`, `<image>`, `<video>`, `<hero>`, `<social>`, `<social-link>`, `<card>`, `<alert>`, `<badge>`, `<code-box>`, `<data-table>`, `<accordion>`, `<accordion-item>`, `<blockquote>`, `<outlook>`, `<not-outlook>`, `<preheader>` and `<page>`. Check which version a project uses before you write them. In the components list they have `since: "v2"`.
 
 v1 names still work in v2: `<columns>` for `<column>` and `<h-line>` for `<divider>`. `<preview>` is another name for `<preheader>`. `inky migrate` rewrites v1 templates.
 

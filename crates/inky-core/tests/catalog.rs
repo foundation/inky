@@ -90,6 +90,7 @@ fn the_components_that_v1_does_not_have_are_marked() {
             "blockquote",
             "card",
             "code-box",
+            "data-table",
             "divider",
             "hero",
             "image",

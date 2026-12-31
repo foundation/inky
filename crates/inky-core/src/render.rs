@@ -181,6 +181,32 @@ fn render_element(node: NodeRef<Node>, walk: Walk, out: &mut String) {
                 render_node(child, centered, &mut inner);
             }
             inner
+        } else if def.role == Role::DataTable {
+            // The rows are in a `<table>` that kept them through the HTML
+            // parser: the component writes the table tag itself.
+            let rows = node.children().find(|child| {
+                child
+                    .value()
+                    .as_element()
+                    .is_some_and(|el| el.name() == "table")
+            });
+            match rows {
+                Some(rows) => {
+                    // What is not a row or a cell: the parser moved it to
+                    // the place before the table, as a browser does. It
+                    // stays there.
+                    for child in node.children().filter(|child| *child != rows) {
+                        let blank =
+                            matches!(child.value(), Node::Text(text) if text.trim().is_empty());
+                        if !blank {
+                            render_node(child, walk, out);
+                        }
+                    }
+                    render_children_to_string(rows, walk)
+                }
+                // A data table with no rows.
+                None => render_children_to_string(node, walk),
+            }
         } else {
             render_children_to_string(node, walk)
         };
