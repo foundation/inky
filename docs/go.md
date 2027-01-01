@@ -84,7 +84,7 @@ func main() {
 go run .
 ```
 
-It prints the version of the engine, such as `2.0.0-beta.15`.
+It prints the version of the engine, such as `2.0.0-beta.16`.
 
 ### cgo and the native library
 

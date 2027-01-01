@@ -49,7 +49,7 @@ Each [release of Inky](https://github.com/foundation/inky/releases) on GitHub ha
 Each archive has one file: `libinky.dylib` on macOS, `libinky.so` on Linux and `inky.dll` on Windows. Put that file in the folder of the package. On a Mac with Apple silicon:
 
 ```bash
-curl -L https://github.com/foundation/inky/releases/download/v2.0.0-beta.15/libinky-aarch64-apple-darwin.tar.gz \
+curl -L https://github.com/foundation/inky/releases/download/v2.0.0-beta.16/libinky-aarch64-apple-darwin.tar.gz \
   | tar xz -C "$(python -c 'import inky, os; print(os.path.dirname(inky.__file__))')"
 ```
 
@@ -61,7 +61,7 @@ Check that it runs:
 python -c 'import inky; print(inky.version())'
 ```
 
-This prints the version of the library, such as `2.0.0-beta.15`.
+This prints the version of the library, such as `2.0.0-beta.16`.
 
 What to know about the library:
 

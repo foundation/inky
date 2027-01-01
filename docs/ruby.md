@@ -62,10 +62,10 @@ The gem does not include the engine. You add it once, as one file. Each [release
 
 Each download holds one file: `libinky.dylib` for macOS, `libinky.so` for Linux, `inky.dll` for Windows.
 
-Take the file from the release that has the same version as the gem. RubyGems writes the version `2.0.0-beta.15` as `2.0.0.pre.beta.15`. This command puts the file in the gem, for Inky 2.0.0-beta.15 on a Mac with Apple silicon:
+Take the file from the release that has the same version as the gem. RubyGems writes the version `2.0.0-beta.16` as `2.0.0.pre.beta.16`. This command puts the file in the gem, for Inky 2.0.0-beta.16 on a Mac with Apple silicon:
 
 ```bash
-curl -L https://github.com/foundation/inky/releases/download/v2.0.0-beta.15/libinky-aarch64-apple-darwin.tar.gz \
+curl -L https://github.com/foundation/inky/releases/download/v2.0.0-beta.16/libinky-aarch64-apple-darwin.tar.gz \
   | tar -xz -C "$(bundle info inky-email --path)/lib"
 ```
 
